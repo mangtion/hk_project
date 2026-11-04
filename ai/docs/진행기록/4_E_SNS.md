@@ -166,3 +166,16 @@
 - PR #54 가 먼저 병합됨. SNS 보관은 #54 의 7일을 따름 (네이버 약관 7.3, 근거는 `docs/decisions.md`, 약관 원문은 직접 안 읽음). 위 기록의 31일은 폐기
 - 삭제 함수는 main 의 `purge_old_sns` 하나만 남김. `run.py` 가 5분마다 부름
 - `about`·`SNS_RELEVANCE`(main) 와 `COMMON_NAMES`·`is_spam`·별도 스레드·`run_hour`(양쪽) 를 같이 남김
+
+## 소량 실제 시험과 보류 (2026-11-04 14:40~14:46 KST, 사용자 지시, main `5897905`)
+
+**실행**: `python -m hk_llm.run --limit 3`, `python -m hk_llm.steps.sns 1`. 결과 수치는 실행 로그와 DB 조회로 확인
+
+- RSS 1,104건, 새 기사 36건, 실패 피드 0. 본문 200건 중 `FETCHED` 192·`SKIPPED` 8·실패 0, 3분 39초. `collect_run` 38번 `SUCCESS`, 오류 없음
+- 뉴스 요약 3건 → `DONE` 2·`NO_STOCK` 1, `relevance`·`evidence` 채워짐. 공시 요약 3건
+- SNS 삼성전자: 새 글 2건(카페 1, 블로그 1) `DONE`, 관련도 0.50, `model`·`summarized_at` 비어 있음, `sns_summary` 저장
+- 비용 기록: 입력 14,055·출력 1,421 토큰, 약 $0.0046 (추정 단가, 청구 화면과 안 맞춰 봄). 실제 체인에서 토큰이 잡히는 것을 처음 확인
+- 대기 뉴스 1,115건 (`FETCHED` 756, `LISTED` 359). 잠금 정상 해제
+- 발견: 삼성전자 행이 뉴스 요약 없이 `generated_at` 14:45 → 백엔드 `summaryGeneratedAt` 문제가 실제로 나타남
+- 안 한 것: `loop.py` SNS 스레드, Docker 프로필 `ai`, 상한 도달 실제 동작, 요약과 원문 대조. SNS 표본은 2건뿐
+- 사용자 결정: AI 쪽은 여기서 일단 멈춤. 자동 수집 안 켬
