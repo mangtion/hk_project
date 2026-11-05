@@ -81,7 +81,7 @@ def match_one(companies, keywords, dictionary, missing=None):
     names, themes, s = dictionary
     best = {}
     for c in companies:
-        code = names.get(norm(c["name"]))
+        code = names.get(norm(c["name"])) or names.get(norm(re.sub(r"\([^)]*\)", "", c["name"])))  # 한국항공우주산업(KAI)
         if not code:
             if missing is not None:
                 missing[c["name"]] += 1
