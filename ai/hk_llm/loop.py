@@ -41,14 +41,14 @@ def main(limit=BATCH):
     log.info("자동 실행 시작")
     while True:
         hour = run_hour(datetime.now(KST))
-        if hour != sns_hour:
-            sns_hour = hour
-            threading.Thread(target=run_locked, args=(engine, min(limit, TOP)), daemon=True).start()
         try:
             if run(engine, limit, daily=hour != done_hour):
                 done_hour = hour
         except Exception:  # run 이 collect_run 에 FAILED 를 남김. 하루 요약은 다음 차례에 다시
             log.exception("이번 실행 실패, 다음 차례에 다시")
+        if hour != sns_hour:  # SNS 대상은 최근 뉴스 연결 종목이라 뉴스 다음에 시작. 먼저 돌면 오래 꺼 둔 뒤 대상이 0개
+            sns_hour = hour
+            threading.Thread(target=run_locked, args=(engine, min(limit, TOP)), daemon=True).start()
         time.sleep(wait_seconds(time.time()))
 
 
