@@ -73,7 +73,8 @@ def clean(text_):
         line = re.sub(r"\s+", " ", line).strip()
         # 기자 이메일·저작권·제보 안내 줄은 요약에 쓸모없음
         if (not line or re.search(r"\S+@\S+\.\S+|무단\s*전재", line) or line.startswith(("ⓒ", "©", "<저작권자", "제보는"))
-                or line.endswith(" 송고")):  # 연합 "2026/11/02 10:30 송고"
+                or line.endswith(" 송고")  # 연합 "2026/11/02 10:30 송고"
+                or re.match(r"관련종목.*\(\w{6}\)", line)):  # 파이낸셜뉴스 하단 목록: 언급 횟수·명단 판정에 세이면 안 됨
             continue
         lines.append(line)
     return "\n".join(lines)
