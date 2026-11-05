@@ -202,7 +202,7 @@ def summarize_articles(engine=None, limit=BATCH, model=MODEL, since=None):
         rows = conn.execute(text("""SELECT article_id, title, body, retry_count FROM article
                                     WHERE status = 'FETCHED' AND source_type = 'NEWS' AND published_at >= :since
                                       AND press NOT IN :skip
-                                    ORDER BY article_id DESC LIMIT :n""").bindparams(bindparam("skip", expanding=True)),
+                                    ORDER BY published_at DESC, article_id DESC LIMIT :n""").bindparams(bindparam("skip", expanding=True)),
                             {"since": since, "n": limit, "skip": title_only_presses()}).all()  # AI 활용 금지 언론사는 LLM 에 안 보냄
     done = failed = 0
     for r in rows:
