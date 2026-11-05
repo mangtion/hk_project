@@ -112,6 +112,7 @@
         JOIN article a    ON a.article_id = s.article_id
         JOIN stock_info i ON i.stock_code = s.stock_code
         WHERE a.status = 'DONE'
+          AND a.channel &lt;&gt; 'DART'   -- 공시는 뉴스 이슈 순위에 안 셈
           AND a.published_at >= #{from}
           <if test="sourceType != null">
               AND a.source_type = #{sourceType}

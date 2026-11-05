@@ -93,6 +93,20 @@ class StockApiTest extends ApiTestSupport {
     }
 
     @Test
+    void 이슈_순위는_공시를_세지_않음() throws Exception {
+        link(insertArticle("기아 뉴스", "NEWS", "DONE", today(1)), KIA, 0.9);
+        for (int i = 1; i <= 3; i++) {   // 공시가 더 많아도 뉴스 이슈 순위에는 안 들어감
+            long disclosure = insertArticle("네이버 공시" + i, "NEWS", "DONE", today(i + 1));
+            jdbc.update("UPDATE article SET channel = 'DART' WHERE article_id = ?", disclosure);
+            link(disclosure, NAVER, 1.0);
+        }
+
+        mvc.perform(get("/api/stocks/issues"))
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].stockCode").value(KIA));
+    }
+
+    @Test
     void 이슈_순위는_기본이_뉴스만_SNS는_따로() throws Exception {
         link(insertArticle("기아 뉴스", "NEWS", "DONE", today(1)), KIA, 0.9);
         for (int i = 1; i <= 3; i++) {   // SNS가 더 많아도 기본 순위에는 안 들어감

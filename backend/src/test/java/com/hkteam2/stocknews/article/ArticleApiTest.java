@@ -69,6 +69,18 @@ class ArticleApiTest extends ApiTestSupport {
     }
 
     @Test
+    void 관련도순에서_공시는_뉴스_뒤() throws Exception {
+        // 예전 데이터의 공시는 관련도가 1.00 으로 남아 있어도 뉴스보다 앞서면 안 됨 (공시는 기사 안 중심도를 재지 않음)
+        long disclosure = insertArticle("공시", "NEWS", "DONE", today(2));
+        jdbc.update("UPDATE article SET channel = 'DART' WHERE article_id = ?", disclosure);
+        link(disclosure, KIA, 1.0);
+        link(insertArticle("뉴스", "NEWS", "DONE", today(1)), NAVER, 0.5);
+
+        mvc.perform(get("/api/articles").param("sort", "relevance"))
+                .andExpect(jsonPath("$.items[*].title", contains("뉴스", "공시")));
+    }
+
+    @Test
     void 출처와_최소_관련도로_거른다() throws Exception {
         long news = insertArticle("뉴스", "NEWS", "DONE", today(1));
         long sns = insertArticle("SNS 글", "SNS", "DONE", today(2));

@@ -70,6 +70,9 @@ def build(engine):
         links = [dict(r._mapping) for r in conn.execute(text(
             f"""SELECT a.url_key, {', '.join('s.' + c for c in LINK_COLS[1:])} FROM article_stock s
                 JOIN article a USING (article_id) WHERE {WHERE} ORDER BY a.url_key, s.stock_code"""))]
+        for link in links:  # 예전에 관련도 1.00 으로 저장한 공시도 비움 (dart.py 와 같은 규칙)
+            if link["url_key"].startswith("https://dart.fss.or.kr/"):
+                link["relevance"] = None
         sums = [dict(r._mapping) for r in conn.execute(text(
             f"SELECT {', '.join(SUMMARY_COLS)} FROM stock_daily_summary WHERE news_summary NOT LIKE '[예시]%' "
             "ORDER BY summary_date, stock_code"))]

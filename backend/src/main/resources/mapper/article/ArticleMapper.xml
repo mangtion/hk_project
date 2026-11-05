@@ -108,9 +108,10 @@
         ORDER BY
         <choose>
             <when test="sort == 'relevance'">
+                CASE WHEN a.channel = 'DART' THEN 0 ELSE  /* 공시는 중심도를 재지 않음. 예전 데이터의 1.00 이 뉴스를 밀어내지 않게 */
                 COALESCE((SELECT MAX(x.relevance) FROM article_stock x
                           WHERE x.article_id = a.article_id
-                            <if test="stockCode != null">AND x.stock_code = #{stockCode}</if>), 0) DESC,
+                            <if test="stockCode != null">AND x.stock_code = #{stockCode}</if>), 0) END DESC,
                 a.published_at DESC, a.article_id DESC
             </when>
             <otherwise>

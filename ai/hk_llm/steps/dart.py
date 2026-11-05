@@ -8,6 +8,7 @@
 - 저장: article (source_type NEWS, channel DART, 요약 = 제목) + article_stock (DART 가 준 종목코드)
 - 요약 전이나 요약 실패 시: 요약 = 제목, 감성 NEUTRAL 로 화면에 나감. model·summarized_at 이 비어 있으면 AI 요약이 아님
 - 공시 원문은 저장하지 않음
+- 관련도는 비움: 기사 안 중심도를 재는 값이라 공시에는 없음. 1.00 으로 넣으면 관련도순을 독점함
 - 시각: DART 는 날짜만 줌 → 오늘 공시는 수집 시각, 어제 공시는 그날 00:00
 """
 import io
@@ -129,7 +130,7 @@ def save_disclosures(engine, rows, now, mode="REALTIME"):
                      VALUES (:url_key, :url, :press, :title, NULL, :at, 'DONE', :title, 'NEUTRAL', 'NEWS', 'DART', :mode)""")
     link = text("""INSERT INTO article_stock (article_id, stock_code, is_main, sentiment, reason, match_type, relevance,
                                               matched_keywords)
-                   VALUES (:id, :code, TRUE, 'NEUTRAL', :reason, 'DIRECT', 1.00, :name)""")
+                   VALUES (:id, :code, TRUE, 'NEUTRAL', :reason, 'DIRECT', NULL, :name)""")
     new = 0
     with engine.begin() as conn:
         have = set(conn.execute(have_sql, {"k": [r["url_key"] for r in rows]}).scalars())
