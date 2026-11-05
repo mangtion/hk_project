@@ -2,7 +2,7 @@
 
     from hk_llm.steps.step6_match import match_articles
     match_articles()                                         # SUMMARIZED 기사 매칭
-    match_articles(statuses=("SUMMARIZED", "DONE", "NO_STOCK"))  # 규칙을 바꾼 뒤 전부 다시 매칭 (LLM 안 부름, 비용 0)
+    match_articles(statuses=("SUMMARIZED", "DONE", "NO_STOCK"))  # 규칙을 바꾼 뒤 다시 매칭 (LLM 안 부름, 비용 0). 본문이 지워진 기사는 규칙을 볼 수 없어 그대로 둠
 
 - 종목 사전: stock_info(종목명) + stock_alias(별칭) + stock_theme(테마), 백엔드가 채움
 - 범위: stock_info 전체 (코스피+코스닥, 결정사항 2번)
@@ -163,7 +163,7 @@ def evidence(body, item, names):
 def match_articles(engine=None, statuses=("SUMMARIZED",)):
     engine = engine or get_engine()
     dictionary = load_dictionary(engine)
-    sql = text("SELECT article_id, title, body, keywords, companies FROM article WHERE status IN :st AND companies IS NOT NULL"
+    sql = text("SELECT article_id, title, body, keywords, companies FROM article WHERE status IN :st AND companies IS NOT NULL AND body IS NOT NULL"
                ).bindparams(bindparam("st", expanding=True))
     with engine.connect() as conn:
         rows = conn.execute(sql, {"st": list(statuses)}).all()
@@ -174,9 +174,6 @@ def match_articles(engine=None, statuses=("SUMMARIZED",)):
         found = match_one(json.loads(r.companies), keywords, dictionary, missing)
         found = on_topic(r.title, r.body, found, dictionary[0])
         with engine.begin() as conn:  # 한 기사의 연결 지우기·넣기·상태 바꾸기를 한 번에
-            # 본문이 7일 지나 지워진 기사는 근거를 다시 뽑을 수 없으므로 예전 근거를 이어 씀
-            old = dict(conn.execute(text("SELECT stock_code, evidence FROM article_stock WHERE article_id = :id"),
-                                    {"id": r.article_id}).all())
             conn.execute(text("DELETE FROM article_stock WHERE article_id = :id"), {"id": r.article_id})
             for item in found:
                 code, c, sc, name = item
@@ -185,7 +182,7 @@ def match_articles(engine=None, statuses=("SUMMARIZED",)):
                                      VALUES (:id, :code, :main, :sent, :reason, 'DIRECT', :rel, :ev, :kw)"""),
                              {"id": r.article_id, "code": code, "main": c["is_main"], "sent": c["sentiment"],
                               "reason": reason_text(c)[:500], "rel": relevance(r.title, r.body, item, keywords, dictionary),
-                              "ev": evidence(r.body, item, dictionary[0]) if r.body else old.get(code),
+                              "ev": evidence(r.body, item, dictionary[0]),
                               "kw": name[:300]})
             conn.execute(text("UPDATE article SET status = :st WHERE article_id = :id"),
                          {"st": "DONE" if found else "NO_STOCK", "id": r.article_id})
