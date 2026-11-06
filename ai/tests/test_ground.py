@@ -123,6 +123,51 @@ def test_ground_sheet():
     assert len(dropped) == 1 and dropped[0]["sentence"] == "틀린 문장입니다 99조원." and dropped[0]["reason"].startswith("숫자")
 
 
+def test_ground_sign_test():
+    from eval.ground_score import sign_test
+
+    assert sign_test(0, 0) == 1.0 and sign_test(3, 7) == sign_test(7, 3)
+    assert abs(sign_test(10, 0) - 2 / 2 ** 10) < 1e-12 and sign_test(5, 5) == 1.0
+
+
+def test_ground_score():
+    from eval.ground_score import adopt, agreement, dropped_stats, score
+
+    def res(url, old_ok, kept):
+        r = _fake_result(int(url[1:]), old="옛 문장입니다 하나." if old_ok else "", kept1=kept, kept0=kept)
+        r["url_key"] = url
+        return r
+
+    results = [res("u0", True, ("새 문장 영.",)), res("u1", True, ("새 문장 일.",)), res("u2", True, ("새 문장 이.",)), res("u3", True, ())]
+    items = [{"id": "a0", "url_key": "u0", "A": ["옛 문장입니다 하나."], "B": ["새 문장 영."]},
+             {"id": "a1", "url_key": "u1", "A": ["새 문장 일."], "B": ["옛 문장입니다 하나."]},
+             {"id": "a2", "url_key": "u2", "A": ["옛 문장입니다 하나."], "B": ["새 문장 이."]},
+             {"id": "a3", "url_key": "u3", "A": ["옛 문장입니다 하나."], "B": []}]
+    key = {"a0": {"A": "old", "B": "new"}, "a1": {"A": "new", "B": "old"}, "a2": {"A": "old", "B": "new"}, "a3": {"A": "old", "B": "new"}}
+    j = {"a0A0": {"grounded": "no", "error": "회사·숫자", "swapped": True, "central": "yes"},  # 옛 방식 치명 오류 (대상 바뀜)
+         "a0B0": {"grounded": "yes", "central": "yes"},
+         "a1A0": {"grounded": "no", "error": "회사·숫자"},  # 새 방식 치명 오류
+         "a1B0": {"grounded": "yes", "central": "no"},
+         "a2A0": {"grounded": "yes"}, "a2B0": {"grounded": "yes"}, "a3B": {"missing": "yes"}, "a2A": {"missing": "yes"}}
+    rep = score(results, items, key, j)
+    m = rep["methods"]
+    assert m["old"]["fatal"] == 1 and m["new_w1"]["fatal"] == 1 and m["old"]["swapped"] == 1
+    assert rep["pairs"]["w1"] == {"removed": 1, "created": 1, "same": 2, "p": 1.0}
+    assert m["new_w1"]["empty"] == 1 and m["new_w1"]["missing"] == 1 and m["old"]["missing"] == 1
+    assert (m["old"]["grounded"], m["old"]["judged"]) == (2, 3) and (m["new_w1"]["central_no"], m["new_w1"]["central_judged"]) == (0, 1)
+    # 채택 기준 경계 (설계 7.4)
+    def rep_of(n, fatal_old, fatal_new, empty, missing_old, missing_new):
+        base = {"n": n, "fatal": fatal_old, "empty": 0, "missing": missing_old}
+        return {"methods": {"old": base, "new_w1": {"n": n, "fatal": fatal_new, "empty": empty, "missing": missing_new}}}
+
+    assert adopt(rep_of(50, 3, 2, 5, 4, 6)) == {"errors_fewer": True, "empty_ok": True, "missing_ok": True}
+    assert adopt(rep_of(50, 3, 3, 6, 4, 7)) == {"errors_fewer": False, "empty_ok": False, "missing_ok": False}
+    # 버린 문장 판정과 재판정 일치율
+    d = [{"id": "d0"}, {"id": "d1"}, {"id": "d2"}]
+    assert dropped_stats(d, {"d0": {"wrong": "yes"}, "d1": {"wrong": "no"}}) == {"judged": 2, "justified": 1, "wrongly_dropped": 1}
+    assert agreement({"x": {"grounded": "yes"}, "y": {"grounded": "no"}}, {"x": {"grounded": "yes"}, "y": {"grounded": "yes"}, "z": {"grounded": "no"}}) == 0.5
+
+
 def test_ground_pick():
     from types import SimpleNamespace as NS
 

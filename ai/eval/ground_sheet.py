@@ -6,7 +6,7 @@
 - 1단계 sheet: 지금 방식과 새 방식의 최종 문장만 A/B 로 보여 줌. 방식 이름·근거 번호·버린 문장은 숨김. A/B 는 기사마다 무작위
   새 방식 문장 = 숫자 범위 두 가지(w1·w0) 중 하나라도 통과시킨 문장의 합 (문장마다 한 번만 판정). 채점 때 방식별로 다시 나눔
 - 2단계 dropped: 새 방식이 버린 문장만 따로 판정 (가림 불필요)
-- 판정은 화면 아래 "파일로 저장" → data/eval/ground/judgments_<이름>.json 으로 옮겨 둠. 판정은 브라우저(localStorage)에도 자동 저장
+- 판정은 화면 아래 "파일로 저장" → data/eval/ground/ 폴더로 옮겨 둠 (judgments_sheet-<이름>.json 등 받은 이름 그대로). 판정은 브라우저(localStorage)에도 자동 저장
 """
 import html
 import json
@@ -124,6 +124,7 @@ def main(argv):
     dropped = build_dropped_sheet(results)
     bodies = {a["url_key"]: a["body"] for a in articles}
     (DIR / f"dropped_{name}.html").write_text(render_sheet([], f"버린 문장 판정 {name}", f"dropped-{name}", dropped, bodies), encoding="utf-8")
+    (DIR / f"dropped_{name}.json").write_text(json.dumps(dropped, ensure_ascii=False, indent=1), encoding="utf-8")
     (DIR / f"key_{name}.json").write_text(json.dumps(key, ensure_ascii=False, indent=1), encoding="utf-8")
     (DIR / f"items_{name}.json").write_text(json.dumps([{k: v for k, v in i.items() if k != "body"} for i in items], ensure_ascii=False, indent=1),
                                             encoding="utf-8")
