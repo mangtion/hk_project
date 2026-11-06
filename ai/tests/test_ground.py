@@ -89,6 +89,40 @@ def test_ground_marks_stripped():
     assert r.retried and r.first_dropped and r.first_dropped[0][1].startswith("숫자") and not r.dropped
 
 
+def _fake_result(i, old="옛 요약 문장입니다. 둘째 문장입니다.", kept1=("새 문장 하나입니다.",), kept0=("새 문장 하나입니다.",), dropped=()):
+    def variant(kept):
+        return {"summary": " ".join(kept) or None, "kept": [{"text": t, "sources": [1]} for t in kept],
+                "dropped": [list(d) for d in dropped], "first_dropped": [], "retried": False, "answer": {}}
+
+    return {"url_key": f"u{i}", "kind": "random", "title": f"제목 {i}", "old": {"summary": old} if old else {"error": "x"},
+            "new": {"w1": variant(kept1), "w0": variant(kept0)}}
+
+
+def test_ground_sheet():
+    from eval.ground_sheet import build_dropped_sheet, build_sheet, render_sheet
+    from hk_llm.steps.step6_match import sentences
+
+    results = [_fake_result(i, dropped=[("틀린 문장입니다 99조원.", "숫자: ['99']")] if i == 0 else ()) for i in range(30)]
+    results.append(_fake_result(30, old=None))  # 지금 방식이 실패한 기사는 시트에서 빠짐
+    arts = [{"url_key": f"u{i}", "press": "한국경제", "title": f"제목 {i}", "body": f"본문 {i}"} for i in range(31)]
+    items, key, skipped = build_sheet(results, arts, seed=7)
+    assert skipped == ["u30"] and len(items) == 30
+    items2, key2, _ = build_sheet(results, arts, seed=7)
+    assert key == key2, "같은 씨앗이면 A/B 배치가 같음"
+    assert {k["A"] for k in key.values()} == {"old", "new"}, "A/B 순서는 기사마다 섞임"
+    for it in items:
+        side = {v: k for k, v in key[it["id"]].items() if k in ("A", "B")}
+        assert it[side["old"]] == sentences("옛 요약 문장입니다. 둘째 문장입니다.") and it[side["new"]] == ["새 문장 하나입니다."]
+        assert not ({"sources", "dropped", "new", "old", "w1", "w0"} & set(it)), "가려야 하는 정보가 항목에 있음"
+    marked = _fake_result(99, kept1=("번호표가 붙은 문장입니다.[2][12]",), kept0=("번호표가 붙은 문장입니다. [2]",))
+    leak, _, _ = build_sheet([marked], [{"url_key": "u99", "press": "p", "title": "t", "body": "b"}])
+    assert "번호표가 붙은 문장입니다." in (leak[0]["A"] + leak[0]["B"]) and not any("[" in s for s in leak[0]["A"] + leak[0]["B"]), "번호표가 남으면 새 방식이 드러남"
+    page = render_sheet(items, "시트", "k")
+    assert "틀린 문장입니다" not in page and "sources" not in page, "버린 문장·근거 번호는 1단계 시트에 없어야 함"
+    dropped = build_dropped_sheet(results)
+    assert len(dropped) == 1 and dropped[0]["sentence"] == "틀린 문장입니다 99조원." and dropped[0]["reason"].startswith("숫자")
+
+
 def test_ground_pick():
     from types import SimpleNamespace as NS
 
