@@ -15,7 +15,7 @@ import re
 import sys
 from pathlib import Path
 
-from hk_llm.steps.step6_match import sentences
+from hk_llm.steps.step6_match import norm, sentences
 
 SEED = 20261107
 DIR = Path(__file__).parent.parent / "data" / "eval" / "ground"
@@ -66,6 +66,13 @@ def build_dropped_sheet(results):
     return out
 
 
+def _has_key(text_, names):
+    """판정 필터용: 두 자리 이상 숫자가 있거나 종목 사전 이름(3글자 이상)이 있는 문장 = 코드 검사와 같은 기준으로 숫자·회사가 든 문장"""
+    if any(len(n.replace(",", "")) >= 2 for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text_)):
+        return True
+    return any(len(n) >= 3 and n in norm(text_) for n in (names or ()))
+
+
 def _radio(id_, field, options):
     return "".join(f'<label><input type="radio" name="{id_}-{field}" data-id="{id_}" data-f="{field}" value="{v}"> {label}</label>'
                    for v, label in options)
@@ -74,25 +81,25 @@ def _radio(id_, field, options):
 YES_NO = [("yes", "예"), ("no", "아니오")]
 
 
-def _sentence_row(id_, text_):
+def _sentence_row(id_, text_, key=False):
     errors = "".join(f"<option>{e}</option>" for e in ERROR_TYPES)
-    return f"""<li class="s"><div class="t">{html.escape(text_)}</div><div class="act">
+    return f"""<li class="{'s key' if key else 's'}"><div class="t">{html.escape(text_)}</div><div class="act">
 <span>원문 근거 {_radio(id_, 'grounded', [('yes', '있음'), ('no', '없음')])}</span>
 <span>오류 유형 <select data-id="{id_}" data-f="error"><option value="">-</option>{errors}</select></span>
 <span><label><input type="checkbox" data-id="{id_}" data-f="swapped"> 대상 바뀜 (숫자·회사가 다른 대상의 것)</label></span>
 <span>중심 내용 {_radio(id_, 'central', YES_NO)}</span></div></li>"""
 
 
-def _side(item, side):
-    rows = "".join(_sentence_row(f"{item['id']}{side}{k}", s) for k, s in enumerate(item[side])) or "<li class='s'>(요약 없음)</li>"
+def _side(item, side, names=None):
+    rows = "".join(_sentence_row(f"{item['id']}{side}{k}", s, _has_key(s, names)) for k, s in enumerate(item[side])) or "<li class='s'>(요약 없음)</li>"
     return f"<div class='side'><h3>요약 {side}</h3><ol>{rows}</ol></div>"
 
 
-def _card(item):
+def _card(item, names=None):
     aid = item["id"]
     return f"""<section class="card"><h2>{html.escape(item['title'])}</h2><p class="meta">{html.escape(item['press'])}</p>
 <details><summary>기사 원문 전체</summary><p class="body">{html.escape(item['body'])}</p></details>
-<div class="sides">{_side(item, 'A')}{_side(item, 'B')}</div>
+<div class="sides">{_side(item, 'A', names)}{_side(item, 'B', names)}</div>
 <div class="act art">핵심 빠짐: A {_radio(aid + 'A', 'missing', YES_NO)} B {_radio(aid + 'B', 'missing', YES_NO)}
 <input data-id="{aid}" data-f="missing_note" placeholder="무엇이 빠졌나">
 <br>원문 자체 오류를 그대로 옮김: A {_radio(aid + 'A', 'carried', YES_NO)} B {_radio(aid + 'B', 'carried', YES_NO)}</div></section>"""
@@ -105,8 +112,8 @@ def _dropped_card(d, body):
 <div class="act">원문 기준으로 이 문장은 틀렸나(정당하게 버림) {_radio(d['id'], 'wrong', YES_NO)}</div></section>"""
 
 
-def render_sheet(items, title, storage_key, dropped=None, bodies=None):
-    cards = [_dropped_card(d, (bodies or {}).get(d["url_key"], "")) for d in dropped] if dropped is not None else [_card(i) for i in items]
+def render_sheet(items, title, storage_key, dropped=None, bodies=None, names=None):
+    cards = [_dropped_card(d, (bodies or {}).get(d["url_key"], "")) for d in dropped] if dropped is not None else [_card(i, names) for i in items]
     return PAGE.replace("{{title}}", html.escape(title)).replace("{{key}}", storage_key).replace("{{cards}}", "\n".join(cards))
 
 
@@ -115,12 +122,19 @@ def main(argv):
     articles = json.loads((DIR / f"{name}.json").read_text(encoding="utf-8"))
     results = json.loads((DIR / f"result_{name}.json").read_text(encoding="utf-8"))
     items, key, skipped = build_sheet(results, articles)
+    try:
+        from hk_llm.core.db import get_engine
+        from hk_llm.steps.step6_match import load_dictionary
+        names = load_dictionary(get_engine())[0]
+    except Exception as e:  # DB 가 꺼져 있어도 시트는 만들되 필터가 숫자만 봄
+        print("종목 사전을 못 불러옴 (필터는 숫자 문장만 표시):", str(e)[:80])
+        names = {}
     if "recheck" in argv:  # 같은 기사 무작위 10건을 순서를 섞어 다시 판정 (자기 일치율). 문장 번호는 그대로라 판정끼리 비교됨
         pick = random.Random(SEED + 1).sample(items, min(10, len(items)))
-        (DIR / f"recheck_{name}.html").write_text(render_sheet(pick, f"재판정 {name}", f"recheck-{name}"), encoding="utf-8")
+        (DIR / f"recheck_{name}.html").write_text(render_sheet(pick, f"재판정 {name}", f"recheck-{name}", names=names), encoding="utf-8")
         print(f"재판정 {len(pick)}건 → recheck_{name}.html")
         return
-    (DIR / f"sheet_{name}.html").write_text(render_sheet(items, f"요약 판정 {name}", f"sheet-{name}"), encoding="utf-8")
+    (DIR / f"sheet_{name}.html").write_text(render_sheet(items, f"요약 판정 {name}", f"sheet-{name}", names=names), encoding="utf-8")
     dropped = build_dropped_sheet(results)
     bodies = {a["url_key"]: a["body"] for a in articles}
     (DIR / f"dropped_{name}.html").write_text(render_sheet([], f"버린 문장 판정 {name}", f"dropped-{name}", dropped, bodies), encoding="utf-8")
@@ -145,13 +159,14 @@ main{max-width:1100px;margin:0 auto;padding:16px}h1{font-size:20px}.guide{color:
 .act label{margin-right:6px;color:var(--text)}.art{border-top:1px solid var(--line);padding-top:8px}
 input[data-f=missing_note]{flex:1;min-width:160px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text)}
 select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px}
+body.only-key .s:not(.key){display:none}
 .bar{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center}
 button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:15px;cursor:pointer}
 </style></head><body><main><h1>{{title}}</h1>
 <p class="guide">기사 원문을 열어 보며 요약 문장마다 판정합니다. 어느 방식이 만든 요약인지는 숨겨져 있습니다. 판정은 이 브라우저에 자동 저장됩니다.
 끝나면 아래 "파일로 저장"을 눌러 받은 파일을 data/eval/ground/ 폴더로 옮겨 주세요.</p>
 {{cards}}
-</main><div class="bar"><span id="cnt"></span><button id="save">파일로 저장</button><button id="copy">결과 복사</button></div>
+</main><div class="bar"><label><input type="checkbox" id="onlykey"> 숫자·회사가 든 문장만 보기</label><span id="cnt"></span><button id="save">파일로 저장</button><button id="copy">결과 복사</button></div>
 <script>
 const KEY='ground-{{key}}';
 function result(){const out={};document.querySelectorAll('[data-id]').forEach(e=>{const id=e.dataset.id,f=e.dataset.f;let v=null;
@@ -161,6 +176,7 @@ function update(){const r=result();document.getElementById('cnt').textContent=`�
 try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');document.querySelectorAll('[data-id]').forEach(e=>{const v=(s[e.dataset.id]||{})[e.dataset.f];if(v==null)return;
  if(e.type==='radio'){e.checked=e.value===v}else if(e.type==='checkbox'){e.checked=!!v}else{e.value=v}})}catch(e){}
 document.addEventListener('input',update);
+document.getElementById('onlykey').onchange=e=>document.body.classList.toggle('only-key',e.target.checked);
 document.addEventListener('change',e=>{if(e.target.dataset.f==='swapped'&&e.target.checked){const s=document.querySelector(`select[data-id="${e.target.dataset.id}"][data-f=error]`);if(s&&!s.value)s.value='회사·숫자'}update()});
 update();
 document.getElementById('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(result(),null,1)],{type:'application/json'}));a.download='judgments_'+KEY.replace('ground-','')+'.json';a.click()};

@@ -125,6 +125,10 @@ def test_ground_sheet():
     marked = _fake_result(99, kept1=("번호표가 붙은 문장입니다.[2][12]",), kept0=("번호표가 붙은 문장입니다. [2]",))
     leak, _, _ = build_sheet([marked], [{"url_key": "u99", "press": "p", "title": "t", "body": "b"}])
     assert "번호표가 붙은 문장입니다." in (leak[0]["A"] + leak[0]["B"]) and not any("[" in s for s in leak[0]["A"] + leak[0]["B"]), "번호표가 남으면 새 방식이 드러남"
+    keyed = {"id": "a0", "title": "t", "press": "p", "body": "b", "A": ["영업이익은 325억원이다.", "삼성전자가 발표했다.", "분위기가 좋았다."], "B": []}
+    shown = render_sheet([keyed], "시트", "k", names={"삼성전자": "005930"})
+    tags = [r.split(">")[0] for r in shown.split("<li")[1:4]]
+    assert tags == [' class="s key"', ' class="s key"', ' class="s"'], "숫자나 회사가 든 문장에만 key 표시 (필터용)"
     page = render_sheet(items, "시트", "k")
     assert "틀린 문장입니다" not in page and "sources" not in page, "버린 문장·근거 번호는 1단계 시트에 없어야 함"
     dropped = build_dropped_sheet(results)
