@@ -63,9 +63,11 @@ class RejectedAnswer(ValueError):
 
 
 def unknown_numbers(answer, source):
-    """답에 있는데 자료에 없는 숫자. ponytail: 한 자리 수(3분기 등)는 안 봄. 1.2조를 1조2천억으로 바꿔 써도 걸림 → 기존 요약을 유지"""
+    """답에 있는데 자료에 없는 숫자. 다른 숫자의 일부(50 이 1500 안에)로만 있으면 없는 것으로 본다
+    ponytail: 한 자리 수(3분기 등)는 안 봄. 1.2조를 1조2천억으로 바꿔 써도 걸림 → 기존 요약을 유지"""
     source = source.replace(",", "")
-    return [n for n in re.findall(r"\d[\d,]*(?:\.\d+)?", answer) if len(n.replace(",", "")) >= 2 and n.replace(",", "") not in source]
+    return [n for n in re.findall(r"\d[\d,]*(?:\.\d+)?", answer)
+            if len(n.replace(",", "")) >= 2 and not re.search(rf"(?<![\d.]){re.escape(n.replace(',', ''))}(?!\d|\.\d)", source)]
 
 
 def combine(stock_name, lines, llm=None):

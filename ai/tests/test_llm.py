@@ -31,6 +31,16 @@ def test_step8_numbers():
     assert unknown_numbers("3분기 실적", "- 실적") == [], "한 자리 수는 안 봄"
 
 
+def test_step8_numbers_boundary():
+    from hk_llm.steps.step8_daily import unknown_numbers
+
+    assert unknown_numbers("매출 50억원", "매출 1,500억원") == ["50"], "다른 숫자 안에 들어 있다고 통과하면 안 됨"
+    assert unknown_numbers("증가율 1.5%", "증가율 11.52%") == ["1.5"]
+    assert unknown_numbers("영업이익 1,200억원", "영업이익 1200억원") == [], "쉼표는 무시"
+    assert unknown_numbers("12%", "순이익 12% 감소") == []
+    assert unknown_numbers("20억", "2020년 20억원") == []
+
+
 def test_step8_rejected_keeps_summary():
     from hk_llm.steps import step8_daily as s8
 
