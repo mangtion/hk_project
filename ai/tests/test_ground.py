@@ -76,6 +76,19 @@ def test_ground_flow():
     assert r.summary is None and r.retried and r.answer.sentiment == "NEUTRAL" and len(calls) == 2
 
 
+def test_ground_marks_stripped():
+    from hk_llm.steps.summary_ground import ground_summary
+
+    # 모델이 문장 글자에도 붙인 번호표 [12] 는 지워져야 함 (두 자리 번호표가 '원문에 없는 숫자' 로 걸리던 문제)
+    marked = _answer("영업이익은 10조원이다.[1][12]", "매출은 80조원이다. [2]")
+    r = ground_summary("삼성전자 실적", "영업이익은 10조원이다. 매출은 80조원이다.", {}, lambda t, s: marked)
+    assert r.summary == "영업이익은 10조원이다. 매출은 80조원이다." and not r.dropped and "[" not in r.summary
+    # 다시 요청했으면 첫 답에서 왜 버려졌는지 남음
+    answers = [_answer("영업이익은 99조원이다.", "매출은 80조원이다."), _answer("영업이익은 10조원이다.", "매출은 80조원이다.")]
+    r = ground_summary("삼성전자 실적", "영업이익은 10조원이다. 매출은 80조원이다.", {}, lambda t, s: answers.pop(0))
+    assert r.retried and r.first_dropped and r.first_dropped[0][1].startswith("숫자") and not r.dropped
+
+
 def test_ground_pick():
     from types import SimpleNamespace as NS
 

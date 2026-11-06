@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from hk_llm.steps.step5_summary import MAX_CHARS, MODEL, PROMPT as OLD_PROMPT, Company, Sentiment, _strip_tag, llm_call
 from hk_llm.steps.step6_match import norm, sentences
@@ -23,8 +23,14 @@ YEAR = re.compile(r"(?<!\d)((?:19|20)\d\d)년")
 
 
 class GroundedSentence(BaseModel):
-    text: str = Field(description="요약 한 문장")
+    text: str = Field(description="요약 한 문장. 문장 속에 [번호] 를 쓰지 않는다")
     sources: list[int] = Field(description="그 문장의 근거가 되는 원문 문장 번호 1~3개")
+
+    @field_validator("text")
+    @classmethod
+    def _strip_marks(cls, v):
+        """모델이 번호표 [7][12] 를 문장 글자에도 붙이는 일이 있음 (개발용 10건 중 12/30문장). 두 자리 번호표가 숫자 검사에 걸리고 화면에 나가면 안 되므로 지움"""
+        return re.sub(r"\s*\[\d+\]", "", v).strip()
 
 
 class GroundedSummary(BaseModel):
@@ -40,6 +46,7 @@ class GroundedResult(BaseModel):
     kept: list[GroundedSentence]
     dropped: list[tuple[str, str]]  # (문장, 버린 이유)
     retried: bool
+    first_dropped: list[tuple[str, str]] = []  # 다시 요청했다면 첫 답에서 버려진 문장 (왜 다시 요청했는지)
 
 
 _OLD_RULE = ("[요약] 제목의 소식을 2~3문장, 150자 안팎으로 쓴다. '~했다', '~이다' 처럼 완전하게 끝낸다. 핵심 숫자(실적, 등락률)만 쓴다.\n"
@@ -48,7 +55,7 @@ _NEW_RULE = ("[요약] 제목의 소식을 2~3문장, 150자 안팎으로 쓴다
              "'올해', '내년' 같은 표현은 연도로 바꾸지 않는다. 첫 문장은 기사의 중심 사건을 쓴다.\n"
              "기사 안에서 같은 대상의 숫자나 사실이 서로 다르면 그 내용은 쓰지 않는다.\n"
              "기사는 문장마다 [번호] 가 붙어 있고 제목은 [0] 이다. 요약 문장마다 근거가 되는 문장 번호를 1~3개 sources 에 단다. "
-             "숫자는 그 숫자가 실제로 나온 문장의 번호를 단다.\n")
+             "숫자는 그 숫자가 실제로 나온 문장의 번호를 단다. 번호는 sources 칸에만 쓰고 문장 글자 안에는 [번호] 를 쓰지 않는다.\n")
 _SYSTEM = OLD_PROMPT.messages[0].prompt.template
 assert _OLD_RULE in _SYSTEM, "step5_summary.PROMPT 의 [요약] 규칙이 바뀌었음 — 여기도 맞춰 고칠 것"
 PROMPT = ChatPromptTemplate.from_messages([
@@ -108,11 +115,13 @@ def ground_summary(title, body, names, ask: Callable[[str, str], GroundedSummary
     answer = ask(title, shown)
     kept, dropped, first_ok = _judge(answer, numbered, names, num_window)
     retried = not (kept and first_ok)
+    first_dropped = dropped
     if retried:
         answer = ask(title, shown)
         kept, dropped, first_ok = _judge(answer, numbered, names, num_window)
     summary = " ".join(s.text for s in kept)[:MAX_SUMMARY] if kept and first_ok else None
-    return GroundedResult(summary=summary, answer=answer, kept=kept, dropped=dropped, retried=retried)
+    return GroundedResult(summary=summary, answer=answer, kept=kept, dropped=dropped, retried=retried,
+                          first_dropped=first_dropped if retried else [])
 
 
 def make_ask(model=MODEL):
