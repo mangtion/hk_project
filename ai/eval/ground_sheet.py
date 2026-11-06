@@ -19,7 +19,7 @@ from hk_llm.steps.step6_match import sentences
 
 SEED = 20261107
 DIR = Path(__file__).parent.parent / "data" / "eval" / "ground"
-ERROR_TYPES = ["회사·숫자", "서술", "시간·장소", "인과", "원문에 없음", "문법"]  # FRANK 유형
+ERROR_TYPES = ["회사·숫자", "서술", "시간·장소", "인과", "원문에 없음", "문법", "확정 단정"]  # FRANK 유형 + 확정 단정(예정·진행·목적·가능을 사실로 씀, 개발용 10건에서 확인)
 
 
 def _new_sentences(new):
@@ -160,7 +160,9 @@ function result(){const out={};document.querySelectorAll('[data-id]').forEach(e=
 function update(){const r=result();document.getElementById('cnt').textContent=`판정한 칸 ${Object.keys(r).length}개`;try{localStorage.setItem(KEY,JSON.stringify(r))}catch(e){}}
 try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');document.querySelectorAll('[data-id]').forEach(e=>{const v=(s[e.dataset.id]||{})[e.dataset.f];if(v==null)return;
  if(e.type==='radio'){e.checked=e.value===v}else if(e.type==='checkbox'){e.checked=!!v}else{e.value=v}})}catch(e){}
-document.addEventListener('input',update);update();
+document.addEventListener('input',update);
+document.addEventListener('change',e=>{if(e.target.dataset.f==='swapped'&&e.target.checked){const s=document.querySelector(`select[data-id="${e.target.dataset.id}"][data-f=error]`);if(s&&!s.value)s.value='회사·숫자'}update()});
+update();
 document.getElementById('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(result(),null,1)],{type:'application/json'}));a.download='judgments_'+KEY.replace('ground-','')+'.json';a.click()};
 document.getElementById('copy').onclick=async()=>{const t=JSON.stringify(result());try{await navigator.clipboard.writeText(t);document.getElementById('copy').textContent='복사됨'}catch(e){prompt('이 글을 복사하세요',t)}};
 </script></body></html>"""

@@ -76,6 +76,14 @@ def test_ground_flow():
     assert r.summary is None and r.retried and r.answer.sentiment == "NEUTRAL" and len(calls) == 2
 
 
+def test_ground_prompt_keeps_tense():
+    from hk_llm.steps.summary_ground import PROMPT
+
+    text_ = PROMPT.format_messages(numbered="[0] 제목")[0].content
+    assert "시제" in text_ and "할 예정" in text_ and "하고 있다" in text_, "예정·진행·목적을 확정으로 바꾸지 말라는 규칙이 있어야 함"
+    assert text_.count("[요약]") == 1
+
+
 def test_ground_marks_stripped():
     from hk_llm.steps.summary_ground import ground_summary
 
@@ -148,11 +156,12 @@ def test_ground_score():
          "a0B0": {"grounded": "yes", "central": "yes"},
          "a1A0": {"grounded": "no", "error": "회사·숫자"},  # 새 방식 치명 오류
          "a1B0": {"grounded": "yes", "central": "no"},
-         "a2A0": {"grounded": "yes"}, "a2B0": {"grounded": "yes"}, "a3B": {"missing": "yes"}, "a2A": {"missing": "yes"}}
+         "a2A0": {"grounded": "yes"}, "a2B0": {"grounded": "no", "error": "확정 단정"}, "a3B": {"missing": "yes"}, "a2A": {"missing": "yes"}}
     rep = score(results, items, key, j)
     m = rep["methods"]
     assert m["old"]["fatal"] == 1 and m["new_w1"]["fatal"] == 1 and m["old"]["swapped"] == 1
     assert rep["pairs"]["w1"] == {"removed": 1, "created": 1, "same": 2, "p": 1.0}
+    assert m["new_w1"]["assertive"] == 1 and m["old"]["assertive"] == 0 and m["new_w1"]["fatal"] == 1, "확정 단정은 따로 세고 치명 오류에 넣지 않음"
     assert m["new_w1"]["empty"] == 1 and m["new_w1"]["missing"] == 1 and m["old"]["missing"] == 1
     assert (m["old"]["grounded"], m["old"]["judged"]) == (2, 3) and (m["new_w1"]["central_no"], m["new_w1"]["central_judged"]) == (0, 1)
     # 채택 기준 경계 (설계 7.4)

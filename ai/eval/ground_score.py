@@ -34,7 +34,7 @@ def _clean(text_):
 def score(results, items, key, judgments):
     """방식별 지표와 기사 쌍 비교. 치명 오류 = 요약 문장 중 오류 유형이 '회사·숫자' 로 판정된 것이 하나라도 있는 기사"""
     by_url = {r["url_key"]: r for r in results}
-    zero = {"n": 0, "sent": 0, "judged": 0, "grounded": 0, "central_judged": 0, "central_no": 0, "fatal": 0, "swapped": 0, "missing": 0, "empty": 0}
+    zero = {"n": 0, "sent": 0, "judged": 0, "grounded": 0, "central_judged": 0, "central_no": 0, "fatal": 0, "assertive": 0, "swapped": 0, "missing": 0, "empty": 0}
     methods, fatal = {m: dict(zero) for m in METHODS}, {m: {} for m in METHODS}
     for it in items:
         side_of = {v: s for s, v in key[it["id"]].items() if s in ("A", "B")}
@@ -55,6 +55,7 @@ def score(results, items, key, judgments):
                 if "central" in j:
                     st["central_judged"] += 1
                     st["central_no"] += j["central"] == "no"
+                st["assertive"] += j.get("error") == "확정 단정"
                 if j.get("error") == FATAL:
                     bad = True
                     st["swapped"] += bool(j.get("swapped"))
