@@ -143,16 +143,17 @@ def fetch_bodies(engine=None, limit=BATCH):
             _update(engine, r.article_id, status="SKIPPED", error="robots.txt 금지")
             done["SKIPPED"] += 1
             continue
-        host = urlsplit(r.url).netloc
-        if not breaker.allow(host):  # 이 사이트가 계속 실패해서 쉬는 중 (resilience.py). 재시도 횟수는 안 올림
-            _update(engine, r.article_id, status="LISTED", error="사이트가 잠시 쉬는 중 (차단기, 다음 실행에서 다시)")
-            done["RETRY"] += 1
-            continue
+        # 차단기보다 먼저: 기사를 요청하지 않고 건너뛰는 길이 차단기의 시험 요청을 가져가 결과 없이 끝나지 않게 (2026-11-10)
         why = site_reservation(r.url)  # 사이트 전체 AI 입력 거부 표시 (robots Content-Signal·tdmrep.json, 하루 1번) → 언론사를 제목만으로
         if why:
             restrict(r.press, TITLE_ONLY, why)
             _update(engine, r.article_id, status="SKIPPED", error=f"AI 이용 거부 표시 → 제목만: {why}")
             done["SKIPPED"] += 1
+            continue
+        host = urlsplit(r.url).netloc
+        if not breaker.allow(host):  # 이 사이트가 계속 실패해서 쉬는 중 (resilience.py). 재시도 횟수는 안 올림
+            _update(engine, r.article_id, status="LISTED", error="사이트가 잠시 쉬는 중 (차단기, 다음 실행에서 다시)")
+            done["RETRY"] += 1
             continue
         wait = last_hit.get(host, 0) + min(crawl_delay(r.url), MAX_DELAY) - time.monotonic()
         if wait > 0:
@@ -163,12 +164,14 @@ def fetch_bodies(engine=None, limit=BATCH):
             html = res.content
             why = page_reservation(html, res.headers)  # 기사 끝 "AI 학습·활용 금지" 고지·TDMRep 표시 (rights.py)
             if why:  # 이 기사는 본문을 저장하지 않음. 서로 다른 기사 2건이면 언론사 전체를 제목만으로
+                breaker.success(host)  # 페이지는 정상으로 옴 → 사이트 문제 아님. 안 하면 시험 요청이 결과 없이 끝나 차단기가 굳음 (2026-11-10)
                 report_page_notice(r.press, r.article_id, why)
                 _update(engine, r.article_id, status="SKIPPED", error=f"AI 이용 거부 고지 → 본문 안 씀: {why}")
                 done["SKIPPED"] += 1
                 continue
             body = extract(html, r.url)
             if body is None and PAYWALL in html:
+                breaker.success(host)  # 유료 안내 페이지도 정상 응답 (한경 기사 약 1/3). 위와 같은 이유
                 _update(engine, r.article_id, status="SKIPPED", error="유료 기사 (본문 안 줌)")
                 done["SKIPPED"] += 1
                 continue

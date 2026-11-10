@@ -253,7 +253,9 @@ def summarize_disclosures(engine=None, limit=50, key=None):
     key = key or os.environ.get("DART_API_KEY")
     if not key:
         return 0
-    if not breaker.allow("DART"):  # 원문 받기도 같은 키·한도를 씀 → 쉬는 중이면 다음에
+    # 원문 받기도 같은 키·한도를 씀 → 쉬는 중이면 다음에. allow() 를 쓰면 쉬는 시간이 막 끝났을 때 시험 1번을 여기서 가져가는데
+    # 이 함수는 결과를 기록하지 않아 DART 가 "시험 중"으로 굳었음 (2026-11-10) → 읽기만 하고, 시험은 collect_disclosures 가
+    if breaker.paused("DART"):
         return 0
     engine = engine or get_engine()
     since = datetime.now(KST).date() - timedelta(days=1)
