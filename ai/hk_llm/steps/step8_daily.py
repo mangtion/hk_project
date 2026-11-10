@@ -174,7 +174,10 @@ def summarize_day(engine=None, day=None):
         have = {c: t for c, t in conn.execute(text("SELECT stock_code, pos_count + neg_count + neu_count FROM stock_daily_summary WHERE summary_date = :d"), {"d": day})}
     saved = calls = skipped = failed = 0
     for code, rows in by.items():
-        if have.get(code) == len(rows):
+        # 저장한 수(긍정+부정+중립)와 비교하므로 판단 보류(감성 NULL, 11/06~)는 빼고 셈. 예전엔 len(rows) 와 비교해서
+        # 판단 보류 기사가 있는 종목은 새 기사가 없어도 매시간 LLM 을 다시 불렀음 (2026-11-10 지승현 검토: 하루 5~7종목)
+        # 한계: 판단 보류 기사만 새로 들어오면 다음 기사가 올 때까지 요약에 안 들어감 (pos/neg/neu 칸만 있어서)
+        if have.get(code) == sum(counts(rows).values()):
             skipped += 1
             continue
         calls += len(rows) > 1
