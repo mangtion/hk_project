@@ -316,3 +316,37 @@ def test_rematch_keeps_same_news_group():
                 bindparam("i", expanding=True)), {"i": ids})
             conn.execute(text("DELETE FROM article WHERE article_id IN :i").bindparams(
                 bindparam("i", expanding=True)), {"i": ids})
+
+
+def test_auto_switch_keeps_finished_summaries():
+    """언론사 방침이 자동으로 '제목만'이 돼도(사람 확인 전) 끝난 기사의 지난 요약은 남기고, 처리 중인 기사만 제목만으로 되돌림.
+    사람이 정한 방침(POLICY)은 예전처럼 전체를 지움 (2026-11-10 지승현 검토: 자동 판단이 틀리면 복구 못 함). DB 필요"""
+    from datetime import datetime
+
+    from sqlalchemy import bindparam, text
+
+    from hk_llm.core.db import get_engine
+    from hk_llm.steps.title_only import purge_ai_results
+
+    engine = get_engine()
+    at = datetime(2026, 10, 1, 9, 0)
+    rows = [("test-purge-1", "한국경제", "DONE"), ("test-purge-2", "한국경제", "FETCHED"), ("test-purge-3", "연합뉴스", "DONE")]
+    keys = [r[0] for r in rows]
+    by_key = bindparam("k", expanding=True)
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM article WHERE url_key IN :k").bindparams(by_key), {"k": keys})
+        for key, press, status in rows:
+            conn.execute(text("""INSERT INTO article (url_key, url, press, title, published_at, status, body, summary, model,
+                                     source_type, channel) VALUES (:k, :u, :p, '제목', :at, :st, '본문', '요약', 'm', 'NEWS', 'RSS')"""),
+                         {"k": key, "u": f"https://example.com/{key}", "p": press, "at": at, "st": status})
+    try:
+        purge_ai_results(engine, ["한국경제", "연합뉴스"])  # 한국경제 = 기본 FULL(자동으로 바뀐 경우), 연합뉴스 = 사람이 정한 제목만
+        with engine.connect() as conn:
+            got = {k: (st, b, s) for k, st, b, s in conn.execute(
+                text("SELECT url_key, status, body, summary FROM article WHERE url_key IN :k").bindparams(by_key), {"k": keys})}
+        assert got["test-purge-1"] == ("DONE", None, "요약"), "자동 바꿈: 끝난 기사 요약은 남고 본문만 지움"
+        assert got["test-purge-2"] == ("LISTED", None, None), "자동 바꿈: 처리 중인 기사는 제목만으로 되돌림"
+        assert got["test-purge-3"] == ("LISTED", None, None), "사람이 정한 방침: 전체를 지움 (예전과 같음)"
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM article WHERE url_key IN :k").bindparams(by_key), {"k": keys})

@@ -97,7 +97,7 @@ def issues():
     out = []
     for press, o in sorted(_load().get("override", {}).items()):
         if STRICT[o["rule"]] > STRICT[POLICY.get(press, (TITLE_ONLY, ""))[0]]:
-            out.append(f"언론사 방침 바뀜 {press} → {o['rule']} ({o['reason']}) — 확인 후 press_policy.py POLICY 에 반영")
+            out.append(f"언론사 방침 바뀜 {press} → {o['rule']} ({o['reason']}) — 확인 후 press_policy.py POLICY 에 반영(그때 지난 AI 요약도 지움) 또는 틀렸으면 reset")
     return out
 
 
