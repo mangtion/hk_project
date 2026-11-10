@@ -96,6 +96,8 @@ def link_title_only(engine=None, redo=False):
     purged = purge_ai_results(engine, presses)
     names, _, _ = load_dictionary(engine)
     blocked = blocked_names(engine)
+    from hk_llm.steps.step7_group import has_column as has_group  # V13 같은 소식 묶음 칸
+    group_col = has_group(engine)
     sql = text("""SELECT article_id, title FROM article WHERE channel = 'RSS' AND press IN :p
                   AND status IN :st""").bindparams(bindparam("p", expanding=True), bindparam("st", expanding=True))
     statuses = ["LISTED", "SKIPPED", "FAILED"] + (["DONE", "NO_STOCK"] if redo else [])
@@ -105,12 +107,16 @@ def link_title_only(engine=None, redo=False):
     for r in rows:
         links = decide(r.title, names, blocked)
         with engine.begin() as conn:
+            # 다시 연결(--redo)해도 같은 소식 묶음은 이어 씀 (step6_match 와 같은 이유, 2026-11-10)
+            groups = dict(conn.execute(text("SELECT stock_code, group_article_id FROM article_stock WHERE article_id = :id"),
+                                       {"id": r.article_id}).all()) if group_col else {}
             conn.execute(text("DELETE FROM article_stock WHERE article_id = :id"), {"id": r.article_id})
             for code, name, main, rel in links:
-                conn.execute(text("""INSERT INTO article_stock (article_id, stock_code, is_main, sentiment, reason,
-                                         match_type, relevance, evidence, matched_keywords)
-                                     VALUES (:id, :code, :main, NULL, :reason, 'DIRECT', :rel, NULL, :kw)"""),
-                             {"id": r.article_id, "code": code, "main": main, "reason": REASON, "rel": rel, "kw": name[:300]})
+                conn.execute(text(f"""INSERT INTO article_stock (article_id, stock_code, is_main, sentiment, reason,
+                                         match_type, relevance, evidence, matched_keywords{', group_article_id' if group_col else ''})
+                                     VALUES (:id, :code, :main, NULL, :reason, 'DIRECT', :rel, NULL, :kw{', :grp' if group_col else ''})"""),
+                             {"id": r.article_id, "code": code, "main": main, "reason": REASON, "rel": rel, "kw": name[:300],
+                              "grp": groups.get(code)})
             conn.execute(text("UPDATE article SET status = :st, last_error = NULL WHERE article_id = :id"),
                          {"st": "DONE" if links else "NO_STOCK", "id": r.article_id})
         done += bool(links)
