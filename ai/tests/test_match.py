@@ -290,7 +290,7 @@ def test_rematch_keeps_same_news_group():
         conn.execute(text("DELETE FROM article WHERE url_key IN :k").bindparams(bindparam("k", expanding=True)),
                      {"k": keys})
         ids = []
-        for key, press in zip(keys, ("한국경제", "연합뉴스")):
+        for key, press in zip(keys, ("한국경제", "시험언론사")):  # 시험언론사 = 제목만 연결 대상 (진짜 언론사 기사를 안 건드리게)
             ids.append(conn.execute(text("""INSERT INTO article (url_key, url, press, title, published_at, status, body, summary,
                                                 companies, keywords, source_type, channel)
                                             VALUES (:k, :u, :p, '삼성전자, 3분기 영업이익 12조원', :at, 'DONE', :b, '요약', :c, '실적',
@@ -302,8 +302,8 @@ def test_rematch_keeps_same_news_group():
                                      relevance, group_article_id) VALUES (:id, '005930', TRUE, 'POSITIVE', '이유', 'DIRECT', 0.9, :g)"""),
                          {"id": i, "g": ids[0]})
     try:
-        match_articles(engine, statuses=("DONE",))
-        with mock.patch.object(title_only, "title_only_presses", return_value=["연합뉴스"]), \
+        match_articles(engine, statuses=("DONE",), article_ids=ids)  # 시험 기사만
+        with mock.patch.object(title_only, "title_only_presses", return_value=["시험언론사"]), \
                 mock.patch.object(title_only, "purge_ai_results", return_value=0):
             title_only.link_title_only(engine, redo=True)
         with engine.connect() as conn:
@@ -326,11 +326,15 @@ def test_auto_switch_keeps_finished_summaries():
     from sqlalchemy import bindparam, text
 
     from hk_llm.core.db import get_engine
+    from unittest import mock
+
+    from hk_llm.core.press_policy import FULL, TITLE_ONLY
+    from hk_llm.steps import title_only
     from hk_llm.steps.title_only import purge_ai_results
 
     engine = get_engine()
     at = datetime(2026, 10, 1, 9, 0)
-    rows = [("test-purge-1", "한국경제", "DONE"), ("test-purge-2", "한국경제", "FETCHED"), ("test-purge-3", "연합뉴스", "DONE")]
+    rows = [("test-purge-1", "시험언론사A", "DONE"), ("test-purge-2", "시험언론사A", "FETCHED"), ("test-purge-3", "시험언론사B", "DONE")]
     keys = [r[0] for r in rows]
     by_key = bindparam("k", expanding=True)
     with engine.begin() as conn:
@@ -340,7 +344,9 @@ def test_auto_switch_keeps_finished_summaries():
                                      source_type, channel) VALUES (:k, :u, :p, '제목', :at, :st, '본문', '요약', 'm', 'NEWS', 'RSS')"""),
                          {"k": key, "u": f"https://example.com/{key}", "p": press, "at": at, "st": status})
     try:
-        purge_ai_results(engine, ["한국경제", "연합뉴스"])  # 한국경제 = 기본 FULL(자동으로 바뀐 경우), 연합뉴스 = 사람이 정한 제목만
+        # 진짜 언론사 이름을 쓰면 그 언론사 기사 전체가 대상이 되므로 시험용 이름으로 (A = 기본 FULL 인데 자동으로 바뀐 경우, B = 사람이 정한 제목만)
+        with mock.patch.dict(title_only.POLICY, {"시험언론사A": (FULL, "시험"), "시험언론사B": (TITLE_ONLY, "시험")}):
+            purge_ai_results(engine, ["시험언론사A", "시험언론사B"])
         with engine.connect() as conn:
             got = {k: (st, b, s) for k, st, b, s in conn.execute(
                 text("SELECT url_key, status, body, summary FROM article WHERE url_key IN :k").bindparams(by_key), {"k": keys})}
@@ -376,11 +382,18 @@ def test_save_groups_everything_reaches_old_articles():
                                  VALUES (:id, '005930', TRUE, 'NEUTRAL', '이유', 'DIRECT')"""), {"id": i})
     by_id = bindparam("i", expanding=True)
     read = text("SELECT article_id, group_article_id FROM article_stock WHERE article_id IN :i").bindparams(by_id)
+    from unittest import mock
+
+    from hk_llm.steps import step7_group
+
+    real_load = step7_group.load_rows
+    only_mine = lambda eng, since=None: [r for r in real_load(eng, since) if r["article_id"] in ids]  # noqa: E731 시험 기사만 다시 묶음
     try:
-        save_groups(engine)
-        with engine.connect() as conn:
-            assert all(g is None for _, g in conn.execute(read, {"i": ids})), "평소에는 72시간 지난 기사를 안 건드림"
-        save_groups(engine, everything=True)
+        with mock.patch.object(step7_group, "load_rows", side_effect=only_mine):
+            save_groups(engine)
+            with engine.connect() as conn:
+                assert all(g is None for _, g in conn.execute(read, {"i": ids})), "평소에는 72시간 지난 기사를 안 건드림"
+            save_groups(engine, everything=True)
         with engine.connect() as conn:
             assert dict(conn.execute(read, {"i": ids}).all()) == {ids[0]: ids[0], ids[1]: ids[0]}
     finally:

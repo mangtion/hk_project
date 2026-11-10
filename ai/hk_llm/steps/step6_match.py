@@ -347,7 +347,8 @@ def has_fact_type(engine):
         return bool(conn.execute(sql).scalar())
 
 
-def match_articles(engine=None, statuses=("SUMMARIZED",)):
+def match_articles(engine=None, statuses=("SUMMARIZED",), article_ids=None):
+    """article_ids: 이 기사들만 (시험이 자기 줄만 건드리게. 없으면 statuses 전체)"""
     engine = engine or get_engine()
     dictionary = load_dictionary(engine)
     fact_col = has_fact_type(engine)  # V14: 근거 문장의 사실 종류(FACT/PLAN/FORECAST/RUMOR)를 화면에 보여 주려고 저장
@@ -359,9 +360,11 @@ def match_articles(engine=None, statuses=("SUMMARIZED",)):
     sql = text("""SELECT article_id, title, body, keywords, companies, published_at FROM article
                   WHERE status IN :st AND companies IS NOT NULL
                     AND (status = 'SUMMARIZED' OR (body IS NOT NULL AND body <> ''))"""
-               ).bindparams(bindparam("st", expanding=True))
+               + (" AND article_id IN :ids" if article_ids else "")).bindparams(bindparam("st", expanding=True))
+    if article_ids:
+        sql = sql.bindparams(bindparam("ids", expanding=True))
     with engine.connect() as conn:
-        rows = conn.execute(sql, {"st": list(statuses)}).all()
+        rows = conn.execute(sql, {"st": list(statuses), **({"ids": list(article_ids)} if article_ids else {})}).all()
     done = no_stock = 0
     missing = Counter()  # 사전에 없는 회사 이름 → 별칭 추가 후보
     for r in rows:
