@@ -11,9 +11,9 @@ from email.utils import parsedate_to_datetime
 import defusedxml.ElementTree as ET  # 외부 XML 이라 안전한 파서 (XXE·엔티티 폭탄 방지)
 import requests
 
-from hk_llm.core.util import get_logger, retry
 from hk_llm.core.config import KST, USER_AGENT
 from hk_llm.core.models import Article
+from hk_llm.core.util import get_logger, retry
 
 FEEDS = {
     "한국경제": ["https://www.hankyung.com/feed/finance", "https://www.hankyung.com/feed/economy"],

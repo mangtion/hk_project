@@ -21,8 +21,8 @@ from sqlalchemy import text
 
 from hk_llm.core.config import KST, USER_AGENT
 from hk_llm.core.db import get_engine
-from hk_llm.steps.robots import allowed, crawl_delay, reachable
 from hk_llm.core.util import get_logger, retry
+from hk_llm.steps.robots import allowed, crawl_delay, reachable
 
 # 언론사가 적어서 범용 추출기 대신 사이트별 본문 칸을 직접 지정 (2026-11-02 기사 페이지 확인)
 BODY_XPATH = {

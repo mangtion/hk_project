@@ -153,7 +153,8 @@ def test_sns_db():
 
         old_spam = SimpleNamespace(article_id=old.article_id, title="제목", description="abc.com 으로 오세요")
         with engine.begin() as conn:
-            conn.execute(text("UPDATE article SET status = 'FETCHED', description = :d WHERE article_id = :i"), {"d": old_spam.description, "i": old.article_id})
+            conn.execute(text("UPDATE article SET status = 'FETCHED', description = :d WHERE article_id = :i"),
+                         {"d": old_spam.description, "i": old.article_id})
         opinion = sns.Opinion(posts=[sns.Post(id=old.article_id, about=True, sentiment="NEUTRAL", reason="의견")], summary="")
         assert sns.save_result(engine, code, [old_spam], opinion, day) == 0
         with engine.connect() as conn:

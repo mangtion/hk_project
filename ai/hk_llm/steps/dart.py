@@ -25,9 +25,9 @@ from sqlalchemy import bindparam, text
 
 from hk_llm.core.config import KST
 from hk_llm.core.db import get_engine, to_db
+from hk_llm.core.util import get_logger
 from hk_llm.steps.step2_dedup import url_key
 from hk_llm.steps.step5_summary import MAX_CHARS, MAX_TRIES, MODEL, STOP_ERRORS, Sentiment, _strip_tag, llm_call
-from hk_llm.core.util import get_logger
 
 API = "https://opendart.fss.or.kr/api/list.json"
 DOCUMENT = "https://opendart.fss.or.kr/api/document.xml"

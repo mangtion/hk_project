@@ -1,8 +1,7 @@
 // 백엔드 응답 → 화면(DashboardPage)이 쓰는 모양으로 바꾸기
-// 화면은 mocks/mockData.js 의 normalize* 함수가 만든 모양을 씀. 같은 칸 이름을 맞춰 주면 화면 코드를 안 고쳐도 됨
 // 원칙: 백엔드에 없는 값은 지어내지 않음 (가짜 감성 %·가짜 연결 이유 금지) → 비워 두고 화면에서 "준비 중"
 
-const EMPTY_RATIO = Object.freeze({ positive: 0, neutral: 0, negative: 0 });
+export const EMPTY_RATIO = Object.freeze({ positive: 0, neutral: 0, negative: 0 });
 
 /** "2026-11-02T09:04:19+09:00" → "2026-11-02 09:04" (화면 표기) */
 export function toDisplayTime(iso) {
@@ -52,7 +51,50 @@ export function toUiStock(item) {
   };
 }
 
-/** 글 목록·상세 한 건 → 화면 글 모양 (normalizeArticle 결과와 같은 칸) */
+/** 종목 사전 한 건에서 받은 칸만 (이미 아는 종목의 오늘 글 수·감성을 지우지 않게) */
+export function toUiStockInfo(item) {
+  return { code: item.stockCode, name: item.stockName, market: item.market || '', sector: item.sector || '' };
+}
+
+/** 이슈 순위 한 건에서 받은 칸만 */
+export function toUiIssueStock(item) {
+  return {
+    code: item.stockCode,
+    name: item.stockName,
+    issueRank: item.rank,
+    todayMatchedCount: item.articleCount,
+    todayArticleCount: item.articleCount,
+    lastMatchedAt: toClock(item.lastPublishedAt) || '-',
+  };
+}
+
+/** 관심 종목 한 건에서 받은 칸만 */
+export function toUiWatchStock(item) {
+  return {
+    code: item.stockCode,
+    name: item.stockName,
+    market: item.market || '',
+    todayMatchedCount: item.todayArticleCount,
+    todayArticleCount: item.todayArticleCount,
+    lastMatchedAt: toClock(item.lastMatchedAt) || '-',
+  };
+}
+
+/** 게시판 글 1건 → 화면 의견 1건. detail 이 없으면(상세 조회 실패) 제목으로 대신함 */
+export function toUiComment(post, detail, stockCode) {
+  return {
+    commentId: post.postId,
+    id: post.postId,
+    stockCode,
+    author: post.authorLoginId,
+    content: detail?.content ?? post.title,
+    createdAt: post.createdAt,
+    likes: post.likeCount,
+    likedByMe: false, // API 가 내 공감 여부를 안 줌. 누르면 응답으로 바뀜
+  };
+}
+
+/** 글 목록·상세 한 건 → 화면 글 모양 */
 export function toUiArticle(item) {
   const relatedStocks = (item.stocks || []).map((s) => ({
     code: s.stockCode,

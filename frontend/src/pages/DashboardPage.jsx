@@ -1,21 +1,18 @@
 // src/pages/DashboardPage.jsx
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { articleApi, authApi, boardApi, quoteApi, searchApi, statusApi, stockApi, tokenStore, watchlistApi } from '../api';
 import {
-  INITIAL_SYSTEM_STATUS,
-  INITIAL_WATCHLIST_CODES,
-  STOCKS_DATA,
-  ARTICLES_DATA,
-  STOCK_SUMMARIES_DATA,
-  MENTION_TRENDS_DATA,
-  INITIAL_STOCK_COMMENTS,
-  normalizeStocks,
-  normalizeArticles,
-  normalizeSummaries,
-  normalizeMentionTrends,
-  normalizeComments,
-} from '../mocks/mockData';
-import { stockApi, quoteApi } from '../api';
-import { toUiStock } from '../api/adapters';
+  EMPTY_RATIO,
+  toClock,
+  toUiArticle,
+  toUiComment,
+  toUiIssueStock,
+  toUiMentionSeries,
+  toUiStock,
+  toUiStockInfo,
+  toUiSummary,
+  toUiWatchStock,
+} from '../api/adapters';
 import '../styles/dashboard.css';
 
 // 1계층: 왼쪽 사이드바 네비게이션 메뉴 (장소 이동 전용)
@@ -34,33 +31,12 @@ const STOCK_TABS = [
   { key: 'board', icon: '🗣️', label: '종목 토론' },
 ];
 
-// 상단 시장 지수 3단 요약 데이터 (복원)
+// 상단 시장 지수 3단 요약. 지수 API 가 아직 없어 값을 지어내지 않고 "준비 중" 으로 둠
 const MARKET_INDICES_DATA = [
-  {
-    key: 'KOSPI',
-    name: 'KOSPI · 코스피 지수',
-    value: '2,612.45',
-    changeText: '▲ 30.42 (+1.18%)',
-    subText: '외국인·기관 동반 순매수 유입',
-    tone: 'up',
-  },
-  {
-    key: 'KOSDAQ',
-    name: 'KOSDAQ · 코스닥 지수',
-    value: '768.30',
-    changeText: '▲ 6.40 (+0.84%)',
-    subText: '반도체 소부장·바이오 강세',
-    tone: 'up',
-  },
-  {
-    key: 'USD_KRW',
-    name: 'USD/KRW · 원/달러 환율',
-    value: '1,368.50',
-    changeText: '▼ 4.20 (-0.31%)',
-    subText: '서울외국환중개 장중 고시 기준',
-    tone: 'down',
-  },
-];
+  { key: 'KOSPI', name: 'KOSPI · 코스피 지수' },
+  { key: 'KOSDAQ', name: 'KOSDAQ · 코스닥 지수' },
+  { key: 'USD_KRW', name: 'USD/KRW · 원/달러 환율' },
+].map((item) => ({ ...item, value: '-', changeText: '지수 준비 중', subText: 'API 연결 전', tone: '' }));
 
 const TREND_PERIODS = [
   { key: 'today', label: '오늘 (1시간)' },
@@ -99,11 +75,9 @@ const COMMENT_TAGS = {
 const COMMENT_TAG_PATTERN = /^\[(뉴스|SNS|언급량)\]\s*/;
 const COMMENT_MAX_LENGTH = 1000;
 
-const DEFAULT_USERS_DB = {
-  tester01: 'password123',
-  seojun: '1234',
-  admin: '1234',
-};
+// 화면의 기간 버튼 값 → API 조건
+const toPeriodParam = (key) => ({ 0: 'today', 7: '7d', 30: '30d' })[key];
+const isAbort = (err) => err?.name === 'AbortError';
 
 const formatRate = (rate) => {
   if (rate === null || rate === undefined || Number.isNaN(Number(rate))) return '0.00%';
@@ -120,10 +94,8 @@ const rateTone = (rate) => {
 
 const formatPercent = (value) => `${(Math.round(value * 10) / 10).toFixed(1)}%`;
 
-const nowIsoSeoul = () => {
-  const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
-  return `${kst.toISOString().slice(0, 19)}+09:00`;
-};
+// 감성은 그 종목을 열어 봤을 때만 받음. 아직 없으면 0% 로 보이지 않게
+const positiveText = (st) => (st.analysisReady ? `긍정 ${st.sentimentRatio.positive}%` : '-');
 
 const nowTimeShort = () => {
   const now = new Date();
@@ -295,6 +267,10 @@ function MentionTrendChart({ series, plotHeight }) {
   );
 }
 
+const openOriginal = (url) => {
+  if (url) window.open(url, '_blank', 'noopener,noreferrer');
+};
+
 // 좌측 뉴스·SNS 목록 (카드 클릭 시 우측 ArticleDetail, #종목칩 클릭 시 종목 상세 화면 이동)
 function ArticleList({ articles, selectedId, onSelect, onSelectStock }) {
   if (articles.length === 0) {
@@ -311,6 +287,8 @@ function ArticleList({ articles, selectedId, onSelect, onSelectStock }) {
         const topStocks = [...(art.relatedStocks || [])]
           .sort((a, b) => b.relevance - a.relevance)
           .slice(0, 3);
+        // SNS 글은 우리 판단을 끼워 넣지 않고 원문으로 바로 보냄
+        const open = () => (isSns ? openOriginal(art.url) : onSelect(art.id));
 
         return (
           <article
@@ -318,18 +296,18 @@ function ArticleList({ articles, selectedId, onSelect, onSelectStock }) {
             className={`article-item ${selectedId === art.id ? 'selected' : ''}`}
             role="button"
             tabIndex={0}
-            aria-label={`${art.title} 상세 보기`}
-            onClick={() => onSelect(art.id)}
+            aria-label={isSns ? `${art.title} 원문 보기` : `${art.title} 상세 보기`}
+            onClick={open}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                onSelect(art.id);
+                open();
               }
             }}
           >
             <div className="article-top-meta">
               <div className="article-meta-left">
-                <SentimentBadge sentiment={art.sentiment} />
+                {!isSns && <SentimentBadge sentiment={art.sentiment} />}
                 <span className={`source-pill ${isSns ? 'sns' : 'news'}`}>
                   {isSns ? 'SNS' : 'NEWS'}
                 </span>
@@ -351,9 +329,9 @@ function ArticleList({ articles, selectedId, onSelect, onSelectStock }) {
                     e.stopPropagation();
                     onSelectStock(rel.code);
                   }}
-                  title={`${rel.name} 종목 상세 화면으로 이동 (${rel.relationType} · 관련도 ${rel.relevance}%)`}
+                  title={`${rel.name} 종목 상세 화면으로 이동`}
                 >
-                  #{rel.name} <span>{rel.relevance}%</span>
+                  #{rel.name} {!isSns && rel.relevance != null && <span>{rel.relevance}%</span>}
                 </button>
               ))}
               {isSns && <span className="sns-mini-tag">⚠️ 참고용 · 확인되지 않은 정보</span>}
@@ -583,10 +561,7 @@ function ArticleDetail({
   allStocks,
   allArticles,
   onSelectStock,
-  onSelectArticle,
   onClose,
-  regenerating = false,
-  onRegenerateSummary,
   showComments = true,
   preferredStockCode,
   commentsByStock = {},
@@ -595,6 +570,7 @@ function ArticleDetail({
   onDeleteCommentForStock,
   onToggleLikeForStock,
   onRequireLogin,
+  onNeedComments,
 }) {
   const sortedRelatedStocks = useMemo(
     () => [...(article?.relatedStocks || [])].sort((a, b) => b.relevance - a.relevance),
@@ -616,6 +592,10 @@ function ArticleDetail({
     );
   }, [article, preferredStockCode, sortedRelatedStocks]);
 
+  useEffect(() => {
+    if (article) onNeedComments?.(commentTargetCode);
+  }, [article, commentTargetCode]);
+
   if (!article) {
     return (
       <div className="empty-text">
@@ -630,14 +610,9 @@ function ArticleDetail({
     allStocks.find((s) => s.code === sortedRelatedStocks[0]?.code) ||
     allStocks[0];
 
-  const articleSentimentRatio =
-    article.sentimentRatio ||
-    primaryStock?.sentimentRatio ||
-    (article.sentiment === 'POSITIVE'
-      ? { positive: 72, neutral: 18, negative: 10 }
-      : article.sentiment === 'NEGATIVE'
-        ? { positive: 18, neutral: 22, negative: 60 }
-        : { positive: 45, neutral: 35, negative: 20 });
+  const articleSentimentRatio = primaryStock?.sentimentRatio || EMPTY_RATIO;
+  const hasArticleRatio =
+    articleSentimentRatio.positive + articleSentimentRatio.neutral + articleSentimentRatio.negative > 0;
 
   const relatedSnsList = (() => {
     if (isSns) return [];
@@ -713,16 +688,6 @@ function ArticleDetail({
           <span className="ai-card-badge">🤖 AI 3줄 핵심 요약 & 감성 분석 (F-05)</span>
           <div className="header-btn-group">
             <SentimentBadge sentiment={article.sentiment} />
-            {onRegenerateSummary && (
-              <button
-                type="button"
-                className="more-link2"
-                onClick={onRegenerateSummary}
-                disabled={regenerating}
-              >
-                {regenerating ? '⏳ 재생성 중...' : '🔄 요약 재생성'}
-              </button>
-            )}
           </div>
         </div>
         <ul className="summary-lines">
@@ -730,7 +695,7 @@ function ArticleDetail({
             <li key={idx}>{line}</li>
           ))}
         </ul>
-        <SentimentBar ratio={articleSentimentRatio} />
+        {hasArticleRatio && <SentimentBar ratio={articleSentimentRatio} />}
         <div className="llm-notice">
           🤖 AI(LLM) 요약 및 감성 분석 결과는 원문과 차이가 있을 수 있습니다.
         </div>
@@ -771,7 +736,7 @@ function ArticleDetail({
                       </td>
                       <td className="num">
                         <span className="source-pill">{rel.relationType}</span>{' '}
-                        <strong>{rel.relevance}%</strong>
+                        <strong>{rel.relevance ?? '-'}%</strong>
                       </td>
                       <td className="num-col num">
                         {hasPrice
@@ -781,7 +746,7 @@ function ArticleDetail({
                       <td className={`num-col num ${tone}`}>
                         {hasPrice
                           ? formatRate(st.changeRate)
-                          : `긍정 ${st?.sentimentRatio?.positive ?? 50}%`}
+                          : '-'}
                       </td>
                     </tr>
                   );
@@ -802,11 +767,11 @@ function ArticleDetail({
                       📊 {rel.name} <span className="stock-code num">({rel.code})</span> 상세 이동 →
                     </button>
                     <span className="relevance-score num">
-                      {rel.relationType} 매칭 · 관련도 {rel.relevance}%
+                      {rel.relationType} 매칭 · 관련도 {rel.relevance ?? '-'}%
                     </span>
                   </div>
-                  <div className="gauge-track" title={`관련도 ${rel.relevance}%`}>
-                    <div className="gauge-fill" style={{ width: `${rel.relevance}%` }} />
+                  <div className="gauge-track" title={`관련도 ${rel.relevance ?? '-'}%`}>
+                    <div className="gauge-fill" style={{ width: `${rel.relevance ?? 0}%` }} />
                   </div>
                   {rel.matchedKeywords?.length > 0 && (
                     <div className="matched-kw-row">
@@ -818,10 +783,10 @@ function ArticleDetail({
                     </div>
                   )}
                   <div className="evidence-reason">
-                    <strong>연결 이유:</strong> {rel.reason}
+                    <strong>연결 이유:</strong> {rel.reason || '-'}
                   </div>
                   <div className="evidence-quote">
-                    <strong>근거 원문:</strong> {rel.evidence}
+                    <strong>근거 원문:</strong> {rel.evidence || '-'}
                   </div>
                 </div>
               ))}
@@ -846,11 +811,11 @@ function ArticleDetail({
                   className="related-sns-row"
                   role="button"
                   tabIndex={0}
-                  onClick={() => onSelectArticle(sns.id)}
+                  onClick={() => openOriginal(sns.url)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      onSelectArticle(sns.id);
+                      openOriginal(sns.url);
                     }
                   }}
                 >
@@ -901,64 +866,56 @@ function ArticleDetail({
 }
 
 export default function DashboardPage() {
-  // 양방향 정규화된 초기 데이터
-  // 화면 연결 진행 상황은 src/api/README.md 참고. 아직 연결하지 않은 화면은 가짜 데이터(mockData)를 씀
-  const mockStocks = useMemo(
-    () => normalizeStocks(STOCKS_DATA, STOCK_SUMMARIES_DATA, MENTION_TRENDS_DATA),
-    []
+  // 화면에 쓰는 데이터는 전부 백엔드 API 에서 받음. 연결 현황은 src/api/README.md
+  // 아는 종목: 이슈 순위·관심 종목·글·검색에서 받은 것을 코드별로 모아 둠 (전체 2,655개를 미리 받지 않음)
+  const [stocksByCode, setStocksByCode] = useState(() => ({
+    '005930': toUiStock({ stockCode: '005930', stockName: '삼성전자' }),
+  }));
+  const [liveQuotes, setLiveQuotes] = useState({});
+  const quotesOff = useRef(false); // 서버 시세가 꺼져 있으면(503) 다시 안 부름
+
+  const allStocks = useMemo(
+    () =>
+      Object.values(stocksByCode).map((stock) => {
+        const quote = liveQuotes[stock.code];
+        return quote
+          ? { ...stock, price: quote.price, changeRate: quote.changeRate, changeAmount: quote.changeAmount }
+          : stock;
+      }),
+    [stocksByCode, liveQuotes]
   );
-  // 백엔드 종목 검색으로 고른 종목 중 가짜 데이터에 없는 것 (시세·요약은 아직 없음 → analysisReady: false)
-  // const [apiStocks, setApiStocks] = useState([]);
-  // const allStocks = useMemo(() => [...mockStocks, ...apiStocks], [mockStocks, apiStocks]);
-  const [apiStocks, setApiStocks] = useState([]);
-const [liveQuotes, setLiveQuotes] = useState({});
 
-const allStocks = useMemo(
-  () =>
-    [...mockStocks, ...apiStocks].map((stock) => {
-      const quote = liveQuotes[stock.code];
+  // 받은 칸만 덮어씀 (검색 결과가 오늘 글 수를 0 으로 지우지 않게)
+  const mergeStocks = (items) =>
+    setStocksByCode((prev) => {
+      const next = { ...prev };
+      items.forEach((item) => {
+        next[item.code] = {
+          ...(prev[item.code] || toUiStock({ stockCode: item.code, stockName: item.name })),
+          ...item,
+        };
+      });
+      return next;
+    });
 
-      if (!quote) return stock;
-
-      return {
-        ...stock,
-        price: quote.price,
-        changeRate: quote.changeRate,
-        changeAmount: quote.changeAmount,
-      };
-    }),
-  [mockStocks, apiStocks, liveQuotes]
-);
-
-// // 현재 선택한 종목과 관심종목의 실제 시세 조회
-// useEffect(() => {
-//   const codes = [...new Set([selectedStockCode, ...watchlistCodes].filter(Boolean))];
-//   let cancelled = false;
-
-//   Promise.allSettled(
-//     codes.map((code) => quoteApi.get(code))
-//   ).then((results) => {
-//     if (cancelled) return;
-
-//     const quotes = {};
-
-//     results.forEach((result, index) => {
-//       if (result.status === 'fulfilled' && result.value?.price != null) {
-//         quotes[codes[index]] = result.value;
-//       }
-//     });
-
-//     setLiveQuotes((prev) => ({ ...prev, ...quotes }));
-//   });
-
-//   return () => {
-//     cancelled = true;
-//   };
-// }, [selectedStockCode, watchlistCodes]);
-
-  const allArticles = useMemo(() => normalizeArticles(ARTICLES_DATA), []);
-  const initialSummaries = useMemo(() => normalizeSummaries(STOCK_SUMMARIES_DATA), []);
-  const initialTrends = useMemo(() => normalizeMentionTrends(MENTION_TRENDS_DATA), []);
+  // 글: 목록과 상세(연결 이유·근거 문장)를 따로 모아 합침
+  const [articlesById, setArticlesById] = useState({});
+  const [articleDetails, setArticleDetails] = useState({});
+  const allArticles = useMemo(
+    () => Object.values({ ...articlesById, ...articleDetails }),
+    [articlesById, articleDetails]
+  );
+  const mergeArticles = (items) => {
+    const articles = items.map(toUiArticle);
+    setArticlesById((prev) => {
+      const next = { ...prev };
+      articles.forEach((art) => {
+        next[art.id] = art;
+      });
+      return next;
+    });
+    mergeStocks(articles.flatMap((art) => art.relatedStocks.map((rel) => ({ code: rel.code, name: rel.name }))));
+  };
 
   // 1계층: 왼쪽 사이드바 장소 상태 ('home' | 'stock' | 'watchlist') & 접기/펴기 상태
   const [activeNav, setActiveNav] = useState('home');
@@ -980,36 +937,8 @@ const allStocks = useMemo(
   const [stockListMarket, setStockListMarket] = useState('ALL'); // 'ALL' | 'KOSPI' | 'KOSDAQ'
   const [stockListSort, setStockListSort] = useState('issue'); // 'issue' | 'up' | 'down' | 'name'
 
-  const [watchlistCodes, setWatchlistCodes] = useState(INITIAL_WATCHLIST_CODES);
-  const [selectedStockCode, setSelectedStockCode] = useState(
-    INITIAL_WATCHLIST_CODES[0] || allStocks[0]?.code || '005930'
-  );
-  // 현재 선택한 종목과 관심종목의 실제 시세 조회
-useEffect(() => {
-  const codes = [...new Set([selectedStockCode, ...watchlistCodes].filter(Boolean))];
-  let cancelled = false;
-
-  Promise.allSettled(
-    codes.map((code) => quoteApi.get(code))
-  ).then((results) => {
-    if (cancelled) return;
-
-    const quotes = {};
-
-    results.forEach((result, index) => {
-      if (result.status === 'fulfilled' && result.value?.price != null) {
-        quotes[codes[index]] = result.value;
-      }
-    });
-
-    setLiveQuotes((prev) => ({ ...prev, ...quotes }));
-  });
-
-  return () => {
-    cancelled = true;
-  };
-}, [selectedStockCode, watchlistCodes]);
-
+  const [watchlistCodes, setWatchlistCodes] = useState([]);
+  const [selectedStockCode, setSelectedStockCode] = useState('005930');
   const [selectedArticleId, setSelectedArticleId] = useState(null);
 
   // 홈 우측 랭킹 탭 필터: 'issue'(매칭 급증) | 'up'(급상승) | 'down'(급하락)
@@ -1029,7 +958,7 @@ useEffect(() => {
   const [trendPeriod, setTrendPeriod] = useState('today'); // today | 7d | 30d
 
   // 뉴스·SNS 필터 및 정렬
-  const [channelFilter, setChannelFilter] = useState('ALL'); // ALL | NEWS | SNS
+  const [channelFilter, setChannelFilter] = useState('NEWS'); // ALL | NEWS | SNS. SNS 는 모은 시각이라 뉴스와 한 줄로 세우지 않고 기본은 뉴스
   const [sentimentFilter, setSentimentFilter] = useState('ALL'); // ALL | POSITIVE | NEGATIVE | NEUTRAL
   const [articlePeriod, setArticlePeriod] = useState('ALL'); // ALL | 0 | 7 | 30
   const [minRelevance, setMinRelevance] = useState(0); // 0 | 50 | 70 | 80
@@ -1037,27 +966,14 @@ useEffect(() => {
   const [onlyWatchlistArticles, setOnlyWatchlistArticles] = useState(false);
 
   // 시스템 상태 및 AI 요약 재생성 상태
-  const [sysStatus, setSysStatus] = useState(INITIAL_SYSTEM_STATUS);
-  const [summariesByStock, setSummariesByStock] = useState(initialSummaries);
+  const [sysStatus, setSysStatus] = useState({ lastUpdated: { quote: '-', newsSns: '-', summary: '-' } });
+  const [summariesByStock, setSummariesByStock] = useState({});
+  const [trendsByStock, setTrendsByStock] = useState({});
+  const [refreshTick, setRefreshTick] = useState(0); // 새로고침 버튼: 올리면 아래 조회가 다시 돎
   const [regenerating, setRegenerating] = useState(false);
 
-  // 회원가입·로그인 상태 (F-16, N-03: localStorage 연동)
-  const [usersDb, setUsersDb] = useState(() => {
-    try {
-      const saved = localStorage.getItem('snm_users_db');
-      return saved ? { ...DEFAULT_USERS_DB, ...JSON.parse(saved) } : DEFAULT_USERS_DB;
-    } catch {
-      return DEFAULT_USERS_DB;
-    }
-  });
-  const [user, setUser] = useState(() => {
-    try {
-      const savedUser = localStorage.getItem('snm_current_user');
-      return savedUser ? { username: savedUser } : null;
-    } catch {
-      return null;
-    }
-  });
+  // 회원가입·로그인 상태 (백엔드 계정, 토큰은 tokenStore)
+  const [user, setUser] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
   const [authForm, setAuthForm] = useState({
@@ -1070,14 +986,185 @@ useEffect(() => {
   // 토스트 알림
   const [toast, setToast] = useState(null);
 
-  // 종목별 실시간 종목토론 댓글 (F-17)
-  const [commentsByStock, setCommentsByStock] = useState(() =>
-    normalizeComments(INITIAL_STOCK_COMMENTS)
-  );
+  // 종목별 실시간 종목토론 (게시판 API 의 글 1건 = 화면의 의견 1건)
+  const [commentsByStock, setCommentsByStock] = useState({});
+  const commentsLoaded = useRef(new Set());
 
   const mainRef = useRef(null);
 
   const triggerToast = (msg) => setToast({ id: Date.now(), text: msg });
+  const reportError = (err) => {
+    if (!isAbort(err)) triggerToast(`⚠️ ${err?.message || '서버에 연결하지 못했습니다.'}`);
+  };
+
+  // ---------- 백엔드 조회 ----------
+  // 로그인 유지: 저장된 토큰이 있으면 내 정보를 받아 옴
+  useEffect(() => {
+    if (!tokenStore.get()) return;
+    authApi
+      .me()
+      .then((me) => setUser({ username: me.loginId }))
+      .catch(() => setUser(null));
+  }, []);
+
+  // 이슈 순위·데이터 상태
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    stockApi
+      .issues({ limit: 50 }, { signal })
+      .then((res) => mergeStocks(res.items.map(toUiIssueStock)))
+      .catch(reportError);
+    statusApi
+      .get({ signal })
+      .then((res) =>
+        setSysStatus({
+          lastUpdated: {
+            quote: toClock(res.lastSuccessAt) || '-',
+            newsSns: toClock(res.newsCollectedAt) || '-',
+            summary: toClock(res.summaryGeneratedAt) || '-',
+          },
+        })
+      )
+      .catch((err) => {
+        if (!isAbort(err)) setSysStatus({ lastUpdated: { quote: '-', newsSns: '-', summary: '-' } });
+      });
+    return () => controller.abort();
+  }, [refreshTick]);
+
+  // 관심 종목 (로그인했을 때만)
+  useEffect(() => {
+    if (!user) {
+      setWatchlistCodes([]);
+      return undefined;
+    }
+    const controller = new AbortController();
+    watchlistApi
+      .list({ signal: controller.signal })
+      .then((res) => {
+        const items = res.items ?? res;
+        mergeStocks(items.map(toUiWatchStock));
+        setWatchlistCodes(items.map((item) => item.stockCode));
+      })
+      .catch(reportError);
+    return () => controller.abort();
+  }, [user, refreshTick]);
+
+  // 글 목록: 지금 보는 화면과 필터에 맞춰 서버에서 받음. 감성 필터만 화면에서 거름 (API 에 조건이 없음)
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    const common = {
+      sort: articleSort,
+      minRelevance: minRelevance || undefined,
+      period: toPeriodParam(articlePeriod),
+      size: 100,
+    };
+    const source = channelFilter === 'ALL' ? undefined : channelFilter;
+    let request = null;
+    if (activeNav === 'home') {
+      request = articleApi.list({ ...common, source }, options);
+    } else if (activeNav === 'stock' && stockViewMode === 'detail' && (stockTab === 'news' || stockTab === 'sns')) {
+      const stockSource = stockTab === 'sns' ? 'SNS' : 'NEWS';
+      request = articleApi.list({ ...common, stockCode: selectedStockCode, source: stockSource }, options);
+    } else if (activeNav === 'watchlist' && user) {
+      request = watchlistApi.articles({ sort: articleSort, minRelevance: minRelevance || undefined, source, size: 100 }, options);
+    }
+    request?.then((res) => mergeArticles(res.items)).catch(reportError);
+    return () => controller.abort();
+  }, [activeNav, stockViewMode, stockTab, selectedStockCode, channelFilter, articlePeriod, minRelevance, articleSort, user, refreshTick]);
+
+  // 선택한 종목: 기본 정보·오늘 요약·언급량
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    stockApi
+      .get(selectedStockCode, options)
+      .then((res) => mergeStocks([toUiStockInfo(res)]))
+      .catch(reportError);
+    stockApi
+      .summary(selectedStockCode, {}, options)
+      .then((res) => saveSummary(selectedStockCode, res))
+      .catch(reportError);
+    return () => controller.abort();
+  }, [selectedStockCode, refreshTick]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    [...new Set(['today', trendPeriod])].forEach((period) => {
+      stockApi
+        .mentions(selectedStockCode, period, { signal: controller.signal })
+        .then((res) =>
+          setTrendsByStock((prev) => ({
+            ...prev,
+            [selectedStockCode]: { ...prev[selectedStockCode], [period]: toUiMentionSeries(res) },
+          }))
+        )
+        .catch(reportError);
+    });
+    return () => controller.abort();
+  }, [selectedStockCode, trendPeriod, refreshTick]);
+
+  // 현재가: 시세가 꺼진 서버(503)면 "시세 준비 중" 으로 두고 다시 안 부름
+  useEffect(() => {
+    if (quotesOff.current) return undefined;
+    const codes = [...new Set([selectedStockCode, ...watchlistCodes])];
+    let cancelled = false;
+    (async () => {
+      const quotes = {};
+      for (const code of codes) {
+        try {
+          const quote = await quoteApi.get(code);
+          if (quote?.price != null) quotes[code] = quote;
+        } catch (err) {
+          if (err.status === 503) {
+            quotesOff.current = true;
+            break;
+          }
+        }
+      }
+      if (!cancelled) setLiveQuotes((prev) => ({ ...prev, ...quotes }));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedStockCode, watchlistCodes, refreshTick]);
+
+  // 받은 종합 요약을 저장하고 종목 칸(감성 비율 등)에도 반영
+  const saveSummary = (code, res) => {
+    const summary = toUiSummary(res);
+    setSummariesByStock((prev) => ({ ...prev, [code]: summary }));
+    mergeStocks([
+      {
+        code,
+        name: res.stockName,
+        sentimentRatio: summary.sentimentRatio,
+        sentiment: summary.sentimentRatio,
+        analysisReady: summary.ready,
+      },
+    ]);
+  };
+
+  // 종목 토론: 글 목록에는 본문이 없어 글마다 상세를 받음 (최근 20건)
+  const loadComments = async (code, force = false) => {
+    if (!code || (!force && commentsLoaded.current.has(code))) return;
+    commentsLoaded.current.add(code);
+    try {
+      const res = await boardApi.posts(code, { size: 20 });
+      const details = await Promise.allSettled(res.items.map((post) => boardApi.post(post.postId)));
+      const comments = res.items.map((post, idx) =>
+        toUiComment(post, details[idx].status === 'fulfilled' ? details[idx].value : null, code)
+      );
+      setCommentsByStock((prev) => ({ ...prev, [code]: comments }));
+    } catch (err) {
+      commentsLoaded.current.delete(code);
+      reportError(err);
+    }
+  };
+
+  useEffect(() => {
+    loadComments(selectedStockCode);
+  }, [selectedStockCode]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -1122,7 +1209,8 @@ useEffect(() => {
   }, [showAuthModal, showAutocomplete, showWatchModal]);
 
   const stockByCode = (code) => allStocks.find((s) => s.code === code);
-  const selectedStock = stockByCode(selectedStockCode) || allStocks[0];
+  const selectedStock =
+    stockByCode(selectedStockCode) || toUiStock({ stockCode: selectedStockCode, stockName: selectedStockCode });
   const isInWatchlist = (code) => watchlistCodes.includes(code);
 
   const watchlistStocks = useMemo(
@@ -1144,103 +1232,116 @@ useEffect(() => {
     }
   };
 
-  // 종목 검색 헬퍼 (종목명·코드·별칭·테마)
-  const matchStockByQuery = (stock, q) =>
-    stock.name.toLowerCase().includes(q) ||
-    stock.code.includes(q) ||
-    stock.aliases.some((al) => al.toLowerCase().includes(q)) ||
-    stock.themes.some((th) => th.toLowerCase().includes(q));
-
   // 통합 검색 2단 자동완성 결과: ① 매칭 종목 + ② 매칭 뉴스·SNS 글 (F-12)
   // 백엔드 종목 검색 결과 (검색어를 멈추고 0.25초 뒤 한 번, 이전 요청은 취소). null이면 서버 연결 안 됨
-  const [remoteStockResult, setRemoteStockResult] = useState(null);
+  const [remoteSearch, setRemoteSearch] = useState(null);
   useEffect(() => {
     const q = searchQuery.trim();
     if (!q) return undefined;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      stockApi
-        .search(q, { size: 5 }, { signal: controller.signal })
-        .then((res) => setRemoteStockResult({ q, items: res.items }))
+      searchApi
+        .all(
+          q,
+          {
+            period: toPeriodParam(searchPeriod),
+            source: searchSource === 'ALL' ? undefined : searchSource,
+            size: 5,
+          },
+          { signal: controller.signal }
+        )
+        .then((res) =>
+          setRemoteSearch({
+            q,
+            stocks: res.stocks.items,
+            articles: res.articles.items.map(toUiArticle),
+          })
+        )
         .catch((err) => {
-          if (err.name !== 'AbortError') setRemoteStockResult(null);
+          if (!isAbort(err)) setRemoteSearch(null);
         });
     }, 250);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [searchQuery]);
+  }, [searchQuery, searchPeriod, searchSource]);
 
   const integratedSearchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return { matchedStocks: [], matchedArticles: [] };
+    const remote = remoteSearch && remoteSearch.q.toLowerCase() === q ? remoteSearch : null;
+    if (!q || !remote) return { matchedStocks: [], matchedArticles: [] };
+    return {
+      matchedStocks: remote.stocks.map((item) => allStocks.find((st) => st.code === item.stockCode) || toUiStock(item)),
+      matchedArticles: remote.articles,
+    };
+  }, [searchQuery, allStocks, remoteSearch]);
 
-    // 서버가 답하면 서버 순서 그대로 (별칭 "삼전"·"현대차", 최근 많이 언급된 종목 먼저 등은 백엔드가 처리)
-    // 가짜 데이터에 있는 종목은 그 정보(시세 등)를 그대로 보여 줌
-    const remote =
-      remoteStockResult && remoteStockResult.q.toLowerCase() === q ? remoteStockResult.items : null;
-    const matchedStocks = remote
-      ? remote.map((item) => allStocks.find((st) => st.code === item.stockCode) || toUiStock(item))
-      : allStocks.filter((st) => matchStockByQuery(st, q)).slice(0, 5);
+  // 종목 찾기·관심종목 추가 화면의 서버 검색 (별칭은 서버만 앎)
+  const [stockListRemote, setStockListRemote] = useState(null);
+  const [watchAddRemote, setWatchAddRemote] = useState([]);
+  useEffect(() => {
+    if (activeNav !== 'stock' || stockViewMode !== 'list') return undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      stockApi
+        .search(stockListQuery.trim(), { size: 100 }, { signal: controller.signal })
+        .then((res) => {
+          const infos = res.items.map(toUiStockInfo);
+          mergeStocks(infos);
+          setStockListRemote(infos.map((info) => info.code));
+        })
+        .catch(reportError);
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [activeNav, stockViewMode, stockListQuery]);
 
-    const matchedArticles = allArticles
-      .filter((art) => {
-        if (searchSource !== 'ALL' && art.sourceType !== searchSource) return false;
-        if (searchPeriod !== 'ALL' && art.daysAgo > Number(searchPeriod)) return false;
-
-        const inTitle = art.title.toLowerCase().includes(q);
-        const inSummary = art.summary.some((line) => line.toLowerCase().includes(q));
-        const inKeywords = art.keywords.some((kw) => kw.toLowerCase().includes(q));
-        const inRelatedStock = art.relatedStocks.some((rel) => {
-          const st = stockByCode(rel.code);
-          return (
-            rel.name.toLowerCase().includes(q) ||
-            rel.code.includes(q) ||
-            st?.aliases.some((al) => al.toLowerCase().includes(q))
-          );
-        });
-        return inTitle || inSummary || inKeywords || inRelatedStock;
-      })
-      .slice(0, 5);
-
-    return { matchedStocks, matchedArticles };
-  }, [searchQuery, searchPeriod, searchSource, allStocks, allArticles, remoteStockResult]);
+  useEffect(() => {
+    const q = watchAddQuery.trim();
+    if (!q) {
+      setWatchAddRemote([]);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      stockApi
+        .search(q, { size: 8 }, { signal: controller.signal })
+        .then((res) => {
+          const infos = res.items.map(toUiStockInfo);
+          mergeStocks(infos);
+          setWatchAddRemote(infos.map((info) => info.code));
+        })
+        .catch(reportError);
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [watchAddQuery]);
 
   // 관심종목 추가 검색 후보
   const watchAddCandidates = useMemo(() => {
-    const q = watchAddQuery.trim().toLowerCase();
-    if (!q) return allStocks.slice(0, 8);
-    return allStocks.filter((s) => matchStockByQuery(s, q)).slice(0, 8);
-  }, [watchAddQuery, allStocks]);
+    if (!watchAddQuery.trim()) return allStocks.slice(0, 8);
+    return watchAddRemote.map(stockByCode).filter(Boolean);
+  }, [watchAddQuery, watchAddRemote, allStocks]);
 
-  // 현재 선택 종목의 요약 데이터 (F-06)
-  // 백엔드에서 고른 종목은 아직 요약이 없으므로 가짜 기본 요약(default) 대신 "준비 중"
-  const notReadySummary = {
-    updatedAt: '-',
-    headline: `${selectedStock.name} AI 요약 준비 중`,
-    summary: '이 종목은 아직 AI 요약이 연결되지 않았습니다. (종목 요약 API 연결 후 표시)',
-    newsSummary: '',
-    snsSummary: '',
-    sentimentRatio: selectedStock.sentimentRatio,
+  // 현재 선택 종목의 요약 데이터 (F-06). 아직 없으면 지어내지 않고 "준비 중"
+  const loadedSummary = summariesByStock[selectedStockCode];
+  const currentSummary = {
+    updatedAt: loadedSummary?.updatedAt || '-',
+    headline: loadedSummary?.headline || `${selectedStock.name} 오늘 뉴스 요약 준비 중`,
+    summary: loadedSummary?.summary || loadedSummary?.snsSummary || '오늘 AI 요약이 아직 없습니다.',
+    newsSummary: loadedSummary?.newsSummary || '',
+    snsSummary: loadedSummary?.snsSummary || '',
+    sentimentRatio: loadedSummary?.sentimentRatio || EMPTY_RATIO,
   };
-  const currentSummary =
-    summariesByStock[selectedStockCode] ||
-    (selectedStock.analysisReady === false ? notReadySummary : null) ||
-    summariesByStock.default || {
-      updatedAt: sysStatus.lastUpdated.summary,
-      headline: `${selectedStock.name} 당일 매칭 뉴스·SNS 종합 요약`,
-      summary: selectedStock.summary,
-      newsSummary: selectedStock.newsSummary,
-      snsSummary: selectedStock.snsSummary,
-      sentimentRatio: selectedStock.sentimentRatio,
-    };
 
   // 현재 선택 종목의 언급량 추이 데이터 (F-13)
-  const currentTrend =
-    initialTrends[selectedStockCode] ||
-    (selectedStock.analysisReady === false ? { today: [], '7d': [], '30d': [] } : initialTrends.default);
-  const trendSeries = currentTrend[trendPeriod] || currentTrend.today;
+  const currentTrend = trendsByStock[selectedStockCode] || {};
+  const trendSeries = currentTrend[trendPeriod] || [];
 
   // 오늘 뉴스·SNS 매칭 건수
   const todayCounts = useMemo(
@@ -1343,17 +1444,16 @@ useEffect(() => {
 
   // 종목 찾기(stockViewMode === 'list') 필터링·정렬 목록
   const filteredStockList = useMemo(() => {
-    const q = stockListQuery.trim().toLowerCase();
-    return allStocks
+    const base = stockListRemote ? stockListRemote.map(stockByCode).filter(Boolean) : allStocks;
+    return base
       .filter((st) => (stockListMarket === 'ALL' ? true : st.market === stockListMarket))
-      .filter((st) => (!q ? true : matchStockByQuery(st, q)))
       .sort((a, b) => {
         if (stockListSort === 'up') return (b.changeRate ?? -999) - (a.changeRate ?? -999);
         if (stockListSort === 'down') return (a.changeRate ?? 999) - (b.changeRate ?? 999);
         if (stockListSort === 'name') return a.name.localeCompare(b.name, 'ko');
         return b.todayMatchedCount - a.todayMatchedCount;
       });
-  }, [allStocks, stockListQuery, stockListMarket, stockListSort]);
+  }, [allStocks, stockListRemote, stockListMarket, stockListSort]);
 
   // 홈 우측 [🔥 오늘의 이슈 종목 TOP 7] 정렬 목록
   const homeRankedStocks = useMemo(() => {
@@ -1379,37 +1479,33 @@ useEffect(() => {
 
   // 데이터 수동 새로고침
   const handleRefreshData = () => {
-    const nowStr = nowTimeShort();
-    setSysStatus((prev) => ({
-      ...prev,
-      streamStatus: 'CONNECTED',
-      analysisStatus: 'COMPLETED',
-      lastUpdated: {
-        quote: nowStr,
-        newsSns: nowStr,
-        summary: nowStr,
-      },
-    }));
-    triggerToast(`🔄 시세·뉴스 및 AI 매칭 데이터가 최신 상태로 갱신되었습니다 (${nowStr})`);
+    commentsLoaded.current.clear();
+    loadComments(selectedStockCode, true);
+    setRefreshTick((tick) => tick + 1);
+    triggerToast(`🔄 최신 데이터를 다시 불러옵니다 (${nowTimeShort()})`);
   };
 
   // 당일 AI 종합 요약 다시 생성
-  const handleRegenerateSummary = () => {
+  const handleRegenerateSummary = async () => {
     if (regenerating) return;
+    if (!user) {
+      requireLogin('🔒 요약 다시 생성은 로그인이 필요합니다.');
+      return;
+    }
     setRegenerating(true);
-    setTimeout(() => {
-      const nowStr = nowTimeShort();
-      setSummariesByStock((prev) => ({
-        ...prev,
-        [selectedStockCode]: {
-          ...(prev[selectedStockCode] || currentSummary),
-          updatedAt: nowStr,
-          generatedAt: nowStr,
-        },
-      }));
+    try {
+      const res = await stockApi.regenerate(selectedStockCode);
+      saveSummary(selectedStockCode, res.summary);
+      triggerToast(
+        res.regenerated
+          ? '🤖 AI 요약을 새로 만들었습니다.'
+          : '최근에 만들었거나 오늘 기사가 없어 저장된 요약을 그대로 보여 줍니다.'
+      );
+    } catch (err) {
+      reportError(err);
+    } finally {
       setRegenerating(false);
-      triggerToast(`🤖 AI 요약 및 감성 분석이 최신 상태로 재생성되었습니다 (${nowStr})`);
-    }, 500);
+    }
   };
 
   // 관심종목 추가·삭제·토글
@@ -1425,7 +1521,13 @@ useEffect(() => {
       return false;
     }
     setWatchlistCodes((prev) => [code, ...prev]);
-    triggerToast(`★ ${stock.name}(${stock.code}) 종목을 관심종목에 추가했습니다.`);
+    watchlistApi
+      .add(code)
+      .then(() => triggerToast(`★ ${stock.name}(${stock.code}) 종목을 관심종목에 추가했습니다.`))
+      .catch((err) => {
+        setWatchlistCodes((prev) => prev.filter((c) => c !== code));
+        reportError(err);
+      });
     return true;
   };
 
@@ -1436,14 +1538,20 @@ useEffect(() => {
     }
     const stock = stockByCode(code);
     setWatchlistCodes((prev) => prev.filter((c) => c !== code));
-    triggerToast(`☆ ${stock?.name ?? code} 종목을 관심종목에서 삭제했습니다.`);
+    watchlistApi
+      .remove(code)
+      .then(() => triggerToast(`☆ ${stock?.name ?? code} 종목을 관심종목에서 삭제했습니다.`))
+      .catch((err) => {
+        setWatchlistCodes((prev) => [code, ...prev]);
+        reportError(err);
+      });
   };
 
   const handleToggleWatchlist = (code, candidate = null) => {
     if (isInWatchlist(code)) {
       handleRemoveWatchlist(code);
     } else if (handleAddWatchlist(code, candidate) && candidate) {
-      ensureStock(candidate);
+      mergeStocks([candidate]);
     }
   };
 
@@ -1469,10 +1577,19 @@ useEffect(() => {
   const handleSelectSearchStock = (stock) => {
     setSearchQuery('');
     setShowAutocomplete(false);
+    mergeStocks([stock]);
     navigateToStockDetail(stock.code, 'summary');
   };
 
   const handleSelectSearchArticle = (article) => {
+    if (article.sourceType !== 'NEWS') {
+      openOriginal(article.url);
+      setSearchQuery('');
+      setShowAutocomplete(false);
+      return;
+    }
+    mergeStocks(article.relatedStocks.map((rel) => ({ code: rel.code, name: rel.name })));
+    setArticlesById((prev) => ({ ...prev, [article.id]: article }));
     const primaryCode = article.relatedStocks[0]?.code || selectedStockCode;
     const targetTab = article.sourceType === 'NEWS' ? 'news' : 'sns';
     setSelectedStockCode(primaryCode);
@@ -1488,7 +1605,7 @@ useEffect(() => {
   };
 
   // 회원가입·로그인 제출 핸들러
-  const handleAuthSubmit = (e) => {
+  const handleAuthSubmit = async (e) => {
     e.preventDefault();
     const id = authForm.username.trim();
     const pw = authForm.password.trim();
@@ -1497,119 +1614,91 @@ useEffect(() => {
       setAuthError('아이디와 비밀번호를 모두 입력해 주세요.');
       return;
     }
-
-    if (authMode === 'signup') {
-      if (id.length < 3 || id.length > 20) {
-        setAuthError('아이디는 3~20자로 입력해 주세요.');
-        return;
-      }
-      if (pw.length < 4) {
-        setAuthError('비밀번호는 4자 이상으로 입력해 주세요.');
-        return;
-      }
-      if (pw !== authForm.passwordConfirm.trim()) {
-        setAuthError('비밀번호 확인이 일치하지 않습니다.');
-        return;
-      }
-      if (usersDb[id]) {
-        setAuthError('이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.');
-        return;
-      }
-      const nextDb = { ...usersDb, [id]: pw };
-      setUsersDb(nextDb);
-      try {
-        localStorage.setItem('snm_users_db', JSON.stringify(nextDb));
-        localStorage.setItem('snm_current_user', id);
-      } catch {
-        // ignore storage error
-      }
-      setUser({ username: id });
-      setShowAuthModal(false);
-      setAuthForm({ username: '', password: '', passwordConfirm: '' });
-      setAuthError('');
-      triggerToast(`🎉 회원가입 완료! 환영합니다, ${id}님!`);
+    if (authMode === 'signup' && pw !== authForm.passwordConfirm.trim()) {
+      setAuthError('비밀번호 확인이 일치하지 않습니다.');
       return;
     }
 
-    if (!usersDb[id] || usersDb[id] !== pw) {
-      setAuthError(
-        '아이디 또는 비밀번호가 일치하지 않습니다. (계정이 없다면 회원가입 탭을 이용해 주세요)'
-      );
-      return;
-    }
     try {
-      localStorage.setItem('snm_current_user', id);
-    } catch {
-      // ignore storage error
+      if (authMode === 'signup') await authApi.signup(id, pw);
+      await authApi.login(id, pw);
+    } catch (err) {
+      setAuthError(err.message || '서버에 연결하지 못했습니다.');
+      return;
     }
     setUser({ username: id });
     setShowAuthModal(false);
     setAuthForm({ username: '', password: '', passwordConfirm: '' });
     setAuthError('');
-    triggerToast(`👋 환영합니다, ${id}님!`);
+    triggerToast(authMode === 'signup' ? `🎉 회원가입 완료! 환영합니다, ${id}님!` : `👋 환영합니다, ${id}님!`);
   };
 
   const handleLogout = () => {
-    try {
-      localStorage.removeItem('snm_current_user');
-    } catch {
-      // ignore storage error
-    }
+    authApi.logout();
     setUser(null);
     triggerToast('로그아웃되었습니다.');
   };
 
   // 종목코드 지정 가능한 종목토론 댓글 추가·공감·삭제 핸들러
-  const handleAddCommentForStock = (stockCode, content) => {
+  // 게시판 API 는 글에 제목이 필요해서 의견 앞부분을 제목으로 씀
+  const handleAddCommentForStock = async (stockCode, content) => {
     const targetCode = stockCode || selectedStockCode;
-    const newComment = {
-      commentId: Date.now(),
-      id: Date.now(),
-      stockCode: targetCode,
-      author: user.username,
-      content,
-      createdAt: nowIsoSeoul(),
-      likes: 0,
-      likedByMe: false,
-    };
-    setCommentsByStock((prev) => ({
-      ...prev,
-      [targetCode]: [newComment, ...(prev[targetCode] || [])],
-    }));
-    triggerToast('💬 실시간 종목토론 의견이 등록되었습니다.');
+    try {
+      await boardApi.write(targetCode, content.slice(0, 200), content);
+      await loadComments(targetCode, true);
+      triggerToast('💬 실시간 종목토론 의견이 등록되었습니다.');
+    } catch (err) {
+      reportError(err);
+    }
   };
 
-  const handleToggleLikeForStock = (stockCode, commentId) => {
+  const handleToggleLikeForStock = async (stockCode, commentId) => {
     if (!user) {
       requireLogin('🔒 의견 공감은 로그인이 필요합니다.');
       return;
     }
     const targetCode = stockCode || selectedStockCode;
-    setCommentsByStock((prev) => ({
-      ...prev,
-      [targetCode]: (prev[targetCode] || []).map((c) => {
-        const cid = c.commentId ?? c.id;
-        if (cid !== commentId) return c;
-        const nextLiked = !c.likedByMe;
-        return {
-          ...c,
-          likedByMe: nextLiked,
-          likes: nextLiked ? (c.likes || 0) + 1 : Math.max(0, (c.likes || 0) - 1),
-        };
-      }),
-    }));
+    try {
+      const res = await boardApi.toggleLike(commentId);
+      setCommentsByStock((prev) => ({
+        ...prev,
+        [targetCode]: (prev[targetCode] || []).map((c) =>
+          c.commentId === commentId ? { ...c, likedByMe: res.liked, likes: res.likeCount } : c
+        ),
+      }));
+    } catch (err) {
+      reportError(err);
+    }
   };
 
-  const handleDeleteCommentForStock = (stockCode, commentId) => {
+  const handleDeleteCommentForStock = async (stockCode, commentId) => {
     const targetCode = stockCode || selectedStockCode;
-    setCommentsByStock((prev) => ({
-      ...prev,
-      [targetCode]: (prev[targetCode] || []).filter(
-        (c) => (c.commentId ?? c.id) !== commentId
-      ),
-    }));
-    triggerToast('🗑️ 의견이 삭제되었습니다.');
+    try {
+      await boardApi.removePost(commentId);
+      setCommentsByStock((prev) => ({
+        ...prev,
+        [targetCode]: (prev[targetCode] || []).filter((c) => c.commentId !== commentId),
+      }));
+      triggerToast('🗑️ 의견이 삭제되었습니다.');
+    } catch (err) {
+      reportError(err);
+    }
   };
+
+  // 상세에 보이는 뉴스의 연결 이유·근거 문장 불러오기 (목록 API 에는 없음)
+  const detailTargetId =
+    selectedArticleId ||
+    (activeNav === 'stock' && stockTab === 'news' ? stockFeedArticles[0]?.id : null) ||
+    (activeNav === 'watchlist' ? watchlistFeedArticles.find((a) => a.sourceType === 'NEWS')?.id : null);
+  useEffect(() => {
+    if (!detailTargetId || articleDetails[detailTargetId]) return undefined;
+    const controller = new AbortController();
+    articleApi
+      .get(detailTargetId, { signal: controller.signal })
+      .then((res) => setArticleDetails((prev) => ({ ...prev, [detailTargetId]: toUiArticle(res) })))
+      .catch(reportError);
+    return () => controller.abort();
+  }, [detailTargetId]);
 
   const activeNavItem = NAV_ITEMS.find((n) => n.key === activeNav) || NAV_ITEMS[0];
 
@@ -1629,8 +1718,6 @@ useEffect(() => {
   const detailSharedProps = {
     allStocks,
     allArticles,
-    regenerating,
-    onRegenerateSummary: handleRegenerateSummary,
     showComments: true,
     preferredStockCode: selectedStockCode,
     commentsByStock,
@@ -1639,6 +1726,7 @@ useEffect(() => {
     onDeleteCommentForStock: handleDeleteCommentForStock,
     onToggleLikeForStock: handleToggleLikeForStock,
     onRequireLogin: requireLogin,
+    onNeedComments: loadComments,
   };
 
   // ---------- 2단 자동완성 드롭다운 렌더링 헬퍼 (#searchResult) ----------
@@ -1993,7 +2081,6 @@ useEffect(() => {
                   {...detailSharedProps}
                   article={selectedHomeArticle}
                   onSelectStock={(code) => navigateToStockDetail(code, 'summary')}
-                  onSelectArticle={(artId) => setSelectedArticleId(artId)}
                   onClose={() => setSelectedArticleId(null)}
                 />
               </div>
@@ -2080,7 +2167,7 @@ useEffect(() => {
                               <td className={`num-col num ${tone}`}>
                                 {stHasPrice
                                   ? formatRate(st.changeRate)
-                                  : `긍정 ${st.sentimentRatio.positive}%`}
+                                  : positiveText(st)}
                               </td>
                               <td className="num-col">
                                 <button
@@ -2169,7 +2256,7 @@ useEffect(() => {
                             <td className={`num-col num ${tone}`}>
                               {stHasPrice
                                 ? formatRate(st.changeRate)
-                                : `긍정 ${st.sentimentRatio.positive}%`}
+                                : positiveText(st)}
                             </td>
                             <td className="num-col num">
                               <strong>{st.todayMatchedCount}건</strong>
@@ -2307,7 +2394,7 @@ useEffect(() => {
                       </td>
                       <td>
                         <span className="source-pill">{st.market}</span> {st.sector} ·{' '}
-                        <span className="stock-meta">#{st.themes.slice(0, 2).join(' #')}</span>
+                        {st.themes.length > 0 && <span className="stock-meta">#{st.themes.slice(0, 2).join(' #')}</span>}
                       </td>
                       <td className="num-col num">
                         {stHasPrice ? `${st.price.toLocaleString()}원` : '-'}
@@ -2324,7 +2411,7 @@ useEffect(() => {
                       </td>
                       <td className="num-col">
                         <span className="trend-badge trend-up num">
-                          긍정 {st.sentimentRatio.positive}%
+                          {positiveText(st)}
                         </span>
                       </td>
                       <td className="num-col">
@@ -2355,7 +2442,9 @@ useEffect(() => {
     const hasPrice = selectedStock.price !== null && selectedStock.price !== undefined;
     const selTone = rateTone(selectedStock.changeRate);
     const activeStockArticle =
-      stockFeedArticles.find((a) => a.id === selectedArticleId) || stockFeedArticles[0] || null;
+      stockFeedArticles.find((a) => a.id === selectedArticleId) ||
+      (stockTab === 'news' ? stockFeedArticles[0] : null) ||
+      null;
 
     const totalNews = trendSeries.reduce((sum, pt) => sum + (pt.news || 0), 0);
     const totalSns = trendSeries.reduce((sum, pt) => sum + (pt.sns || 0), 0);
@@ -2630,10 +2719,6 @@ useEffect(() => {
                   {...detailSharedProps}
                   article={activeStockArticle}
                   onSelectStock={(code) => navigateToStockDetail(code, 'summary')}
-                  onSelectArticle={(artId) => {
-                    setStockTab('sns');
-                    setSelectedArticleId(artId);
-                  }}
                 />
               </aside>
             </div>
@@ -2845,7 +2930,7 @@ useEffect(() => {
                       </td>
                       <td>
                         <span className="source-pill">{st.market}</span> {st.sector} ·{' '}
-                        <span className="stock-meta">#{st.themes.slice(0, 2).join(' #')}</span>
+                        {st.themes.length > 0 && <span className="stock-meta">#{st.themes.slice(0, 2).join(' #')}</span>}
                       </td>
                       <td className="num-col num">
                         {stHasPrice ? `${st.price.toLocaleString()}원` : '-'}
@@ -2862,7 +2947,7 @@ useEffect(() => {
                       </td>
                       <td className="num-col">
                         <span className="trend-badge trend-up num">
-                          긍정 {st.sentimentRatio.positive}%
+                          {positiveText(st)}
                         </span>
                       </td>
                       <td className="num-col">
@@ -2914,7 +2999,6 @@ useEffect(() => {
               {...detailSharedProps}
               article={activeWatchArticle}
               onSelectStock={(code) => navigateToStockDetail(code, 'summary')}
-              onSelectArticle={(artId) => setSelectedArticleId(artId)}
             />
           </aside>
         </div>
@@ -3223,7 +3307,7 @@ useEffect(() => {
               <input
                 type="text"
                 className="watch-inline-input"
-                placeholder="아이디 (예: tester01)"
+                placeholder="아이디 (영문 소문자·숫자 4~20자)"
                 aria-label="아이디"
                 value={authForm.username}
                 onChange={(e) => setAuthForm({ ...authForm, username: e.target.value })}
@@ -3232,7 +3316,7 @@ useEffect(() => {
               <input
                 type="password"
                 className="watch-inline-input"
-                placeholder="비밀번호"
+                placeholder="비밀번호 (8~64자)"
                 aria-label="비밀번호"
                 value={authForm.password}
                 onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}

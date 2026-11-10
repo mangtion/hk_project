@@ -21,8 +21,8 @@ from sqlalchemy import text
 
 from hk_llm.core.config import KST
 from hk_llm.core.db import get_engine
-from hk_llm.steps.step5_summary import MODEL, STOP_ERRORS, _strip_tag, llm_call
 from hk_llm.core.util import get_logger
+from hk_llm.steps.step5_summary import MODEL, STOP_ERRORS, _strip_tag, llm_call
 
 MAX_LINES = 10  # 종목당 주인공·관련도 높은 순 10건까지만 (비용 상한)
 MAX_LEN = 500
@@ -135,7 +135,8 @@ def summarize_day(engine=None, day=None):
     day = day or datetime.now(KST).date()
     by = group_by_stock(load_rows(engine, day))
     with engine.connect() as conn:
-        have = {c: t for c, t in conn.execute(text("SELECT stock_code, pos_count + neg_count + neu_count FROM stock_daily_summary WHERE summary_date = :d"), {"d": day})}
+        saved = text("SELECT stock_code, pos_count + neg_count + neu_count FROM stock_daily_summary WHERE summary_date = :d")
+        have = {c: t for c, t in conn.execute(saved, {"d": day})}
     saved = calls = skipped = failed = 0
     for code, rows in by.items():
         if have.get(code) == len(rows):

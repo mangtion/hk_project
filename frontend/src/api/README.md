@@ -1,7 +1,6 @@
 # 프론트 ↔ 백엔드 연결 (`src/api`)
 
-화면(`DashboardPage.jsx`)은 아직 대부분 가짜 데이터(`mocks/mockData.js`)를 씁니다.
-화면을 **하나씩** 실제 API로 바꿔 가는 중이고, 이 폴더가 그 연결 부분입니다.
+화면(`DashboardPage.jsx`)은 이 폴더를 통해 백엔드 API 를 부릅니다. 가짜 데이터(`mocks/mockData.js`)는 2026-11-04 에 지웠습니다.
 
 ## 파일
 
@@ -22,22 +21,20 @@
 
 | 화면 | API | 상태 |
 |---|---|---|
-| 위쪽·홈 검색의 **종목** 결과 | `stockApi.search` | ✅ 연결 (서버가 꺼져 있으면 가짜 데이터에서 찾음) |
-| 검색으로 고른 실제 종목 선택·관심 종목 추가 | (위 결과 사용) | ✅ 연결. 시세·요약은 아직 없어서 "준비 중"으로 표시 |
-| 검색의 **글** 결과 | `searchApi.all` 또는 `articleApi.list({ q })` | ⬜ |
-| 홈·뉴스·SNS 글 목록 | `articleApi.list` + `toUiArticle` | ⬜ |
-| 글 상세 (연결 이유·근거 문장·가까운 SNS) | `articleApi.get` + `toUiArticle` | ⬜ 목록에는 이유·근거가 없어서 글을 누를 때 상세를 불러야 함 |
-| 이슈 순위 | `stockApi.issues` | ⬜ |
-| 종목 요약·감성 비율 | `stockApi.summary` + `toUiSummary` | ⬜ |
-| 언급량 추이 | `stockApi.mentions` + `toUiMentionSeries` | ⬜ |
-| 로그인·회원가입 | `authApi` | ⬜ 지금은 브라우저 안 가짜 계정 |
-| 관심 종목 | `watchlistApi` | ⬜ 로그인 연결 다음 |
-| 종목 토론 | `boardApi` | ⬜ 화면은 댓글형, API는 글+댓글형이라 화면과 맞춰 정해야 함 |
-| 마지막 갱신 시각 | `statusApi.get` | ⬜ |
-| 현재가 | `quoteApi` | ⬜ 서버에서 시세가 꺼져 있으면 503 → "시세 준비 중" |
-
-**추천 순서**: 홈 글 목록 → 글 상세 → 이슈 순위 → 종목 요약·언급량 → 로그인 → 관심 종목.
-화면 하나를 바꿀 때마다 그 화면이 쓰는 가짜 데이터만 걷어 냅니다. 한 번에 전체를 바꾸지 않습니다.
+| 통합 검색 (종목 + 글) | `searchApi.all` | ✅ |
+| 종목 찾기, 관심 종목 추가 검색 | `stockApi.search` | ✅ 서버가 찾은 순서 그대로 |
+| 홈·종목·관심 종목 글 목록 | `articleApi.list`, `watchlistApi.articles` + `toUiArticle` | ✅ 감성 필터만 화면에서 거름 (API 조건 없음) |
+| 글 상세 (연결 이유·근거 문장·가까운 SNS) | `articleApi.get` | ✅ 뉴스만. SNS 글은 원문으로 바로 이동 (네이버 약관 특약 2.1, `docs/api.md`) |
+| 이슈 순위 | `stockApi.issues` | ✅ 뉴스 기준. 급상승·급하락 탭은 시세가 켜져야 의미 있음 |
+| 종목 요약·감성 비율 | `stockApi.summary` + `toUiSummary` | ✅ 없으면 "준비 중" |
+| 요약 다시 생성 | `stockApi.regenerate` | ✅ 로그인 필요, LLM 비용 발생. 글 상세의 재생성 버튼은 글이 아니라 종목 요약을 다시 만드는 것이라 뺌 |
+| 언급량 추이 | `stockApi.mentions` + `toUiMentionSeries` | ✅ |
+| 로그인·회원가입 | `authApi` | ✅ |
+| 관심 종목 | `watchlistApi` | ✅ 로그인했을 때만. 로그아웃 상태는 빈 목록 |
+| 종목 토론 | `boardApi` | 🧪 게시판 글 1건 = 화면 의견 1건으로 맞춤. 제목은 의견 앞 200자. 글마다 상세를 불러서 최근 20건만. 내 공감 여부는 API 가 안 줘서 새로 열면 안 보임. 화면을 어떻게 할지 프론트 확인 필요 |
+| 마지막 갱신 시각 | `statusApi.get` | ✅ |
+| 현재가 | `quoteApi` | ✅ 서버에서 시세가 꺼져 있으면 503 → 시세 칸 "-", 다시 안 부름 |
+| 시장 지수 (코스피·코스닥·환율) | 없음 | ⬜ API 가 없어 "지수 준비 중" |
 
 ## 지킬 것
 
@@ -48,6 +45,7 @@
 - 전체 종목(2,655개)을 미리 받아 두지 않습니다. 검색어가 있을 때만 서버에 묻습니다.
 - 목록 응답은 `{ items, totalCount }`입니다 (`docs/api.md` 1절).
 - 화면 파일은 서준님(프론트) 담당입니다. 화면을 바꾸는 PR은 서준님 리뷰를 받고 합칩니다.
-- 실제로 눌러 보고 올립니다. 예: "삼전" → 삼성전자, "현대차" → 현대자동차, 이슈 순위가 그대로인지.
+- 실제로 눌러 보고 올립니다. 예: "삼전" → 삼성전자, "현대차" → 현대자동차.
+- 포트 5173 을 Windows 가 예약한 PC 도 있습니다 (`netsh interface ipv4 show excludedportrange protocol=tcp`). 다른 포트로 띄우면 백엔드 `APP_CORS_ALLOWEDORIGINS` 에 그 주소를 넣어야 POST 가 됩니다.
 - 올리기 전에 `npm run lint`, `npm run build`. PR에서도 `frontend-ci`가 같은 검사를 돌려 ✅/❌를 보여 줍니다.
 - 서버 주소(`http://localhost:8080`)를 코드에 쓰지 않습니다. `/api/...`로 부르면 개발 땐 프록시가, 배포 땐 `VITE_API_BASE_URL`이 맞춰 줍니다.
