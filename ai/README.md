@@ -24,7 +24,7 @@
 - 뉴스: **언론사 7곳 RSS 11개** (한경·연합·서경·파이낸셜·전자신문·연합인포맥스·비즈워치, 하루 최대 약 1,600건 추정). 주기 5분, **자동 실행은 켜야 돎** (`python -m hk_llm.loop`)
 - 흐름: RSS 목록 → 중복 제거 → (AI 활용 금지 언론사 3곳은 본문·LLM 없이 제목만으로 종목 연결) → 원문 본문 → LLM 요약 → 요약에서 종목 연결 + 주제 확인 → 공시 요약 → 기사 묶기, 1시간마다 하루 요약 (SNS 는 꺼 둠)
 - 단계끼리는 `article.status` 로 넘김: `LISTED` → `FETCHED` → `SUMMARIZED` → `DONE` / `NO_STOCK`
-- 백엔드와는 **DB 로** 주고받음 (AI 가 쓰고 백엔드가 읽음), "다시 생성" 만 API. 테이블은 백엔드 Flyway V5·V7·V12·V13·V14 (레포 `docs/db/schema.md`)
+- 백엔드와는 **DB 로** 주고받음 (AI 가 쓰고 백엔드가 읽음), "다시 생성" 만 API. 테이블은 백엔드 Flyway V5·V7·V12~V15 (레포 `docs/db/schema.md`)
 - 실행마다 수집 점검 (공백·피드 연속 실패·멈춘 기사·수집량 급감·글자 깨짐), `SLACK_WEBHOOK_URL` 이 있으면 Slack 알림 (새로 생긴·사라진 문제만)
 - 화면에는 **요약 + 원문 링크만** (본문은 7일 후 삭제, 언론사 AI 정책)
 - 연결됨: 비슷한 기사 묶음 저장(17, V13 `group_article_id`, 2026-11-09), 프론트 V7 화면 실제 API 연결(2026-11-10, 레포 `docs/v1-prototype.md`), 백엔드 "다시 생성" (PR #49)
@@ -61,6 +61,7 @@ ai/
 │   │   ├── dart.py          공시 수집 → 바로 DONE, 원문 LLM 요약·감성
 │   │   ├── sns.py           SNS: 네이버 카페·블로그 수집, 거르기, 감성·여론 요약
 │   │   ├── title_only.py    AI 활용 금지 언론사: 본문·LLM 없이 제목만으로 종목 연결 (비용 0)
+│   │   ├── rights.py        언론사의 AI 이용 거부 표시 자동 확인 → 거부면 제외(EXCLUDED)
 │   │   ├── health.py        수집 점검: 공백·피드 연속 실패·멈춘 기사·수집량 급감·글자 깨짐
 │   │   └── robots.py        본문 가져오기 전 robots.txt 허용 확인
 │   ├── core/                여러 단계가 같이 쓰는 것
@@ -68,6 +69,7 @@ ai/
 │   │   ├── db.py            DB 연결, KST 시각 변환
 │   │   ├── models.py        기사 한 건의 모양 (Article, article 테이블 한 줄)
 │   │   ├── press_policy.py  언론사별 AI 이용 방침 (FULL / TITLE_ONLY)
+│   │   ├── resilience.py    수집 장애 대비: 재시도 간격·Retry-After·출처별 차단기 ([docs/수집-장애-대응.md](docs/수집-장애-대응.md))
 │   │   ├── notify.py        수집 점검 결과를 Slack 으로 (SLACK_WEBHOOK_URL 이 있을 때만)
 │   │   └── util.py          로그, 실패 시 재시도
 │   ├── data/                (Git 제외) 검토용 샘플
