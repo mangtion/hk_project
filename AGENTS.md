@@ -20,7 +20,7 @@ AI 에이전트는 작업 전에 이 문서를 읽어 주세요.
 |---|---|---|
 | `backend/` | Spring Boot 서버 (시세 수집, 거래 변동 감지, 시간 윈도 매칭, 회원·관심종목, 화면용 API·SSE) | Java 21, Spring Boot 4.1, Gradle, MyBatis, MariaDB 11.8 |
 | `ai/` | 뉴스·공시 수집, 기사-종목 연결, LLM 요약 | Python, FastAPI, LangChain |
-| `frontend/` | 사용자 대시보드 | React, Chart.js |
+| `frontend/` | 사용자 대시보드 | React, Vite |
 | `docs/` | 팀 공용 문서 (API 명세, DB 스키마, 결정 기록) | Markdown |
 
 - backend 기본 패키지: `com.hkteam2.stocknews` (하위 `common`, `stock`, `match`, `news`, `user`)

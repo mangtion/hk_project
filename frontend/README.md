@@ -3,7 +3,7 @@
 사용자 대시보드
 
 - 역할: 주가 차트 위 뉴스 표시, 실시간 갱신 화면
-- 기술: React 19, Chart.js, Vite, CSS
+- 기술: React 19, Vite, CSS, axios (차트는 라이브러리 없이 SVG 로 직접 그림)
 
 ---
 
@@ -11,12 +11,18 @@
 
 | 버전 | 컴포넌트 | 스타일 | 주요 특징 |
 |---|---|---|---|
-| **V1** | `DashboardPage.jsx` | `dashboard.css` | 초기 기본 레이아웃 (사이드바, 홈, 종목 상세, 뉴스 피드) |
-| **V2** | `DashboardPageV2.jsx` | `dashboardV2.css` | A안 에디토리얼 피드 레이아웃, 슬림 티커 바, 카드 비주얼 개선 |
-| **V3** | `DashboardPageV3.jsx` | `dashboardV3.css` | 실시간 피드 전용 검색 바, 5건 단위 페이지네이션, 모달 보완 |
-| **V4 (현재)** | `DashboardPageV4.jsx` | `dashboardV4.css` | **인터랙티브 감성 필터 칩, 라이트/다크 모드 테마 시스템, UX/가독성 고도화** |
+| V1 | (삭제됨, 2026-11-09) | — | 초기 기본 레이아웃 (사이드바, 홈, 종목 상세, 뉴스 피드) |
+| V2 | `DashboardPageV2.jsx` | `dashboardV2.css` | A안 에디토리얼 피드 레이아웃, 슬림 티커 바, 카드 비주얼 개선 |
+| V3 | `DashboardPageV3.jsx` | `dashboardV3.css` | 실시간 피드 전용 검색 바, 5건 단위 페이지네이션, 모달 보완 |
+| V4 | `DashboardPageV4.jsx` | `dashboardV4.css` | 인터랙티브 감성 필터 칩, 라이트/다크 모드 테마 시스템, UX/가독성 고도화 |
+| V5 | `DashboardPageV5.jsx` | `dashboardV5.css` | 다크모드 백화 수정, 필터 정리 |
+| V6 | `DashboardPageV6.jsx` | `dashboardV6.css` | 레이아웃 전면 개선, 홈 통합 툴바, 처음으로 실제 API 연결 |
+| **V7 (현재)** | `DashboardPageV7.jsx` | `dashboardV7.css` | **최신 디자인 + 실제 API 전부 연결 (가짜 데이터 없음), 공시·같은 소식·첫 보도 표시** |
 
-> `App.jsx`에서 `DashboardPageV4`를 import하여 화면을 구동합니다.
+- V2~V5 는 비교용 옛 화면이라 가짜 데이터(`mocks/mockData.js`)를 씀. V6·V7 은 실제 API 만 씀 ([src/api/README.md](src/api/README.md))
+
+> `App.jsx`에서 `DashboardPageV7`을 import하여 화면을 구동합니다. 다른 버전은 `App.jsx` import 한 줄로 바꿔 볼 수 있습니다.
+> 아래 일자별 기록은 그날 기준이라 지금 코드와 다를 수 있습니다.
 
 ---
 

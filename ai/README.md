@@ -13,20 +13,21 @@
 | [docs/AI테이블_제안.md](docs/AI테이블_제안.md) | 처음 드린 AI 테이블 제안. 지금 기준은 레포 `docs/db/schema.md` |
 | [docs/결정사항.md](docs/결정사항.md) | 지금 기준 AI 설계 한눈에 보기 |
 
-## 지금 상태 (2026-11-04)
+## 지금 상태 (2026-11-10)
 
 - 담당: 뉴스 수집·종목 매칭·요약 개선과 백엔드 통합은 백엔드1, SNS 수집은 지승현 (`docs/decisions.md` 2026-11-03)
 - 연결 정확도: 정답지 100건 기준 Precision 90.2%, Recall 85.6% (`ai/eval/`, LLM 심판 기준)
 
 - 끝: RSS 수집(15) → 중복 제거(16) → DB 저장(18) → 본문(20~22) → LLM 요약(27~34) → 종목 매칭(23·25), 공시 수집·요약, 종목별 하루 요약(32), 자동 실행 코드(35), AI 서버 ([docs/개발순서.md](docs/개발순서.md))
 - SNS: 네이버 카페·블로그 최소 구현 ([docs/조사/SNS_조사.md](docs/조사/SNS_조사.md), PR #53) → **1차에서 뺌 (2026-11-09), `SNS_ENABLED=false` 기본**. 측정: 카페는 작성 날짜가 오지 않고 거르면 3%, 블로그는 42% 가 같은 소식을 뉴스보다 8시간 늦게 다시 쓴 글·감성의 주가 일치율도 뉴스와 같음, 기사 댓글·커뮤니티는 robots.txt 가 막음. 코드는 남겨 둠 (켜면 1시간마다)
-- 다음: 자동 실행 켜기, 프론트 연결 뒤 E2E(36). 남은 한계는 [docs/한계와_실험.md](docs/한계와_실험.md)
+- 다음: 자동 실행 상시 켜기, 화면까지 E2E(36, 프론트 V7 실제 API 연결은 끝남 2026-11-10). 남은 한계는 [docs/한계와_실험.md](docs/한계와_실험.md)
 - 뉴스: **언론사 7곳 RSS 11개** (한경·연합·서경·파이낸셜·전자신문·연합인포맥스·비즈워치, 하루 최대 약 1,600건 추정). 주기 5분, **자동 실행은 켜야 돎** (`python -m hk_llm.loop`)
-- 흐름: RSS 목록 → 중복 제거 → 원문 본문 → LLM 요약 → 요약에서 종목 연결 + 주제 확인 → 공시 요약 → 기사 묶기, 1시간마다 하루 요약 (SNS 는 꺼 둠)
+- 흐름: RSS 목록 → 중복 제거 → (AI 활용 금지 언론사 3곳은 본문·LLM 없이 제목만으로 종목 연결) → 원문 본문 → LLM 요약 → 요약에서 종목 연결 + 주제 확인 → 공시 요약 → 기사 묶기, 1시간마다 하루 요약 (SNS 는 꺼 둠)
 - 단계끼리는 `article.status` 로 넘김: `LISTED` → `FETCHED` → `SUMMARIZED` → `DONE` / `NO_STOCK`
-- 백엔드와는 **DB 로** 주고받음 (AI 가 쓰고 백엔드가 읽음), "다시 생성" 만 API. 테이블은 백엔드 Flyway V5·V7
+- 백엔드와는 **DB 로** 주고받음 (AI 가 쓰고 백엔드가 읽음), "다시 생성" 만 API. 테이블은 백엔드 Flyway V5·V7·V12·V13·V14 (레포 `docs/db/schema.md`)
+- 실행마다 수집 점검 (공백·피드 연속 실패·멈춘 기사·수집량 급감·글자 깨짐), `SLACK_WEBHOOK_URL` 이 있으면 Slack 알림 (새로 생긴·사라진 문제만)
 - 화면에는 **요약 + 원문 링크만** (본문은 7일 후 삭제, 언론사 AI 정책)
-- 기다리는 것: 비슷한 기사 저장(17, 백엔드 칸이 생기면 자동 시작), 프론트 화면 연결. 백엔드 "다시 생성" 은 연결됨 (PR #49)
+- 연결됨: 비슷한 기사 묶음 저장(17, V13 `group_article_id`, 2026-11-09), 프론트 V7 화면 실제 API 연결(2026-11-10, 레포 `docs/v1-prototype.md`), 백엔드 "다시 생성" (PR #49)
 - 공시: DART 주요 공시 원문을 LLM 으로 요약·감성 판단. 실패하면 제목·NEUTRAL 로 남음
 - 🧪 팀 공유 필요: 매칭 점수(이름 통과 + 테마 가산점), 주제 확인 규칙, 공시 표시 방식
 - 보류: 네이버 API(과거 기록용)
@@ -53,17 +54,21 @@ ai/
 │   │   ├── step4_body.py    4. 원문 본문 가져와 FETCHED, 7일 지난 본문 삭제 (20~22번)
 │   │   ├── step5_summary.py 5. LLM 요약·감성·회사 목록 → SUMMARIZED (27~34번)
 │   │   ├── step6_match.py   6. 회사 이름 → 종목 연결 → DONE / NO_STOCK (23·25번)
-│   │   ├── step7_group.py   7. 비슷한 기사 묶기 (17번, 칸이 생기면 저장)
+│   │   ├── step7_group.py   7. 비슷한 기사 묶기 → article_stock.group_article_id (17번, V13)
 │   │   ├── step6b_indirect.py 간접 연결 실험. 1차 서비스에 안 넣음, main 에 있음 (백엔드1)
 │   │   ├── step8_daily.py   8. 종목별 하루 요약 → stock_daily_summary (32번)
 │   │   ├── backfill.py      지난 기사 채우기 (백엔드1)
 │   │   ├── dart.py          공시 수집 → 바로 DONE, 원문 LLM 요약·감성
 │   │   ├── sns.py           SNS: 네이버 카페·블로그 수집, 거르기, 감성·여론 요약
+│   │   ├── title_only.py    AI 활용 금지 언론사: 본문·LLM 없이 제목만으로 종목 연결 (비용 0)
+│   │   ├── health.py        수집 점검: 공백·피드 연속 실패·멈춘 기사·수집량 급감·글자 깨짐
 │   │   └── robots.py        본문 가져오기 전 robots.txt 허용 확인
 │   ├── core/                여러 단계가 같이 쓰는 것
 │   │   ├── config.py        설정: 폴더 위치, 시간대, .env 값
 │   │   ├── db.py            DB 연결, KST 시각 변환
 │   │   ├── models.py        기사 한 건의 모양 (Article, article 테이블 한 줄)
+│   │   ├── press_policy.py  언론사별 AI 이용 방침 (FULL / TITLE_ONLY)
+│   │   ├── notify.py        수집 점검 결과를 Slack 으로 (SLACK_WEBHOOK_URL 이 있을 때만)
 │   │   └── util.py          로그, 실패 시 재시도
 │   ├── data/                (Git 제외) 검토용 샘플
 │   └── logs/                (Git 제외) hk_llm.log
@@ -106,6 +111,8 @@ pip install -r requirements.txt
 | 쉬고 있는 출처(차단기) 보기·직접 멈춤·다시 열기 ([수집 장애 대응](docs/수집-장애-대응.md)) | `python -m hk_llm.core.resilience` · `… open DART 60 이유` · `… close DART` |
 | 언론사별 방침 보기·빼기·되돌리기 | `python -m hk_llm.core.press_policy` · `… exclude 연합뉴스 이유` · `… reset 연합뉴스` |
 | 본문 쓰는 언론사의 AI 이용 거부 표시 지금 확인 | `python -m hk_llm.steps.rights` |
+| 수집 점검 결과 보기 (비용 없음) | `python -m hk_llm.steps.health` |
+| 제목만 연결 규칙을 바꾼 뒤 다시 연결 (비용 없음) | `python -m hk_llm.steps.title_only --redo` |
 
 - 가짜 데이터로 하는 시험은 `tests/`, 각 파일 맨 아래 `if __name__ == "__main__":` 은 실제 기사·API 로 돌리는 부분
 - `data/`·`logs/` 는 Git 에 올리지 않는다 (팀 규칙)
