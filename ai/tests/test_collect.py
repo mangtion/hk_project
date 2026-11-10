@@ -353,3 +353,16 @@ def test_util_retry():
         raise AssertionError("404 는 예외가 나야 함")
     except requests.HTTPError:
         assert len(calls) == 1, "404 는 다시 해도 같으니 재시도 안 함"
+
+
+def test_health_volume_skips_weekend_window():
+    """주말이 낀 24시간은 수집량 급감을 보지 않음 (주말 기사는 평일의 1/4~1/40 이라 매 주말 헛경보, 2026-11-10 지승현 검토)"""
+    from datetime import datetime
+
+    from hk_llm.steps import health
+
+    assert health.weekday_window(datetime(2026, 11, 11, 10, 0))  # 수: 화~수
+    assert health.weekday_window(datetime(2026, 11, 10, 10, 0))  # 화: 월~화
+    assert not health.weekday_window(datetime(2026, 11, 9, 10, 0)), "월 아침: 일요일이 낌"
+    assert not health.weekday_window(datetime(2026, 11, 8, 10, 0)), "일"
+    assert not health.weekday_window(datetime(2026, 11, 7, 10, 0)), "토"
