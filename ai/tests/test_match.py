@@ -350,3 +350,40 @@ def test_auto_switch_keeps_finished_summaries():
     finally:
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM article WHERE url_key IN :k").bindparams(by_key), {"k": keys})
+
+
+def test_save_groups_everything_reaches_old_articles():
+    """save_groups(everything=True) 는 72시간보다 오래된 기사도 묶음 (평소 5분마다는 최근 72시간만). DB 필요"""
+    from datetime import datetime
+
+    from sqlalchemy import bindparam, text
+
+    from hk_llm.core.db import get_engine
+    from hk_llm.steps.step7_group import save_groups
+
+    engine = get_engine()
+    old = datetime(2026, 10, 1, 9, 0)
+    keys = ["test-allgroup-1", "test-allgroup-2"]
+    titles = ["예탁원, 내년 6월 뉴욕사무소 개소…", "예탁원, 내년 6월 뉴욕사무소 연다"]
+    by_key = bindparam("k", expanding=True)
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM article WHERE url_key IN :k").bindparams(by_key), {"k": keys})
+        ids = [conn.execute(text("""INSERT INTO article (url_key, url, press, title, published_at, status, source_type, channel)
+                                    VALUES (:k, :u, '한국경제', :t, :at, 'DONE', 'NEWS', 'RSS')"""),
+                            {"k": k, "u": f"https://example.com/{k}", "t": t, "at": old}).lastrowid for k, t in zip(keys, titles)]
+        for i in ids:
+            conn.execute(text("""INSERT INTO article_stock (article_id, stock_code, is_main, sentiment, reason, match_type)
+                                 VALUES (:id, '005930', TRUE, 'NEUTRAL', '이유', 'DIRECT')"""), {"id": i})
+    by_id = bindparam("i", expanding=True)
+    read = text("SELECT article_id, group_article_id FROM article_stock WHERE article_id IN :i").bindparams(by_id)
+    try:
+        save_groups(engine)
+        with engine.connect() as conn:
+            assert all(g is None for _, g in conn.execute(read, {"i": ids})), "평소에는 72시간 지난 기사를 안 건드림"
+        save_groups(engine, everything=True)
+        with engine.connect() as conn:
+            assert dict(conn.execute(read, {"i": ids}).all()) == {ids[0]: ids[0], ids[1]: ids[0]}
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM article_stock WHERE article_id IN :i").bindparams(by_id), {"i": ids})
+            conn.execute(text("DELETE FROM article WHERE article_id IN :i").bindparams(by_id), {"i": ids})
