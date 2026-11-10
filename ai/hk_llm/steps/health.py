@@ -55,6 +55,12 @@ def feed_issues(recent_errors, feeds):
     return [f"피드 {FEED_STREAK}번 연속 실패: {url}" for url in feeds if all(url in (e or "") for e in window)]
 
 
+def weekday_window(now):
+    """최근 24시간이 전부 평일인가. 주말 기사는 평일의 1/4~1/40 이라(팀 데이터 11/07 5건, 11/08 50건 vs 평일 약 200건)
+    주말이 낀 24시간을 평일 평균과 비교하면 모든 언론사에 "수집량 급감" 헛경보가 감 (2026-11-10 지승현 검토)"""
+    return now.weekday() < 5 and (now - timedelta(days=1)).weekday() < 5
+
+
 def volume_issues(recent, daily_avg):
     """recent: {언론사: 최근 24시간 수}, daily_avg: {언론사: 지난 7일 하루 평균}"""
     out = []
@@ -94,13 +100,15 @@ def check(engine=None, now=None):
         recent = dict(conn.execute(text("""SELECT press, COUNT(*) FROM article WHERE source_type = 'NEWS' AND channel = 'RSS'
                                            AND published_at >= :t AND published_at < :now GROUP BY press"""),
                                    {"t": now - timedelta(days=1), "now": now}).all())
+        # 평균도 평일만 (DAYOFWEEK 1 = 일요일, 7 = 토요일). 주말이 낀 24시간은 비교하지 않음 (weekday_window)
         week = dict(conn.execute(text("""SELECT press, COUNT(*) FROM article WHERE source_type = 'NEWS' AND channel = 'RSS'
-                                         AND published_at >= :a AND published_at < :b GROUP BY press"""),
+                                         AND published_at >= :a AND published_at < :b AND DAYOFWEEK(published_at) NOT IN (1, 7)
+                                         GROUP BY press"""),
                                  {"a": now - timedelta(days=8), "b": now - timedelta(days=1)}).all())
         days = conn.execute(text("""SELECT COUNT(DISTINCT DATE(published_at)) FROM article WHERE source_type = 'NEWS' AND channel = 'RSS'
-                                    AND published_at >= :a AND published_at < :b"""),
+                                    AND published_at >= :a AND published_at < :b AND DAYOFWEEK(published_at) NOT IN (1, 7)"""),
                             {"a": now - timedelta(days=8), "b": now - timedelta(days=1)}).scalar() or 0
-        if days:
+        if days and weekday_window(now):
             issues += volume_issues(recent, {p: n / days for p, n in week.items()})
 
         broken = conn.execute(text("""SELECT COUNT(*) FROM article WHERE status = 'FAILED' AND last_error LIKE :m

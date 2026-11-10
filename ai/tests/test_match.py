@@ -259,7 +259,131 @@ def test_rematch_skips_articles_without_body():
     engine = mock.MagicMock()
     conn = engine.connect.return_value.__enter__.return_value
     conn.execute.return_value.all.return_value = []
-    with mock.patch.object(s6, "load_dictionary", return_value=({}, {}, {})), mock.patch.object(s6, "has_fact_type", return_value=True):
+    with mock.patch.object(s6, "load_dictionary", return_value=({}, {}, {})), mock.patch.object(s6, "has_fact_type", return_value=True), \
+            mock.patch("hk_llm.steps.step7_group.has_column", return_value=True):
         s6.match_articles(engine, statuses=("SUMMARIZED", "DONE", "NO_STOCK"))
     sql = " ".join(str(conn.execute.call_args_list[0].args[0]).split())
     assert "status = 'SUMMARIZED' OR (body IS NOT NULL AND body <> '')" in sql, sql
+
+
+def test_rematch_keeps_same_news_group():
+    """다시 매칭(규칙을 바꾼 뒤 DONE 다시)과 제목만 다시 연결(--redo)해도 같은 소식 묶음(group_article_id)이 그대로 (2026-11-10 지승현 검토).
+    예전엔 연결을 지우고 다시 넣으며 비워졌고, 묶기는 최근 72시간만 다시 묶어 지난 날짜 묶음이 영영 사라졌음. DB 필요"""
+    import json
+    from datetime import datetime
+
+    from unittest import mock
+
+    from sqlalchemy import bindparam, text
+
+    from hk_llm.core.db import get_engine
+    from hk_llm.steps import title_only
+    from hk_llm.steps.step6_match import match_articles
+
+    engine = get_engine()
+    old = datetime(2026, 10, 1, 9, 0)  # 72시간보다 오래된 기사 → 묶기가 다시 묶지 않음
+    body = "삼성전자가 3분기 영업이익 12조원을 기록했다. 삼성전자는 메모리 가격 상승 덕분이라고 밝혔다. " * 3
+    companies = json.dumps([{"name": "삼성전자", "role": "SUBJECT", "sentiment": "POSITIVE", "fact_type": "FACT",
+                             "reason": "실적이 늘었다", "evidence": [1]}], ensure_ascii=False)
+    keys = ["test-regroup-1", "test-regroup-2"]
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM article WHERE url_key IN :k").bindparams(bindparam("k", expanding=True)),
+                     {"k": keys})
+        ids = []
+        for key, press in zip(keys, ("한국경제", "연합뉴스")):
+            ids.append(conn.execute(text("""INSERT INTO article (url_key, url, press, title, published_at, status, body, summary,
+                                                companies, keywords, source_type, channel)
+                                            VALUES (:k, :u, :p, '삼성전자, 3분기 영업이익 12조원', :at, 'DONE', :b, '요약', :c, '실적',
+                                                    'NEWS', 'RSS')"""),
+                                    {"k": key, "u": f"https://example.com/{key}", "p": press, "at": old, "b": body,
+                                     "c": companies}).lastrowid)
+        for i in ids:
+            conn.execute(text("""INSERT INTO article_stock (article_id, stock_code, is_main, sentiment, reason, match_type,
+                                     relevance, group_article_id) VALUES (:id, '005930', TRUE, 'POSITIVE', '이유', 'DIRECT', 0.9, :g)"""),
+                         {"id": i, "g": ids[0]})
+    try:
+        match_articles(engine, statuses=("DONE",))
+        with mock.patch.object(title_only, "title_only_presses", return_value=["연합뉴스"]), \
+                mock.patch.object(title_only, "purge_ai_results", return_value=0):
+            title_only.link_title_only(engine, redo=True)
+        with engine.connect() as conn:
+            got = dict(conn.execute(text("SELECT article_id, group_article_id FROM article_stock WHERE article_id IN :i AND stock_code = '005930'"
+                                         ).bindparams(bindparam("i", expanding=True)), {"i": ids}).all())
+        assert got == {ids[0]: ids[0], ids[1]: ids[0]}, got
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM article_stock WHERE article_id IN :i").bindparams(
+                bindparam("i", expanding=True)), {"i": ids})
+            conn.execute(text("DELETE FROM article WHERE article_id IN :i").bindparams(
+                bindparam("i", expanding=True)), {"i": ids})
+
+
+def test_auto_switch_keeps_finished_summaries():
+    """언론사 방침이 자동으로 '제목만'이 돼도(사람 확인 전) 끝난 기사의 지난 요약은 남기고, 처리 중인 기사만 제목만으로 되돌림.
+    사람이 정한 방침(POLICY)은 예전처럼 전체를 지움 (2026-11-10 지승현 검토: 자동 판단이 틀리면 복구 못 함). DB 필요"""
+    from datetime import datetime
+
+    from sqlalchemy import bindparam, text
+
+    from hk_llm.core.db import get_engine
+    from hk_llm.steps.title_only import purge_ai_results
+
+    engine = get_engine()
+    at = datetime(2026, 10, 1, 9, 0)
+    rows = [("test-purge-1", "한국경제", "DONE"), ("test-purge-2", "한국경제", "FETCHED"), ("test-purge-3", "연합뉴스", "DONE")]
+    keys = [r[0] for r in rows]
+    by_key = bindparam("k", expanding=True)
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM article WHERE url_key IN :k").bindparams(by_key), {"k": keys})
+        for key, press, status in rows:
+            conn.execute(text("""INSERT INTO article (url_key, url, press, title, published_at, status, body, summary, model,
+                                     source_type, channel) VALUES (:k, :u, :p, '제목', :at, :st, '본문', '요약', 'm', 'NEWS', 'RSS')"""),
+                         {"k": key, "u": f"https://example.com/{key}", "p": press, "at": at, "st": status})
+    try:
+        purge_ai_results(engine, ["한국경제", "연합뉴스"])  # 한국경제 = 기본 FULL(자동으로 바뀐 경우), 연합뉴스 = 사람이 정한 제목만
+        with engine.connect() as conn:
+            got = {k: (st, b, s) for k, st, b, s in conn.execute(
+                text("SELECT url_key, status, body, summary FROM article WHERE url_key IN :k").bindparams(by_key), {"k": keys})}
+        assert got["test-purge-1"] == ("DONE", None, "요약"), "자동 바꿈: 끝난 기사 요약은 남고 본문만 지움"
+        assert got["test-purge-2"] == ("LISTED", None, None), "자동 바꿈: 처리 중인 기사는 제목만으로 되돌림"
+        assert got["test-purge-3"] == ("LISTED", None, None), "사람이 정한 방침: 전체를 지움 (예전과 같음)"
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM article WHERE url_key IN :k").bindparams(by_key), {"k": keys})
+
+
+def test_save_groups_everything_reaches_old_articles():
+    """save_groups(everything=True) 는 72시간보다 오래된 기사도 묶음 (평소 5분마다는 최근 72시간만). DB 필요"""
+    from datetime import datetime
+
+    from sqlalchemy import bindparam, text
+
+    from hk_llm.core.db import get_engine
+    from hk_llm.steps.step7_group import save_groups
+
+    engine = get_engine()
+    old = datetime(2026, 10, 1, 9, 0)
+    keys = ["test-allgroup-1", "test-allgroup-2"]
+    titles = ["예탁원, 내년 6월 뉴욕사무소 개소…", "예탁원, 내년 6월 뉴욕사무소 연다"]
+    by_key = bindparam("k", expanding=True)
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM article WHERE url_key IN :k").bindparams(by_key), {"k": keys})
+        ids = [conn.execute(text("""INSERT INTO article (url_key, url, press, title, published_at, status, source_type, channel)
+                                    VALUES (:k, :u, '한국경제', :t, :at, 'DONE', 'NEWS', 'RSS')"""),
+                            {"k": k, "u": f"https://example.com/{k}", "t": t, "at": old}).lastrowid for k, t in zip(keys, titles)]
+        for i in ids:
+            conn.execute(text("""INSERT INTO article_stock (article_id, stock_code, is_main, sentiment, reason, match_type)
+                                 VALUES (:id, '005930', TRUE, 'NEUTRAL', '이유', 'DIRECT')"""), {"id": i})
+    by_id = bindparam("i", expanding=True)
+    read = text("SELECT article_id, group_article_id FROM article_stock WHERE article_id IN :i").bindparams(by_id)
+    try:
+        save_groups(engine)
+        with engine.connect() as conn:
+            assert all(g is None for _, g in conn.execute(read, {"i": ids})), "평소에는 72시간 지난 기사를 안 건드림"
+        save_groups(engine, everything=True)
+        with engine.connect() as conn:
+            assert dict(conn.execute(read, {"i": ids}).all()) == {ids[0]: ids[0], ids[1]: ids[0]}
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM article_stock WHERE article_id IN :i").bindparams(by_id), {"i": ids})
+            conn.execute(text("DELETE FROM article WHERE article_id IN :i").bindparams(by_id), {"i": ids})

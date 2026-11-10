@@ -220,6 +220,11 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 | 🔒 | DELETE | `/api/comments/{commentId}` | 댓글 삭제 (본인만) |
 | 🔒 | POST | `/api/posts/{postId}/like` | 공감 토글 → `{ liked, likeCount }` (누르면 공감, 다시 누르면 취소) |
 
+- 글 목록 한 건: `{ postId, title, authorLoginId, createdAt, commentCount, likeCount }`
+- 글 상세: 목록 칸 + `{ stockCode, stockName, content }`
+- 댓글 한 건: `{ commentId, postId, content, authorLoginId, createdAt }`
+- `authorLoginId`: 쓴 사람의 로그인 아이디 (본인 글·댓글인지 `/api/auth/me`의 `loginId`와 비교해 삭제 버튼을 보여 줄 때)
+
 ### 데이터 상태
 
 | | 방식 | 주소 | 설명 |

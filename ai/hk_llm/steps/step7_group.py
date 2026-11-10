@@ -78,13 +78,16 @@ def has_column(engine):
         return bool(conn.execute(sql).scalar())
 
 
-def save_groups(engine=None):
-    """저장한 묶음 수. 대표 기사 = 묶음에서 가장 먼저 저장된 기사. 칸이 없으면 0"""
+def save_groups(engine=None, everything=False):
+    """저장한 묶음 수. 대표 기사 = 묶음에서 가장 먼저 저장된 기사. 칸이 없으면 0
+    everything=True: 기간 제한 없이 전체를 다시 묶음 (python -m hk_llm.steps.step7_group --all).
+    평소(5분마다)는 최근 72시간만 보므로, 칸(V13, 11/09)이 생기기 전 기사는 한 번도 묶이지 않았음
+    → 지난 날짜의 "같은 소식 n건"·eventCount 가 빠짐 (2026-11-10 지승현 검토: 11/02~06 연결 912개 중 묶음 0). 한 번 돌리면 채워짐"""
     engine = engine or get_engine()
     if not has_column(engine):
         log.info("group_article_id 칸이 아직 없어 기사 묶음 저장을 건너뜀")
         return 0
-    rows = load_rows(engine, to_db(datetime.now(KST) - RECENT))
+    rows = load_rows(engine, None if everything else to_db(datetime.now(KST) - RECENT))
     if not rows:
         return 0
     groups = group_articles(rows)
@@ -101,6 +104,11 @@ def save_groups(engine=None):
 
 
 if __name__ == "__main__":
+    import sys
+
+    if "--all" in sys.argv:  # 전체 기간 다시 묶어 저장 (LLM 비용 없음, DB 켜져 있어야 함)
+        print("묶음", save_groups(everything=True), "개 저장")
+        sys.exit()
     # 실제 샘플 (읽기만, DB 켜져 있어야 함)
     rows = load_rows(get_engine())
     title = {r["article_id"]: r["title"] for r in rows}

@@ -351,6 +351,8 @@ def match_articles(engine=None, statuses=("SUMMARIZED",)):
     engine = engine or get_engine()
     dictionary = load_dictionary(engine)
     fact_col = has_fact_type(engine)  # V14: 근거 문장의 사실 종류(FACT/PLAN/FORECAST/RUMOR)를 화면에 보여 주려고 저장
+    from hk_llm.steps.step7_group import has_column as has_group  # V13 같은 소식 묶음 칸
+    group_col = has_group(engine)
     # 이미 매칭한 기사(DONE·NO_STOCK)를 규칙을 바꾼 뒤 다시 매칭할 때, 본문이 7일 지나 지워진 기사는 빼고 예전 결과를 그대로 둠.
     # 본문이 없으면 on_topic 의 본문 검사(앞 200자·2번 이상 등장)를 못 해서 예전에 걸러진 종목이 되살아남
     # (2026-11-10 지승현 지적. 로컬 DB 로 재 보니 본문을 지운 채 다시 매칭하면 연결 +423개, NO_STOCK 131건이 화면에 다시 나옴)
@@ -367,20 +369,23 @@ def match_articles(engine=None, statuses=("SUMMARIZED",)):
         found = match_one(json.loads(r.companies), keywords, dictionary, missing)
         found = on_topic(r.title, r.body, found, dictionary[0], r.published_at.year if r.published_at else None)
         with engine.begin() as conn:  # 한 기사의 연결 지우기·넣기·상태 바꾸기를 한 번에
-            # 본문이 7일 지나 지워진 기사는 근거를 다시 뽑을 수 없으므로 예전 근거를 이어 씀
-            old = dict(conn.execute(text("SELECT stock_code, evidence FROM article_stock WHERE article_id = :id"),
-                                    {"id": r.article_id}).all())
+            # 본문이 7일 지나 지워진 기사는 근거를 다시 뽑을 수 없으므로 예전 근거를 이어 씀.
+            # 같은 소식 묶음(group_article_id)도 이어 씀: 지우고 다시 넣으면 비워지는데 묶기(step7)는 최근 72시간만 다시 묶어서
+            # 규칙을 바꾼 뒤 전체 다시 매칭하면 지난 날짜의 "같은 소식 n건"·eventCount 가 사라졌음 (2026-11-10 지승현 검토)
+            old = {row[0]: row[1:] for row in conn.execute(
+                text(f"SELECT stock_code, evidence{', group_article_id' if group_col else ', NULL'} FROM article_stock WHERE article_id = :id"),
+                {"id": r.article_id}).all()}
             conn.execute(text("DELETE FROM article_stock WHERE article_id = :id"), {"id": r.article_id})
             for item in found:
                 code, c, sc, name = item
                 fact = c.get("fact_type") if c.get("fact_type") in FACT_TYPES else None
                 conn.execute(text(f"""INSERT INTO article_stock (article_id, stock_code, is_main, sentiment, reason,
-                                         match_type, relevance, evidence, matched_keywords{', fact_type' if fact_col else ''})
-                                     VALUES (:id, :code, :main, :sent, :reason, 'DIRECT', :rel, :ev, :kw{', :fact' if fact_col else ''})"""),
+                                         match_type, relevance, evidence, matched_keywords{', fact_type' if fact_col else ''}{', group_article_id' if group_col else ''})
+                                     VALUES (:id, :code, :main, :sent, :reason, 'DIRECT', :rel, :ev, :kw{', :fact' if fact_col else ''}{', :grp' if group_col else ''})"""),
                              {"id": r.article_id, "code": code, "main": c["is_main"], "sent": c["sentiment"],
                               "reason": reason_text(c)[:500], "rel": relevance(r.title, r.body, item, keywords, dictionary),
-                              "ev": evidence(r.body, item, dictionary[0], r.title) if r.body else old.get(code),
-                              "kw": name[:300], "fact": fact})
+                              "ev": evidence(r.body, item, dictionary[0], r.title) if r.body else old.get(code, (None,))[0],
+                              "kw": name[:300], "fact": fact, "grp": old.get(code, (None, None))[1]})
             conn.execute(text("UPDATE article SET status = :st WHERE article_id = :id"),
                          {"st": "DONE" if found else "NO_STOCK", "id": r.article_id})
         done, no_stock = done + bool(found), no_stock + (not found)

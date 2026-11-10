@@ -16,7 +16,7 @@ import re
 from sqlalchemy import bindparam, text
 
 from hk_llm.core.db import get_engine
-from hk_llm.core.press_policy import title_only_presses
+from hk_llm.core.press_policy import FULL, POLICY, TITLE_ONLY, title_only_presses
 from hk_llm.core.util import get_logger
 from hk_llm.steps.sns import COMMON_NAMES
 from hk_llm.steps.step6_match import MARKET_WORDS, TYPE_WORDS, load_dictionary, norm
@@ -79,14 +79,30 @@ def decide(title, names, blocked):
 
 
 def purge_ai_results(engine, presses):
-    """정책이 바뀌기 전에 만든 본문·AI 결과를 지우고 다시 처리하게 LISTED 로 되돌림. 지운 건수"""
-    sql = text("""UPDATE article SET body = NULL, summary = NULL, keywords = NULL, sentiment = NULL, companies = NULL,
-                         model = NULL, summarized_at = NULL, status = 'LISTED', last_error = NULL, retry_count = 0
-                  WHERE channel = 'RSS' AND press IN :p
-                    AND (body IS NOT NULL OR summary IS NOT NULL OR companies IS NOT NULL OR model IS NOT NULL
-                         OR status IN ('FETCHED', 'SUMMARIZED'))""").bindparams(bindparam("p", expanding=True))
+    """정책이 바뀌기 전에 만든 본문·AI 결과를 지우고 다시 처리하게 LISTED 로 되돌림. 지운 건수
+
+    - 사람이 정한 방침(press_policy.POLICY 가 FULL 이 아님): 그 언론사 기사 전체의 본문·AI 결과를 지움 (예전과 같음)
+    - 자동으로 바뀐 방침(rights.py 가 고지·표시를 보고 바꿈, 사람 확인 전): 본문은 지우되, 끝난 기사(DONE·NO_STOCK)의 요약은 남기고
+      처리 중인 기사(FETCHED·SUMMARIZED)만 제목만으로 되돌림. 자동 판단이 틀려도 지난 요약이 지워지지 않게 (지우면 복구 못 함,
+      다시 요약은 어제 이후만 됨). Slack 수집 점검 알림이 사람 확인을 요청하고, 사람이 POLICY 에 반영하면 그때 전체를 지움 (2026-11-10 지승현 검토)
+    """
+    confirmed = [p for p in presses if POLICY.get(p, (TITLE_ONLY, ""))[0] != FULL]
+    auto = [p for p in presses if p not in confirmed]
+    reset = """UPDATE article SET body = NULL, summary = NULL, keywords = NULL, sentiment = NULL, companies = NULL,
+                      model = NULL, summarized_at = NULL, status = 'LISTED', last_error = NULL, retry_count = 0
+               WHERE channel = 'RSS' AND press IN :p AND {cond}"""
+    n = 0
     with engine.begin() as conn:
-        return conn.execute(sql, {"p": presses}).rowcount
+        if confirmed:
+            n += conn.execute(text(reset.format(cond="""(body IS NOT NULL OR summary IS NOT NULL OR companies IS NOT NULL
+                                                         OR model IS NOT NULL OR status IN ('FETCHED', 'SUMMARIZED'))"""))
+                              .bindparams(bindparam("p", expanding=True)), {"p": confirmed}).rowcount
+        if auto:
+            n += conn.execute(text(reset.format(cond="status IN ('FETCHED', 'SUMMARIZED')"))
+                              .bindparams(bindparam("p", expanding=True)), {"p": auto}).rowcount
+            conn.execute(text("""UPDATE article SET body = NULL WHERE channel = 'RSS' AND press IN :p AND body IS NOT NULL""")
+                         .bindparams(bindparam("p", expanding=True)), {"p": auto})
+    return n
 
 
 def link_title_only(engine=None, redo=False):
@@ -96,6 +112,8 @@ def link_title_only(engine=None, redo=False):
     purged = purge_ai_results(engine, presses)
     names, _, _ = load_dictionary(engine)
     blocked = blocked_names(engine)
+    from hk_llm.steps.step7_group import has_column as has_group  # V13 같은 소식 묶음 칸
+    group_col = has_group(engine)
     sql = text("""SELECT article_id, title FROM article WHERE channel = 'RSS' AND press IN :p
                   AND status IN :st""").bindparams(bindparam("p", expanding=True), bindparam("st", expanding=True))
     statuses = ["LISTED", "SKIPPED", "FAILED"] + (["DONE", "NO_STOCK"] if redo else [])
@@ -105,12 +123,16 @@ def link_title_only(engine=None, redo=False):
     for r in rows:
         links = decide(r.title, names, blocked)
         with engine.begin() as conn:
+            # 다시 연결(--redo)해도 같은 소식 묶음은 이어 씀 (step6_match 와 같은 이유, 2026-11-10)
+            groups = dict(conn.execute(text("SELECT stock_code, group_article_id FROM article_stock WHERE article_id = :id"),
+                                       {"id": r.article_id}).all()) if group_col else {}
             conn.execute(text("DELETE FROM article_stock WHERE article_id = :id"), {"id": r.article_id})
             for code, name, main, rel in links:
-                conn.execute(text("""INSERT INTO article_stock (article_id, stock_code, is_main, sentiment, reason,
-                                         match_type, relevance, evidence, matched_keywords)
-                                     VALUES (:id, :code, :main, NULL, :reason, 'DIRECT', :rel, NULL, :kw)"""),
-                             {"id": r.article_id, "code": code, "main": main, "reason": REASON, "rel": rel, "kw": name[:300]})
+                conn.execute(text(f"""INSERT INTO article_stock (article_id, stock_code, is_main, sentiment, reason,
+                                         match_type, relevance, evidence, matched_keywords{', group_article_id' if group_col else ''})
+                                     VALUES (:id, :code, :main, NULL, :reason, 'DIRECT', :rel, NULL, :kw{', :grp' if group_col else ''})"""),
+                             {"id": r.article_id, "code": code, "main": main, "reason": REASON, "rel": rel, "kw": name[:300],
+                              "grp": groups.get(code)})
             conn.execute(text("UPDATE article SET status = :st, last_error = NULL WHERE article_id = :id"),
                          {"st": "DONE" if links else "NO_STOCK", "id": r.article_id})
         done += bool(links)

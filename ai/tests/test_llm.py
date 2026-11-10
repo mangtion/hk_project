@@ -72,3 +72,20 @@ def test_step8_rules():
     assert counts([main, side]) == {"pos": 1, "neg": 0, "neu": 1}
     with mock.patch("hk_llm.steps.step8_daily.ChatOpenAI", side_effect=AssertionError("1건이면 LLM 안 부름")):
         assert combine("삼성전자", ["한 줄이다."]) == "한 줄이다."
+
+
+def test_step8_skips_when_only_uncertain_rows():
+    """판단 보류(감성 NULL) 기사가 섞인 종목도 새 기사가 없으면 LLM 을 다시 안 부름 (2026-11-10 지승현 검토).
+    예전엔 저장한 수(긍정+부정+중립)를 전체 기사 수와 비교해서 매시간 다시 불렀음"""
+    from datetime import date
+    from unittest import mock
+
+    from hk_llm.steps import step8_daily as s8
+
+    rows = [{"stock_code": "005930", "stock_name": "삼성전자", "is_main": True, "sentiment": "POSITIVE", "reason": "r", "summary": "요약1"},
+            {"stock_code": "005930", "stock_name": "삼성전자", "is_main": True, "sentiment": None, "reason": "r", "summary": "요약2"}]
+    engine = mock.MagicMock()
+    engine.connect.return_value.__enter__.return_value.execute.return_value = [("005930", 1)]  # 지난 실행이 저장한 수: 긍정 1
+    with mock.patch.object(s8, "load_rows", return_value=rows), mock.patch.object(s8, "_save_stock") as save:
+        assert s8.summarize_day(engine, date(2026, 11, 10)) == (0, 0, 1)
+    save.assert_not_called()
