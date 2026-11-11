@@ -29,7 +29,7 @@
 - 화면에는 **요약 + 원문 링크만** (본문은 7일 후 삭제, 언론사 AI 정책)
 - 연결됨: 비슷한 기사 묶음 저장(17, V13 `group_article_id`, 2026-11-09), 프론트 V7 화면 실제 API 연결(2026-11-10, 레포 `docs/v1-prototype.md`), 백엔드 "다시 생성" (PR #49)
 - 공시: DART 주요 공시 원문을 LLM 으로 요약·감성 판단. 실패하면 제목·NEUTRAL 로 남음
-- 🧪 팀 공유 필요: 매칭 점수(이름 통과 + 테마 가산점), 주제 확인 규칙, 공시 표시 방식
+- 🧪 팀 공유 필요: 매칭 점수(이름 통과 + 테마 가산점), 주제 확인 규칙 (공시 표시는 2026-11-10 의무/자율·정정·유형으로 정해짐, 레포 `docs/decisions.md`)
 - 보류: 네이버 API(과거 기록용)
 - 비용: 호출마다 토큰 기록, 하루 상한 $2 (`LLM_DAILY_USD`, 추정치 기준)
 
@@ -61,14 +61,14 @@ ai/
 │   │   ├── dart.py          공시 수집 → 바로 DONE, 원문 LLM 요약·감성
 │   │   ├── sns.py           SNS: 네이버 카페·블로그 수집, 거르기, 감성·여론 요약
 │   │   ├── title_only.py    AI 활용 금지 언론사: 본문·LLM 없이 제목만으로 종목 연결 (비용 0)
-│   │   ├── rights.py        언론사의 AI 이용 거부 표시 자동 확인 → 거부면 제외(EXCLUDED)
+│   │   ├── rights.py        언론사의 AI 이용 거부 표시 자동 확인 → 거부면 제목만(TITLE_ONLY)
 │   │   ├── health.py        수집 점검: 공백·피드 연속 실패·멈춘 기사·수집량 급감·글자 깨짐
 │   │   └── robots.py        본문 가져오기 전 robots.txt 허용 확인
 │   ├── core/                여러 단계가 같이 쓰는 것
 │   │   ├── config.py        설정: 폴더 위치, 시간대, .env 값
 │   │   ├── db.py            DB 연결, KST 시각 변환
 │   │   ├── models.py        기사 한 건의 모양 (Article, article 테이블 한 줄)
-│   │   ├── press_policy.py  언론사별 AI 이용 방침 (FULL / TITLE_ONLY)
+│   │   ├── press_policy.py  언론사별 AI 이용 방침 (FULL / TITLE_ONLY / EXCLUDED)
 │   │   ├── resilience.py    수집 장애 대비: 재시도 간격·Retry-After·출처별 차단기 ([docs/수집-장애-대응.md](docs/수집-장애-대응.md))
 │   │   ├── notify.py        수집 점검 결과를 Slack 으로 (SLACK_WEBHOOK_URL 이 있을 때만)
 │   │   └── util.py          로그, 실패 시 재시도
