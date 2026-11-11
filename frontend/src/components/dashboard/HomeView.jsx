@@ -1,0 +1,615 @@
+// V7 대시보드에서 나눈 화면 (2026-11-11): 홈: 글 목록·오늘의 이슈 종목. 동작은 나누기 전과 같음
+// 상태와 처리 함수는 DashboardPageV7 이 갖고, 이 화면은 받은 값으로 그리기만 함
+import { SENTIMENT_NONE_LABEL } from '../../api/adapters';
+import { MARKET_INDICES_DATA, ARTICLE_PERIODS, CHANNEL_FILTERS } from './constants';
+import { countSentiments, sentimentChips } from './utils';
+import { QuotePrice, QuoteRate, AiNote } from './Badges';
+import { Pagination } from './Pagination';
+import { ArticleList } from './ArticleList';
+import { ArticleDetail } from './ArticleDetail';
+
+export function HomeView(props) {
+  const {
+    articleDetails,
+    articlePeriod,
+    channelFilter,
+    detailSharedProps,
+    feedBooted,
+    feedLocalQuery,
+    handleHomePageChange,
+    handleRemoveWatchlist,
+    handleSwitchNav,
+    handleWatchAddSubmit,
+    homeFeedArticles,
+    homeFeedRef,
+    homePage,
+    homeRankedStocks,
+    homeRankFilter,
+    isFilterExpanded,
+    navigateToStockDetail,
+    onlyWatchlistArticles,
+    selectedArticleId,
+    sentimentFilter,
+    setActiveNav,
+    setArticlePeriod,
+    setAuthError,
+    setAuthMode,
+    setChannelFilter,
+    setFeedLocalQuery,
+    setHomePage,
+    setHomeRankFilter,
+    setIsFilterExpanded,
+    setOnlyWatchlistArticles,
+    setSelectedArticleId,
+    setSentimentFilter,
+    setShowAuthModal,
+    setStockViewMode,
+    setWatchAddQuery,
+    user,
+    watchAddQuery,
+    watchlistStocks,
+  } = props;
+  // 감성 칩·오늘의 소식 요약 숫자 (판단 보류 = 감성을 판단하지 않은 글은 중립에 섞지 않고 따로 셈)
+  const homeSentimentCounts = countSentiments(homeFeedArticles);
+
+  const homeChannelCounts = {
+    news: homeFeedArticles.filter((a) => !a.isDisclosure).length,
+    disclosure: homeFeedArticles.filter((a) => a.isDisclosure).length,
+  };
+
+  let homeActiveSubFilterCount = 0;
+  if (articlePeriod !== 'ALL') homeActiveSubFilterCount += 1;
+  if (onlyWatchlistArticles) homeActiveSubFilterCount += 1;
+
+  const filteredHomeArticles = (() => {
+    const q = feedLocalQuery.trim().toLowerCase();
+    if (!q) return homeFeedArticles;
+    return homeFeedArticles.filter((art) => {
+      const matchTitle = (art.title || '').toLowerCase().includes(q);
+      const matchKeywords = (art.keywords || []).some((kw) =>
+        kw.toLowerCase().includes(q)
+      );
+      const matchStocks = (art.relatedStocks || []).some(
+        (st) =>
+          (st.name || '').toLowerCase().includes(q) ||
+          (st.code || '').toLowerCase().includes(q)
+      );
+      const matchPress = (art.press || '').toLowerCase().includes(q);
+      return matchTitle || matchKeywords || matchStocks || matchPress;
+    });
+  })();
+
+  const PAGE_SIZE = 5;
+  const homeTotalPages = Math.max(1, Math.ceil(filteredHomeArticles.length / PAGE_SIZE));
+  const currentHomeArticles = filteredHomeArticles.slice(
+    (homePage - 1) * PAGE_SIZE,
+    homePage * PAGE_SIZE
+  );
+
+  const selectedHomeArticle =
+    articleDetails[selectedArticleId] ||
+    homeFeedArticles.find((a) => a.id === selectedArticleId) ||
+    null;
+
+  return (
+    <div className="wrapper">
+      <section className="market-ticker-bar" aria-label="시장 지표 티커 바">
+        <div className="ticker-label">
+          <span className="live-dot" aria-hidden="true" />
+          <span>시장 지표</span>
+        </div>
+        <div className="ticker-items">
+          {MARKET_INDICES_DATA.map((idxItem) => (
+            <div key={idxItem.key} className="ticker-item">
+              <span className="ticker-name">{idxItem.name}</span>
+              <span className="ticker-value num">{idxItem.value}</span>
+              <span className="ticker-tag">{idxItem.changeText}</span>
+            </div>
+          ))}
+        </div>
+        <div className="ticker-notice">※ KIS Open API 연동 준비 중 (시세 대기)</div>
+      </section>
+
+      {/* [V7] A1: 상단 별도 필터 바를 제거하고 목록 카드 안으로 통합 */}
+
+      <div className="split-layout">
+        <div className="content-card" ref={homeFeedRef}>
+          {/* [V7] A5: 목록 카드 상단에 얇은 한 줄 N-05 안내 배너 유지 (문구 축소/삭제 금지) */}
+          <div className="llm-notice feed-top-banner">
+            🤖 안내(N-05): AI 요약·기사 내용 판단은 투자 권유나 주가 예측이 아니며 틀릴 수 있습니다. 원문과 공시를 꼭 확인해 주세요.
+          </div>
+
+          <div className="card-header">
+            <div className="card-title">
+              📰 실시간 뉴스·공시 × 종목 AI 매칭 소식{' '}
+              <span className="count-badge num">{filteredHomeArticles.length}</span>
+            </div>
+            <span className="card-caption">
+              글 클릭 시 우측 상세 분석 · #종목칩 클릭 시 종목 상세 화면 이동
+            </span>
+          </div>
+
+          {/* [V7] A1: 순서 1 [목록 검색창] */}
+          <div className="feed-local-search-bar">
+            <input
+              type="text"
+              className="feed-local-search-input"
+              placeholder="종목명·키워드로 이 목록 검색"
+              aria-label="실시간 소식 목록 전용 검색"
+              value={feedLocalQuery}
+              onChange={(e) => {
+                setFeedLocalQuery(e.target.value);
+                setHomePage(1);
+              }}
+            />
+            {feedLocalQuery && (
+              <button
+                type="button"
+                className="clear-search-btn"
+                aria-label="목록 검색어 지우기"
+                onClick={() => {
+                  setFeedLocalQuery('');
+                  setHomePage(1);
+                }}
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          {/* [V7] A1: 순서 2 [채널 탭 · 감성 칩 · 정렬 select를 한 줄 배치] */}
+          <div className="unified-feed-toolbar">
+            <div className="feed-toolbar-left">
+              {/* 출처 탭: 뉴스 / 공시 (SNS는 1차에서 모으지 않음) */}
+              <div className="seg-group" role="group" aria-label="출처 필터">
+                {CHANNEL_FILTERS.map((ch) => (
+                  <button
+                    key={ch.key}
+                    type="button"
+                    className={`more-link2 seg-btn ${channelFilter === ch.key ? 'active' : ''}`}
+                    onClick={() => {
+                      setChannelFilter(ch.key);
+                      setHomePage(1);
+                    }}
+                  >
+                    {ch.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* [V7] A2: 기사 내용 칩에 건수 표시("긍정 12"), 0건 칩 흐리게, ● 아이콘 통일 */}
+              <div className="sentiment-filter-chips" role="group" aria-label="기사 내용 필터 칩">
+                {sentimentChips(homeSentimentCounts).map((chip) => {
+                  const isActive = sentimentFilter === chip.key;
+                  const isZero = chip.count === 0 && chip.key !== 'ALL';
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      className={`more-link2 sentiment-chip-btn ${chip.cls} ${isActive ? 'active' : ''} ${isZero ? 'zero-count' : ''}`}
+                      onClick={() => {
+                        setSentimentFilter(chip.key);
+                        setHomePage(1);
+                      }}
+                      aria-pressed={isActive}
+                    >
+                      <span className="chip-dot-icon">●</span>
+                      <span>{chip.label} {chip.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+            </div>
+
+            {/* [V7] A1: 우측 상세 필터 버튼 */}
+            <div className="feed-toolbar-right">
+              <button
+                type="button"
+                className={`more-link2 filter-toggle-btn ${homeActiveSubFilterCount > 0 ? 'active' : ''}`}
+                onClick={() => setIsFilterExpanded((prev) => !prev)}
+                aria-expanded={isFilterExpanded}
+                aria-label="상세 필터 접기/펼치기"
+              >
+                <span>⚙️ 상세 필터</span>
+                {homeActiveSubFilterCount > 0 && (
+                  <span className="filter-count-badge num">{homeActiveSubFilterCount}</span>
+                )}
+                <span>{isFilterExpanded ? '▲' : '▼'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* [V7] A1: 서브 필터 드롭다운 (감성 항목 완전히 삭제됨) */}
+          {isFilterExpanded && (
+            <div className="sub-filter-row">
+              <div className="sub-filter-group" role="group" aria-label="기간 필터">
+                <span className="sub-filter-label">기간</span>
+                {ARTICLE_PERIODS.map((ap) => (
+                  <button
+                    key={ap.key}
+                    type="button"
+                    className={`more-link2 filter-chip ${articlePeriod === ap.key ? 'active' : ''}`}
+                    onClick={() => {
+                      setArticlePeriod(ap.key);
+                      setHomePage(1);
+                    }}
+                  >
+                    {ap.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="sub-filter-group" role="group" aria-label="관심종목 글만 보기">
+                <button
+                  type="button"
+                  className={`more-link2 filter-chip ${onlyWatchlistArticles ? 'active' : ''}`}
+                  onClick={() => {
+                    setOnlyWatchlistArticles((prev) => !prev);
+                    setHomePage(1);
+                  }}
+                >
+                  ★ 관심종목 글만
+                </button>
+              </div>
+
+              {homeActiveSubFilterCount > 0 && (
+                <button
+                  type="button"
+                  className="more-link2 reset-btn"
+                  onClick={() => {
+                    setArticlePeriod('ALL');
+                    setOnlyWatchlistArticles(false);
+                    setHomePage(1);
+                  }}
+                >
+                  초기화 ↺
+                </button>
+              )}
+            </div>
+          )}
+
+          {filteredHomeArticles.length === 0 && feedLocalQuery ? (
+            <div className="empty-state">
+              <div className="empty-icon">🔍</div>
+              <div className="empty-title">검색 결과가 없어요</div>
+              <div className="empty-sub">
+                ‘{feedLocalQuery}’에 해당하는 뉴스·공시를 찾을 수 없습니다.
+              </div>
+              <button
+                type="button"
+                className="more-link2 reset-btn"
+                style={{ marginTop: '10px' }}
+                onClick={() => {
+                  setFeedLocalQuery('');
+                  setHomePage(1);
+                }}
+              >
+                검색어 지우기 ✕
+              </button>
+            </div>
+          ) : (
+            <>
+              <ArticleList
+                articles={currentHomeArticles}
+                selectedId={selectedHomeArticle?.id}
+                onSelect={(artId) =>
+                  setSelectedArticleId((prev) => (prev === artId ? null : artId))
+                }
+                onSelectStock={(code) => navigateToStockDetail(code, 'summary')}
+                loading={!feedBooted}
+              />
+              <Pagination
+                currentPage={homePage}
+                totalPages={homeTotalPages}
+                totalItems={filteredHomeArticles.length}
+                onPageChange={handleHomePageChange}
+              />
+            </>
+          )}
+        </div>
+
+        <aside className="sticky-detail-panel" aria-label="우측 요약 및 상세 분석 패널">
+          {selectedHomeArticle ? (
+            <div className="panel">
+              <ArticleDetail
+                {...detailSharedProps}
+                article={selectedHomeArticle}
+                onSelectStock={(code) => navigateToStockDetail(code, 'summary')}
+                onSelectArticle={(artId) => setSelectedArticleId(artId)}
+                onClose={() => setSelectedArticleId(null)}
+              />
+            </div>
+          ) : (
+            <div className="side-stack">
+              <div className="content-card">
+                <div className="card-header">
+                  <div className="card-title">🔥 오늘의 이슈 종목 TOP 7</div>
+                  <div className="header-btn-group">
+                    <button
+                      type="button"
+                      className={`more-link2 ${homeRankFilter === 'issue' ? 'active' : ''}`}
+                      onClick={() => setHomeRankFilter('issue')}
+                    >
+                      이슈급증
+                    </button>
+                    <button
+                      type="button"
+                      className={`more-link2 ${homeRankFilter === 'up' ? 'active' : ''}`}
+                      onClick={() => setHomeRankFilter('up')}
+                    >
+                      급상승
+                    </button>
+                    <button
+                      type="button"
+                      className={`more-link2 ${homeRankFilter === 'down' ? 'active' : ''}`}
+                      onClick={() => setHomeRankFilter('down')}
+                    >
+                      급하락
+                    </button>
+                  </div>
+                </div>
+
+                <table className="stock-table compact-table">
+                  <thead>
+                    <tr>
+                      <th>순위 · 종목명</th>
+                      <th className="num-col">현재가</th>
+                      <th className="num-col">등락률</th>
+                      <th className="num-col" title="같은 소식을 여러 곳이 쓰면 소식은 1건으로 셉니다">글 · 소식</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {homeRankedStocks.map((st, idx) => {
+                      const rankClass = idx < 3 ? `rank-${idx + 1}` : '';
+                      return (
+                        <tr
+                          key={st.code}
+                          tabIndex={0}
+                          aria-label={`${idx + 1}위 ${st.name} 종목 상세로 이동`}
+                          onClick={() => navigateToStockDetail(st.code, 'summary')}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              navigateToStockDetail(st.code, 'summary');
+                            }
+                          }}
+                        >
+                          <td>
+                            <span className={`rank-badge num ${rankClass}`}>{idx + 1}</span>
+                            <strong>{st.name}</strong>
+                          </td>
+                          <td className="num-col num">
+                            <QuotePrice price={st.price} />
+                          </td>
+                          <td className="num-col num">
+                            <QuoteRate rate={st.changeRate} size="sm" />
+                          </td>
+                          <td className="num-col num">
+                            <strong>글 {st.todayMatchedCount}건</strong>
+                            {st.todayEventCount != null && (
+                              <div className="stock-meta num">
+                                소식 {st.todayEventCount}건
+                                {st.todayDisclosureCount > 0 && (
+                                  <span title="오늘 공시 수 (순위는 뉴스 기사 수로만 매김)"> · 공시 {st.todayDisclosureCount}</span>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+
+                <div className="card-footer-link">
+                  <button
+                    type="button"
+                    className="more-link"
+                    onClick={() => {
+                      setActiveNav('stock');
+                      setStockViewMode('list');
+                    }}
+                  >
+                    전체 종목 시세·순위 탐색 &gt;
+                  </button>
+                </div>
+              </div>
+
+              {/* [V7] A4: '오늘의 이슈 종목 TOP 7' 아래에 '오늘의 소식 요약' 카드 추가 */}
+              <div className="content-card today-summary-card">
+                <div className="card-header">
+                  <div className="card-title">📊 오늘의 소식 요약</div>
+                  <span className="count-badge num">총 {homeSentimentCounts.total}건</span>
+                </div>
+                <div className="today-summary-body">
+                  <div className="summary-stat-row">
+                    <span className="summary-stat-label">출처 구분</span>
+                    <div className="summary-stat-values num">
+                      <span>뉴스 <strong>{homeChannelCounts.news}</strong>건</span>
+                      <span className="stat-dot">·</span>
+                      <span>공시 <strong>{homeChannelCounts.disclosure}</strong>건</span>
+                    </div>
+                  </div>
+                  <div className="summary-stat-row">
+                    <span className="summary-stat-label">기사 내용</span>
+                    <div className="summary-stat-values num">
+                      <span className="sent-pos">긍정 <strong>{homeSentimentCounts.pos}</strong></span>
+                      <span className="stat-dot">·</span>
+                      <span className="sent-neg">부정 <strong>{homeSentimentCounts.neg}</strong></span>
+                      <span className="stat-dot">·</span>
+                      <span className="sent-neu">중립 <strong>{homeSentimentCounts.neu}</strong></span>
+                      <span className="stat-dot">·</span>
+                      <span className="sent-neu">{SENTIMENT_NONE_LABEL} <strong>{homeSentimentCounts.none}</strong></span>
+                    </div>
+                  </div>
+                  <AiNote />
+                </div>
+              </div>
+
+              {!user ? (
+                <div className="watchlist-compact-banner">
+                  <div className="compact-banner-left">
+                    <span className="compact-banner-icon">⭐</span>
+                    <div>
+                      <div className="compact-banner-text">관심 종목 모아보기</div>
+                      <div className="compact-banner-sub">로그인하고 관심 종목을 등록해 보세요</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="compact-banner-btn"
+                    onClick={() => {
+                      setAuthMode('login');
+                      setAuthError('');
+                      setShowAuthModal(true);
+                    }}
+                  >
+                    로그인
+                  </button>
+                </div>
+              ) : watchlistStocks.length === 0 ? (
+                <div className="content-card">
+                  <div className="card-header">
+                    <div className="card-title">
+                      ⭐ 나의 관심 종목 <span className="count-badge num">0</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="more-link"
+                      onClick={() => handleSwitchNav('watchlist')}
+                    >
+                      관심종목 피드 &gt;
+                    </button>
+                  </div>
+                  <form className="watch-add-inline" onSubmit={handleWatchAddSubmit}>
+                    <div className="watch-input-wrap">
+                      <input
+                        type="text"
+                        className="watch-inline-input"
+                        placeholder="종목명·코드·별칭 빠른 추가"
+                        aria-label="관심종목 검색 및 추가"
+                        value={watchAddQuery}
+                        onChange={(e) => setWatchAddQuery(e.target.value)}
+                      />
+                      {watchAddQuery && (
+                        <button
+                          type="button"
+                          className="clear-search-btn"
+                          aria-label="관심종목 검색어 지우기"
+                          onClick={() => setWatchAddQuery('')}
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                    <button type="submit" className="more-link2 active">
+                      + 추가
+                    </button>
+                  </form>
+                  <div className="watchlist-compact-banner" style={{ marginTop: '8px' }}>
+                    <div className="compact-banner-left">
+                      <span className="compact-banner-icon">💡</span>
+                      <span className="compact-banner-text">등록된 관심 종목이 없습니다. 위에서 검색해 추가하세요.</span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="content-card">
+                  <div className="card-header">
+                    <div className="card-title">
+                      ⭐ 나의 관심 종목 <span className="count-badge num">{watchlistStocks.length}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="more-link"
+                      onClick={() => handleSwitchNav('watchlist')}
+                    >
+                      관심종목 뉴스·공시 모아보기 &gt;
+                    </button>
+                  </div>
+
+                  <form className="watch-add-inline" onSubmit={handleWatchAddSubmit}>
+                    <div className="watch-input-wrap">
+                      <input
+                        type="text"
+                        className="watch-inline-input"
+                        placeholder="종목명·코드·별칭 빠른 추가"
+                        aria-label="관심종목 검색 및 추가"
+                        value={watchAddQuery}
+                        onChange={(e) => setWatchAddQuery(e.target.value)}
+                      />
+                      {watchAddQuery && (
+                        <button
+                          type="button"
+                          className="clear-search-btn"
+                          aria-label="관심종목 검색어 지우기"
+                          onClick={() => setWatchAddQuery('')}
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                    <button type="submit" className="more-link2 active">
+                      + 추가
+                    </button>
+                  </form>
+
+                  <table className="stock-table compact-table">
+                    <thead>
+                      <tr>
+                        <th>종목명</th>
+                        <th className="num-col">현재가</th>
+                        <th className="num-col">등락률</th>
+                        <th className="num-col">삭제</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {watchlistStocks.map((st) => (
+                        <tr
+                          key={st.code}
+                          tabIndex={0}
+                          onClick={() => navigateToStockDetail(st.code, 'summary')}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              navigateToStockDetail(st.code, 'summary');
+                            }
+                          }}
+                        >
+                          <td>
+                            <strong>{st.name}</strong>
+                            <div className="stock-meta num">오늘 {st.todayMatchedCount}건</div>
+                          </td>
+                          <td className="num-col num">
+                            <QuotePrice price={st.price} />
+                          </td>
+                          <td className="num-col num">
+                            <QuoteRate rate={st.changeRate} size="sm" />
+                          </td>
+                          <td className="num-col">
+                            <button
+                              type="button"
+                              className="remove-btn"
+                              aria-label={`${st.name} 관심종목에서 삭제`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRemoveWatchlist(st.code);
+                              }}
+                            >
+                              ✕
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

@@ -3,14 +3,20 @@
 사용자 대시보드
 
 - 역할: 주가 차트 위 뉴스 표시, 실시간 갱신 화면
-- 기술: React 19, Chart.js, Vite, CSS
+- 기술: React 19, Vite, CSS (차트는 직접 그린 SVG)
 
 ---
 
 ## 대시보드 버전 현황
 
-| 버전 | 컴포넌트 | 스타일 | 주요 특징 |
-|---|---|---|---|
+| 버전 | 위치 | 주요 특징 |
+|---|---|---|
+| **V7 (현재)** | `src/pages/DashboardPageV7.jsx` + `src/components/dashboard/` | 최신 디자인 + 실제 API 연결, 가짜 데이터 없음 |
+| V2~V6 | `old/` (빌드 제외, 참고용) | 옛 시안. 자세한 것은 [old/README.md](old/README.md) |
+
+> `App.jsx` 한 줄로 화면을 고릅니다. 새 시안은 새 파일(예: `DashboardPageV8.jsx`)로 만들어 비교합니다.
+
+---|---|---|---|
 | **V1** | `DashboardPage.jsx` | `dashboard.css` | 초기 기본 레이아웃 (사이드바, 홈, 종목 상세, 뉴스 피드) |
 | **V2** | `DashboardPageV2.jsx` | `dashboardV2.css` | A안 에디토리얼 피드 레이아웃, 슬림 티커 바, 카드 비주얼 개선 |
 | **V3** | `DashboardPageV3.jsx` | `dashboardV3.css` | 실시간 피드 전용 검색 바, 5건 단위 페이지네이션, 모달 보완 |

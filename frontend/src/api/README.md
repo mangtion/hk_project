@@ -1,8 +1,7 @@
 # 프론트 ↔ 백엔드 연결 (`src/api`)
 
-지금 화면은 `pages/DashboardPageV7.jsx`(서준님 최신 디자인)이고, 모든 데이터는 백엔드 API에서 옵니다 (2026-11-10 연결).
-`pages/DashboardPageV6.jsx`는 먼저 API에 연결한 화면이라 참고용으로 남겨 둡니다.
-`mocks/mockData.js`와 V2~V5는 비교용 옛 화면만 씁니다. **V6·V7은 가짜 데이터를 가져오지 않습니다.**
+지금 화면은 `pages/DashboardPageV7.jsx`(서준님 최신 디자인, 화면 조각은 `components/dashboard/`)이고, 모든 데이터는 백엔드 API에서 옵니다 (2026-11-10 연결).
+옛 화면 V2~V6 와 가짜 데이터(`mockData.js`)는 `frontend/old/` 에 보관만 합니다 (빌드 제외). **V7은 가짜 데이터를 가져오지 않습니다.**
 
 ## 파일
 
