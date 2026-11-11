@@ -220,7 +220,7 @@ def price_only(reason):
 
 def check(s, title, body):
     """LLM 답 검사: 기사에 없는 연도·숫자면 거부(재시도), 기사에 실제로 나온 회사만 남기고 개수·길이를 자름,
-    감성 이유가 주가 움직임뿐이면 NEUTRAL (프롬프트 [감성] 규칙)"""
+    감성 이유가 주가 움직임뿐이면 NEUTRAL, 그 원인이 우려·전망뿐이면 UNCERTAIN (라벨 기준 v2.1 규칙 5·2)"""
     from hk_llm.steps.step8_daily import unknown_numbers  # 하루 요약과 같은 숫자 규칙 (단위를 풀어 값으로 비교)
     text_ = title + "\n" + body[:MAX_CHARS]
     answer = s.summary + " ".join(c.reason for c in s.companies)
