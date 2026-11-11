@@ -2,7 +2,7 @@
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
-import { installFakeApi } from './test/fakeApi';
+import { fakeState, installFakeApi } from './test/fakeApi';
 
 const nav = (label) => within(document.querySelector('nav')).getByText(label, { exact: true });
 
@@ -11,6 +11,7 @@ describe('V7 화면', () => {
   let errors;
   beforeEach(() => {
     calls = installFakeApi();
+    fakeState.failArticles = false;
     errors = [];
     vi.spyOn(console, 'error').mockImplementation((...a) => errors.push(a.join(' ')));
   });
@@ -25,6 +26,34 @@ describe('V7 화면', () => {
     expect(await screen.findByText(/근거 문장 17이다/)).toBeTruthy();
     expect(calls).toContain('GET /api/articles/17');
     expect(reactErrors()).toEqual([]);
+  });
+
+  it('홈 검색: 최근 목록에 없는 글도 서버에서 찾음', async () => {
+    render(<App />);
+    await screen.findByText('SK하이닉스 테스트 기사 17');
+    fireEvent.change(screen.getByLabelText('실시간 소식 목록 전용 검색'), { target: { value: '단독' } });
+    expect(await screen.findByText('삼성전자 오래된 단독 기사', {}, { timeout: 2000 })).toBeTruthy();
+  });
+
+  it('종목 화면을 보고 와도 홈 목록은 그대로', async () => {
+    render(<App />);
+    await screen.findByText('SK하이닉스 테스트 기사 17');
+    fireEvent.click(nav('종목'));
+    await waitFor(() => expect(document.querySelector('.stock-tabs')).toBeTruthy());
+    fireEvent.click(within(document.querySelector('.stock-tabs')).getByText(/뉴스·공시/));
+    expect(await screen.findAllByText('삼성전자 종목 화면 전용 기사')).toBeTruthy();
+    fireEvent.click(nav('홈'));
+    await screen.findByText('SK하이닉스 테스트 기사 17');
+    expect(screen.queryByText('삼성전자 종목 화면 전용 기사')).toBeNull();
+  });
+
+  it('글 목록을 못 받으면 안내하고 다시 시도할 수 있음', async () => {
+    fakeState.failArticles = true;
+    render(<App />);
+    expect(await screen.findByText('글 목록을 불러오지 못했습니다')).toBeTruthy();
+    fakeState.failArticles = false;
+    fireEvent.click(screen.getByText('다시 시도'));
+    expect(await screen.findByText('SK하이닉스 테스트 기사 17')).toBeTruthy();
   });
 
   it('감성 칩으로 거르면 그 감성 글만', async () => {

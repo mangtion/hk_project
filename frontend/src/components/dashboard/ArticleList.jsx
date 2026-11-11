@@ -5,7 +5,7 @@ import { SentimentBadge, ArticleInfoBadges } from './Badges';
 
 // [V7] A3, D3: 감성 배지를 메타 맨 앞(출처 옆)으로 배치, 첫 로딩 중 스켈레톤 3개
 // 종목 칩은 주인공 먼저, 함께 언급 종목은 "+N 함께 언급"으로 접어 둠 (관련도 % 대신 역할)
-export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loading = false }) {
+export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loading = false, error = false, onRetry }) {
   const [openMentions, setOpenMentions] = useState(() => new Set());
   const toggleMentions = (id) =>
     setOpenMentions((prev) => {
@@ -25,6 +25,19 @@ export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loa
             <div className="skeleton-line skeleton-tags" />
           </div>
         ))}
+      </div>
+    );
+  }
+
+  if (error && articles.length === 0) {
+    return (
+      <div className="empty-state" role="alert">
+        <div className="empty-icon">⚠️</div>
+        <div className="empty-title">글 목록을 불러오지 못했습니다</div>
+        <div className="empty-sub">서버 연결을 확인한 뒤 다시 시도해 주세요.</div>
+        <button type="button" className="more-link2 reset-btn" style={{ marginTop: '10px' }} onClick={onRetry}>
+          다시 시도
+        </button>
       </div>
     );
   }

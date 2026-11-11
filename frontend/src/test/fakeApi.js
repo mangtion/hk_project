@@ -16,7 +16,12 @@ const article = (id, i, j) => ({
   ],
 });
 export const ARTICLES = Array.from({ length: 23 }, (_, k) => article(k + 1, k % 3, (k + 1) % 3));
+// 최근 목록(ARTICLES)에 없는 글: 서버 검색으로만 찾거나, 종목 화면에서만 받음
+const OLD_ARTICLE = { ...article(101, 0, 1), title: '삼성전자 오래된 단독 기사' };
+const STOCK_ONLY_ARTICLE = { ...article(102, 0, 1), title: '삼성전자 종목 화면 전용 기사', publishedAt: '2026-11-11T09:50:00+09:00' };
 const list = (items) => ({ items, totalCount: items.length });
+/** 시험에서 바꾸는 값: failArticles = 글 목록 API 를 500 으로 */
+export const fakeState = { failArticles: false };
 
 function answer(method, url) {
   const p = url.pathname;
@@ -35,8 +40,12 @@ function answer(method, url) {
     return [200, list([{ postId: 1, authorLoginId: 'tester', title: '[뉴스] 의견입니다', createdAt: T, likeCount: 2 }])];
   if ((m = p.match(/^\/api\/stocks\/(\w+)$/))) return [200, st(Math.max(0, STOCKS.findIndex((s) => s[0] === m[1])))];
   if (p === '/api/articles') {
+    if (fakeState.failArticles) return [500, { code: 'INTERNAL_ERROR', message: '서버 오류' }];
     const code = url.searchParams.get('stockCode');
-    return [200, list(ARTICLES.filter((a) => !code || a.stocks.some((s) => s.stockCode === code)))];
+    const q = url.searchParams.get('q');
+    if (q) return [200, list([...ARTICLES, OLD_ARTICLE].filter((a) => a.title.includes(q)))];
+    const items = ARTICLES.filter((a) => !code || a.stocks.some((s) => s.stockCode === code));
+    return [200, list(code ? [...items, STOCK_ONLY_ARTICLE] : items)];
   }
   if ((m = p.match(/^\/api\/articles\/(\d+)$/))) return [200, ARTICLES[(+m[1] - 1) % ARTICLES.length]];
   if (p === '/api/search') return [200, { stocks: list([st(0)]), articles: list(ARTICLES.slice(0, 3)) }];

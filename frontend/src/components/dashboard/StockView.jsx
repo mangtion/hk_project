@@ -20,6 +20,8 @@ export function StockView(props) {
     currentSummary,
     detailSharedProps,
     expandedSummaryBox,
+    feedErrors,
+    retryFeeds,
     feedBooted,
     filteredStockList,
     handleRegenerateSummary,
@@ -585,6 +587,8 @@ export function StockView(props) {
                 onSelect={setSelectedArticleId}
                 onSelectStock={(code) => navigateToStockDetail(code, stockTab)}
                 loading={!feedBooted}
+                error={Boolean(feedErrors.stock)}
+                onRetry={retryFeeds}
               />
               <Pagination
                 currentPage={stockNewsPage}

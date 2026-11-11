@@ -16,6 +16,8 @@ export function WatchlistView(props) {
     channelFilter,
     detailSharedProps,
     feedBooted,
+    feedErrors,
+    retryFeeds,
     handleRemoveWatchlist,
     handleWatchAddSubmit,
     handleWatchlistPageChange,
@@ -330,6 +332,8 @@ export function WatchlistView(props) {
               }
               onSelectStock={(code) => navigateToStockDetail(code, 'summary')}
               loading={!feedBooted}
+              error={Boolean(feedErrors.watchlist)}
+              onRetry={retryFeeds}
             />
             <Pagination
               currentPage={watchlistArticlesPage}

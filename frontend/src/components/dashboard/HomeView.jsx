@@ -15,6 +15,7 @@ export function HomeView(props) {
     channelFilter,
     detailSharedProps,
     feedBooted,
+    feedErrors,
     feedLocalQuery,
     handleHomePageChange,
     handleRemoveWatchlist,
@@ -22,12 +23,15 @@ export function HomeView(props) {
     handleWatchAddSubmit,
     homeFeedArticles,
     homeFeedRef,
+    homeHitIds,
+    homeSearchPending,
     homePage,
     homeRankedStocks,
     homeRankFilter,
     isFilterExpanded,
     navigateToStockDetail,
     onlyWatchlistArticles,
+    retryFeeds,
     selectedArticleId,
     sentimentFilter,
     setActiveNav,
@@ -75,7 +79,8 @@ export function HomeView(props) {
           (st.code || '').toLowerCase().includes(q)
       );
       const matchPress = (art.press || '').toLowerCase().includes(q);
-      return matchTitle || matchKeywords || matchStocks || matchPress;
+      // 서버 검색이 찾은 글 (요약에만 검색어가 있거나 받아 둔 최근 글 밖의 글)
+      return matchTitle || matchKeywords || matchStocks || matchPress || homeHitIds.has(art.id);
     });
   })();
 
@@ -269,7 +274,7 @@ export function HomeView(props) {
             </div>
           )}
 
-          {filteredHomeArticles.length === 0 && feedLocalQuery ? (
+          {filteredHomeArticles.length === 0 && feedLocalQuery && !homeSearchPending && !feedErrors.home ? (
             <div className="empty-state">
               <div className="empty-icon">🔍</div>
               <div className="empty-title">검색 결과가 없어요</div>
@@ -297,7 +302,9 @@ export function HomeView(props) {
                   setSelectedArticleId((prev) => (prev === artId ? null : artId))
                 }
                 onSelectStock={(code) => navigateToStockDetail(code, 'summary')}
-                loading={!feedBooted}
+                loading={!feedBooted || homeSearchPending}
+                error={Boolean(feedErrors.home)}
+                onRetry={retryFeeds}
               />
               <Pagination
                 currentPage={homePage}

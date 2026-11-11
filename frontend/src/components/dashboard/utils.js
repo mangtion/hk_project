@@ -9,6 +9,23 @@ export const sentimentKeyOf = (sentiment) => {
 
 export const matchesSentiment = (art, filter) => filter === 'ALL' || sentimentKeyOf(art.sentiment) === filter;
 
+/** 감성 칩 → 서버 조건. 판단 보류(NONE)는 서버 조건이 없어 받은 글 안에서만 거름 */
+export const serverSentiment = (filter) => (SENTIMENT_KEYS.includes(filter) ? filter : undefined);
+
+/**
+ * 홈 글 목록 받기. 공시가 몰리면 한 쪽(100건)이 거의 공시라 뉴스가 모자람 (11/10 17시 기준 최근 100건 중 뉴스 30건)
+ * → 뉴스가 wantNews 건 찰 때까지 다음 쪽을 받음 (최대 maxPages 쪽). fetchPage(page, size) 는 { items } 를 돌려줌
+ */
+export async function fetchNewsPages(fetchPage, { size = 100, wantNews = 100, maxPages = 3 } = {}) {
+  const items = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const got = (await fetchPage(page, size)).items || [];
+    items.push(...got);
+    if (got.length < size || items.filter((a) => a.channel !== 'DART').length >= wantNews) break;
+  }
+  return items;
+}
+
 export const matchesChannel = (art, filter) =>
   filter === 'ALL' || (filter === 'DISCLOSURE' ? art.isDisclosure : !art.isDisclosure);
 

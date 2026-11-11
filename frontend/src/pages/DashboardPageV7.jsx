@@ -33,6 +33,8 @@ import {
 } from '../components/dashboard/constants';
 import {
   matchesSentiment,
+  fetchNewsPages,
+  serverSentiment,
   matchesChannel,
   isMainFor,
   sortArticles,
@@ -179,17 +181,34 @@ export default function DashboardPageV7() {
   }, []);
   // 새로고침 버튼을 누르면 1 씩 늘려 홈 글 목록을 다시 받음
   const [articlesTick, setArticlesTick] = useState(0);
+  // 홈 글 목록은 홈 것만 따로 (공용 목록을 쓰면 종목 화면을 보고 온 뒤 홈 건수·순서가 바뀜, 2026-11-11). 공용 목록은 글 찾기용
+  const [homeArticles, setHomeArticles] = useState([]);
+  // 홈 검색어의 서버 검색 결과 { q, articles } (받아 둔 최근 글 밖의 글도 찾게). 검색어가 없으면 null
+  const [homeHits, setHomeHits] = useState(null);
+  // 화면별 글 목록 조회 실패 { home, stock, watchlist } → 빈 목록 대신 "불러오지 못했습니다 · 다시 시도"
+  const [feedErrors, setFeedErrors] = useState({});
+  const markFeed = useCallback((name, failed) => {
+    setFeedErrors((prev) => (Boolean(prev[name]) === failed ? prev : { ...prev, [name]: failed }));
+  }, []);
+  const retryFeeds = useCallback(() => setArticlesTick((t) => t + 1), []);
+  // 감성 칩은 서버에서 거른 글을 받음 (받아 둔 최근 글 안에서만 거르면 몇 건 안 보임). 판단 보류는 서버 조건이 없어 받은 글 안에서만
+  const sentimentParam = serverSentiment(sentimentFilter);
 
   useEffect(() => {
     const controller = new AbortController();
-    articleApi
-      .list({ source: 'NEWS', page: 1, size: 100 }, { signal: controller.signal })
-      .then((res) => {
-        mergeArticles((res.items || []).map(toUiArticle));
+    fetchNewsPages((page, size) =>
+      articleApi.list({ source: 'NEWS', page, size, sentiment: sentimentParam }, { signal: controller.signal })
+    )
+      .then((items) => {
+        const articles = items.map(toUiArticle);
+        setHomeArticles(articles);
+        mergeArticles(articles);
+        markFeed('home', false);
       })
       .catch((err) => {
         if (err.name !== 'AbortError') {
           console.error('뉴스 API 조회 실패:', err);
+          markFeed('home', true);
         }
       })
       .finally(() => {
@@ -198,7 +217,45 @@ export default function DashboardPageV7() {
         }
       });
     return () => controller.abort();
-  }, [articlesTick, mergeArticles]);
+  }, [articlesTick, sentimentParam, mergeArticles, markFeed]);
+
+  // 홈 검색: 글자 칠 때마다 부르지 않게 0.3초 기다렸다가 서버에서 찾음 (제목·요약·키워드). 서버 검색어는 50자까지
+  const homeQuery = feedLocalQuery.trim().slice(0, 50);
+  useEffect(() => {
+    if (!homeQuery) {
+      setHomeHits(null);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      articleApi
+        .list({ source: 'NEWS', page: 1, size: 100, q: homeQuery, sentiment: sentimentParam }, { signal: controller.signal })
+        .then((res) => {
+          const articles = (res.items || []).map(toUiArticle);
+          setHomeHits({ q: homeQuery, articles });
+          mergeArticles(articles);
+          markFeed('home', false);
+        })
+        .catch((err) => {
+          if (err.name !== 'AbortError') {
+            console.error('뉴스 검색 실패:', err);
+            setHomeHits({ q: homeQuery, articles: [] });
+            markFeed('home', true);
+          }
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [homeQuery, sentimentParam, articlesTick, mergeArticles, markFeed]);
+  const homeSearchPending = Boolean(homeQuery) && homeHits?.q !== homeQuery;
+  const homeHitIds = useMemo(() => new Set((homeHits?.articles || []).map((art) => art.id)), [homeHits]);
+  const homePool = useMemo(() => {
+    const byId = new Map(homeArticles.map((art) => [art.id, art]));
+    (homeHits?.articles || []).forEach((art) => byId.set(art.id, art));
+    return [...byId.values()];
+  }, [homeArticles, homeHits]);
 
   // 글에 연결된 종목도 이름을 알게 됨 → 종목 칩을 눌렀을 때 바로 이름이 보임
   useEffect(() => {
@@ -826,7 +883,7 @@ export default function DashboardPageV7() {
   const homeFeedArticles = useMemo(
     () =>
       sortArticles(
-        allArticles
+        homePool
           .filter((art) => art.sourceType !== 'SNS')
           .filter((art) => matchesChannel(art, channelFilter))
           .filter((art) => matchesSentiment(art, sentimentFilter))
@@ -838,7 +895,7 @@ export default function DashboardPageV7() {
         'latest',
         []
       ),
-    [allArticles, channelFilter, sentimentFilter, onlyWatchlistArticles, watchlistCodes, articlePeriod]
+    [homePool, channelFilter, sentimentFilter, onlyWatchlistArticles, watchlistCodes, articlePeriod]
   );
 
   useEffect(() => {
@@ -850,18 +907,22 @@ export default function DashboardPageV7() {
     // 이 종목의 뉴스·공시 최근 100건 (API 한 번에 받을 수 있는 최대) → 공용 글 목록에 합침
     articleApi
       .list(
-        { stockCode: selectedStockCode, source: 'NEWS', page: 1, size: 100 },
+        { stockCode: selectedStockCode, source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam },
         { signal: controller.signal }
       )
-      .then((res) => mergeArticles((res.items || []).map(toUiArticle)))
+      .then((res) => {
+        mergeArticles((res.items || []).map(toUiArticle));
+        markFeed('stock', false);
+      })
       .catch((err) => {
         if (err.name !== 'AbortError') {
           console.error('종목별 뉴스 조회 실패:', err);
+          markFeed('stock', true);
         }
       });
 
     return () => controller.abort();
-  }, [activeNav, stockViewMode, stockTab, selectedStockCode, mergeArticles]);
+  }, [activeNav, stockViewMode, stockTab, selectedStockCode, sentimentParam, articlesTick, mergeArticles, markFeed]);
 
   // 종목 화면 뉴스·공시: "이 종목이 주인공인 글만", 정렬은 최신순 / 주인공 먼저
   const stockFeedArticles = useMemo(
@@ -904,13 +965,19 @@ export default function DashboardPageV7() {
     if (activeNav !== 'watchlist' || !user || watchlistCodes.length === 0) return undefined;
     const controller = new AbortController();
     watchlistApi
-      .articles({ source: 'NEWS', page: 1, size: 100 }, { signal: controller.signal })
-      .then((res) => mergeArticles((res.items || []).map(toUiArticle)))
+      .articles({ source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam }, { signal: controller.signal })
+      .then((res) => {
+        mergeArticles((res.items || []).map(toUiArticle));
+        markFeed('watchlist', false);
+      })
       .catch((err) => {
-        if (err.name !== 'AbortError') console.error('관심 종목 글 조회 실패:', err);
+        if (err.name !== 'AbortError') {
+          console.error('관심 종목 글 조회 실패:', err);
+          markFeed('watchlist', true);
+        }
       });
     return () => controller.abort();
-  }, [activeNav, user, watchlistCodes, mergeArticles]);
+  }, [activeNav, user, watchlistCodes, sentimentParam, articlesTick, mergeArticles, markFeed]);
 
   // 관심 종목 화면: "관심 종목이 주인공인 글만", 정렬은 최신순 / 주인공 먼저
   const watchlistFeedArticles = useMemo(
@@ -1570,6 +1637,10 @@ export default function DashboardPageV7() {
         <main className="main-content" ref={mainRef}>
           {activeNav === 'home' && (
             <HomeView
+              feedErrors={feedErrors}
+              homeHitIds={homeHitIds}
+              homeSearchPending={homeSearchPending}
+              retryFeeds={retryFeeds}
               articleDetails={articleDetails}
               articlePeriod={articlePeriod}
               channelFilter={channelFilter}
@@ -1612,6 +1683,8 @@ export default function DashboardPageV7() {
           )}
           {activeNav === 'stock' && (
             <StockView
+              feedErrors={feedErrors}
+              retryFeeds={retryFeeds}
               articleDetails={articleDetails}
               articlePeriod={articlePeriod}
               articleSort={articleSort}
@@ -1667,6 +1740,8 @@ export default function DashboardPageV7() {
           )}
           {activeNav === 'watchlist' && (
             <WatchlistView
+              feedErrors={feedErrors}
+              retryFeeds={retryFeeds}
               articleDetails={articleDetails}
               articlePeriod={articlePeriod}
               articleSort={articleSort}

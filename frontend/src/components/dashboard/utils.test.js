@@ -1,6 +1,6 @@
 // 화면 계산 함수 시험: 감성 세기·정렬·숫자 표기·토론 태그
-import { describe, expect, it } from 'vitest';
-import { countSentiments, formatRate, isMainFor, niceScale, parseComment, rateTone, sortArticles, sourceLabelOf } from './utils';
+import { describe, expect, it, vi } from 'vitest';
+import { countSentiments, fetchNewsPages, serverSentiment, formatRate, isMainFor, niceScale, parseComment, rateTone, sortArticles, sourceLabelOf } from './utils';
 
 const art = (id, publishedAt, sentiment, roles = {}) => ({
   id, publishedAt, sentiment, relatedStocks: Object.entries(roles).map(([code, role]) => ({ code, role })),
@@ -54,5 +54,35 @@ describe('토론 태그·출처 표시', () => {
   it('공시는 의무/자율과 유형까지', () => {
     expect(sourceLabelOf({ isDisclosure: true, disclosureKindLabel: '의무', disclosureType: '자기주식 취득' })).toBe('공시(의무) · 자기주식 취득');
     expect(sourceLabelOf({ isDisclosure: false }, { long: true })).toBe('뉴스 기사');
+  });
+});
+
+describe('글 목록 받기', () => {
+  const page = (news, dart) => [...Array(news).fill({ channel: 'RSS' }), ...Array(dart).fill({ channel: 'DART' })];
+
+  it('서버로 보낼 감성: 판단 보류·전체는 서버 조건이 없음', () => {
+    expect(serverSentiment('NEGATIVE')).toBe('NEGATIVE');
+    expect(serverSentiment('ALL')).toBeUndefined();
+    expect(serverSentiment('NONE')).toBeUndefined();
+  });
+
+  it('공시가 많으면 뉴스가 찰 때까지 다음 쪽을 받음 (최대 3쪽)', async () => {
+    const pages = [page(30, 70), page(65, 35), page(80, 20), page(90, 10)];
+    const asked = [];
+    const items = await fetchNewsPages(async (p, size) => {
+      asked.push([p, size]);
+      return { items: pages[p - 1] };
+    });
+    expect(asked).toEqual([[1, 100], [2, 100], [3, 100]]);
+    expect(items.length).toBe(300);
+  });
+
+  it('뉴스가 충분하거나 마지막 쪽이면 멈춤', async () => {
+    const enough = vi.fn(async () => ({ items: page(100, 0) }));
+    expect((await fetchNewsPages(enough)).length).toBe(100);
+    expect(enough).toHaveBeenCalledTimes(1);
+    const last = vi.fn(async () => ({ items: page(3, 4) }));
+    expect((await fetchNewsPages(last)).length).toBe(7);
+    expect(last).toHaveBeenCalledTimes(1);
   });
 });
