@@ -146,7 +146,9 @@ export function toUiArticle(item) {
     hasSummary: summaryLines.length > 0,
     keywords: item.keywords || [],
     // 감성이 없으면 null (AI 활용 금지 언론사 기사는 제목만 연결하고 감성을 판단하지 않음. 중립으로 채우면 '중립 판단'과 구별이 안 됨)
-    sentiment: item.sentiment || main?.sentiment || null,
+    // 종목이 있으면 주인공 종목 감성 (판단 보류면 null). 상세 API 의 글 전체 감성(item.sentiment)은 옛 기준이라 종목이 없을 때만
+    // (목록은 주인공 감성, 상세는 글 감성을 써서 같은 기사가 "긍정"/"중립"으로 갈리던 문제, 2026-11-11)
+    sentiment: main ? main.sentiment : item.sentiment || null,
     relatedStocks,
     matchedStocks: relatedStocks,
     relatedSns: (item.relatedSns || []).map((s) => ({
