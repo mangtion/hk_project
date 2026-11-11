@@ -9,19 +9,26 @@
 
 ## 대시보드 버전 현황
 
-| 버전 | 컴포넌트 | 스타일 | 주요 특징 |
-|---|---|---|---|
-| V1 | (삭제됨, 2026-11-09) | — | 초기 기본 레이아웃 (사이드바, 홈, 종목 상세, 뉴스 피드) |
-| V2 | `DashboardPageV2.jsx` | `dashboardV2.css` | A안 에디토리얼 피드 레이아웃, 슬림 티커 바, 카드 비주얼 개선 |
-| V3 | `DashboardPageV3.jsx` | `dashboardV3.css` | 실시간 피드 전용 검색 바, 5건 단위 페이지네이션, 모달 보완 |
-| V4 | `DashboardPageV4.jsx` | `dashboardV4.css` | 인터랙티브 감성 필터 칩, 라이트/다크 모드 테마 시스템, UX/가독성 고도화 |
-| V5 | `DashboardPageV5.jsx` | `dashboardV5.css` | 다크모드 백화 수정, 필터 정리 |
-| V6 | `DashboardPageV6.jsx` | `dashboardV6.css` | 레이아웃 전면 개선, 홈 통합 툴바, 처음으로 실제 API 연결 |
-| **V7 (현재)** | `DashboardPageV7.jsx` | `dashboardV7.css` | **최신 디자인 + 실제 API 전부 연결 (가짜 데이터 없음), 공시·같은 소식·첫 보도 표시** |
+| 버전 | 위치 | 주요 특징 |
+|---|---|---|
+| **V7 (현재)** | `src/pages/DashboardPageV7.jsx` + `src/components/dashboard/` | 최신 디자인 + 실제 API 연결, 가짜 데이터 없음 |
+| V2~V6 | `old/` (빌드 제외, 참고용) | 옛 시안. 자세한 것은 [old/README.md](old/README.md) |
 
-- V2~V5 는 비교용 옛 화면이라 가짜 데이터(`mocks/mockData.js`)를 씀. V6·V7 은 실제 API 만 씀 ([src/api/README.md](src/api/README.md))
+> `App.jsx` 한 줄로 화면을 고릅니다. 새 시안은 새 파일(예: `DashboardPageV8.jsx`)로 만들어 비교합니다.
 
-> `App.jsx`에서 `DashboardPageV7`을 import하여 화면을 구동합니다. 다른 버전은 `App.jsx` import 한 줄로 바꿔 볼 수 있습니다.
+## 시험 (`npm test`)
+
+| 파일 | 확인하는 것 |
+|---|---|
+| `src/api/adapters.test.js` | 서버 응답 → 화면 모양 (주인공 먼저, 판단 보류, 요약 3줄, 공시 표시, 한국 날짜) |
+| `src/components/dashboard/utils.test.js` | 감성 세기, 정렬(최신순·주인공 먼저), 등락률·그래프 눈금, 토론 태그 |
+| `src/App.test.jsx` | 가짜 API(`src/test/fakeApi.js`)로 앱 전체를 띄워 홈 → 글 상세 → 감성 거르기 → 종목 4개 탭 → 로그인 → 관심 종목 |
+
+- 백엔드 없이 돎 (시세는 KIS 꺼진 PC 처럼 503). PR 마다 CI 가 돌림
+- API 칸이 바뀌면 `fakeApi.js` 도 `docs/api.md` 에 맞춰 같이 고침
+
+
+
 > 아래 일자별 기록은 그날 기준이라 지금 코드와 다를 수 있습니다.
 
 ---
