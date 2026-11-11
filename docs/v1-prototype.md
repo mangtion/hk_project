@@ -44,7 +44,7 @@
 | ④ 검사·연결 | 회사 이름 → 종목코드(사전·별칭), 부고·시황·명단 기사 거르기, 근거 문장에 종목 이름 확인 | `steps/step6_match.py`, AI 금지 언론사는 `title_only.py` | `article_stock` (`DONE` / `NO_STOCK`) |
 | ⑤ 묶기·요약 | 같은 종목·24시간·제목이 비슷하면 같은 소식으로 묶음. 1시간마다 종목 하루 요약 | `steps/step7_group.py`, `step8_daily.py` | `article_stock.group_article_id`, `stock_daily_summary` |
 | ⑥ 백엔드 | 화면용 API. 이슈 순위·감성 비율·언급량은 SQL 로 집계 | `backend/.../article`, `stock`, `search`, `status`, `watchlist`, `board`, `user` (+ `mapper/*.xml`) | 읽기 (회원·관심·게시판은 쓰기) |
-| ⑦ 화면 | 홈(글 목록·이슈 종목), 글 상세, 종목별 조회, 검색, 관심 종목, 토론 | `frontend/src/pages/DashboardPageV7.jsx`, `api/index.js`(API 부르기), `api/adapters.js`(응답 → 화면 모양), `hooks/useApi.js` | — |
+| ⑦ 화면 | 홈(글 목록·이슈 종목), 글 상세, 종목별 조회, 검색, 관심 종목, 토론 | `frontend/src/pages/DashboardPageV7.jsx`(상태·처리) + `components/dashboard/`(홈·종목·관심 종목 화면과 부품), `api/index.js`(API 부르기), `api/adapters.js`(응답 → 화면 모양), `hooks/useApi.js` | — |
 
 - 테이블 구조: [db/schema.md](db/schema.md) · API 칸 하나하나: [api.md](api.md) · AI 파트 자세히: [ai/README.md](../ai/README.md)
 
@@ -65,7 +65,7 @@
 
 | 질문 | 짧은 답 | decisions.md |
 |---|---|---|
-| 왜 LLM 을 기사 1건에 1번만? | 요약·회사·감성·근거를 한 번에 → 비용 한 달 약 1.4만 원 | AI 파트 설계 |
+| 왜 LLM 을 기사 1건에 1번만? | 요약·회사·감성·근거를 한 번에 → 비용 한 달 약 1.4만 원 (하루 약 300건 기준. 하루 상한 $2 라 최대 약 $60) | AI 파트 설계 |
 | 왜 본문 앞 3,000자? | 기사 97% 가 3,000자 안, 근거 문장 100% 가 안에 있음, 줄이면 놓치는 종목이 늘고 늘리는 비용은 2% | (백엔드1 로컬 기록 14) |
 | 왜 호재·악재라고 안 하나? | 시장은 기대치 대비로 반응하고 미리 반영되기도 함 → 기사만으로 주가 방향을 말할 수 없음. 판단은 사용자 | 2026-11-10 |
 | 같은 기사가 여러 언론사에 나오면? | 같은 소식으로 묶어 1건으로도 셈 (연결의 46% 가 반복 보도) | 2026-11-09 같은 소식 묶기 |
