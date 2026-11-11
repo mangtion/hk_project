@@ -9,7 +9,9 @@
 - 점수 (match_setting 가중치 사용): 이름이 맞으면 기본 통과, 테마가 맞으면 점수만 올림 🧪 (2026-11-02)
   키워드가 테마와 안 맞아도 깎지 않음: 삼성전자 '3분기 실적' 기사가 테마 때문에 탈락하면 안 되므로
 - 주제 확인 (on_topic) 🧪 (2026-11-03): 시황·전망·지표 기사와 명단 기사는 연결 안 함, 그 밖에는 제목이나 본문 앞부분에 이름이 있거나 본문에 2번 이상 나와야 연결 (2번 조건 2026-11-03 추가)
-- 근거 문장 (evidence, F-06) 🧪 (2026-11-04): 그 종목 이름이 나온 본문 문장 중 LLM 이유와 단어가 가장 많이 겹치는 문장. LLM 비용 0
+- 근거 문장 (evidence, F-06): LLM 이 고른 문장 번호(11/06~)를 먼저 쓰고, 그 문장에 종목 이름이 없거나 번호가 이상하면
+  그 종목 이름이 나온 본문 문장 중 LLM 이유와 단어가 가장 많이 겹치는 문장 (2026-11-04 방식). 추가 LLM 비용 0
+- 이유(reason): LLM 답 그대로. 예전 답의 "(장기: 호재)" 꼬리는 붙이지 않음 (2026-11-10 화면에서 없앰)
 - 관련도 (relevance) 🧪 (2026-11-03): 제목 0.40 / 첫 부분 0.20 + 주인공 0.25 + 언급 횟수 최대 0.25 + 테마 0.10. 연결 여부와 별개로 화면 순서용
 - 결과: article_stock 에 기사 1 : 종목 N. 다시 매칭하면 그 기사의 연결을 지우고 새로 넣음
 """
@@ -76,12 +78,6 @@ def score(is_main, code, keywords, themes, s):
     base = (s["name_weight"] + s["context_weight"] * context) / (s["name_weight"] + s["context_weight"])
     hit = any(t in k for t in themes.get(code, ()) for k in keywords)
     return round(min(1.0, base + (s["theme_weight"] if hit else 0.0)), 2)
-
-
-def reason_text(c):
-    """화면에 나가는 이유. sentiment 는 그날 기준이고 장기 판단은 이유 뒤에 붙인다 (이전 요약에는 long_term 없음)"""
-    long_term = {"POSITIVE": "호재", "NEGATIVE": "악재", "NEUTRAL": "중립"}.get(c.get("long_term"))
-    return f"{c['reason']} (장기: {long_term})" if long_term else c["reason"]
 
 
 PAREN = re.compile(r"^(.+?)\s*\((.+)\)$")
@@ -386,7 +382,7 @@ def match_articles(engine=None, statuses=("SUMMARIZED",), article_ids=None):
                                          match_type, relevance, evidence, matched_keywords{', fact_type' if fact_col else ''}{', group_article_id' if group_col else ''})
                                      VALUES (:id, :code, :main, :sent, :reason, 'DIRECT', :rel, :ev, :kw{', :fact' if fact_col else ''}{', :grp' if group_col else ''})"""),
                              {"id": r.article_id, "code": code, "main": c["is_main"], "sent": c["sentiment"],
-                              "reason": reason_text(c)[:500], "rel": relevance(r.title, r.body, item, keywords, dictionary),
+                              "reason": c["reason"][:500], "rel": relevance(r.title, r.body, item, keywords, dictionary),
                               "ev": evidence(r.body, item, dictionary[0], r.title) if r.body else old.get(code, (None,))[0],
                               "kw": name[:300], "fact": fact, "grp": old.get(code, (None, None))[1]})
             conn.execute(text("UPDATE article SET status = :st WHERE article_id = :id"),

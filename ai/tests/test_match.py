@@ -3,7 +3,7 @@
 
 def test_step6_match():
     from collections import Counter
-    from hk_llm.steps.step6_match import match_one, norm, on_topic, reason_text, score
+    from hk_llm.steps.step6_match import match_one, norm, on_topic, score
 
     # 점수·매칭 규칙 시험 (DB 없이)
     s = {"name_weight": 0.4, "theme_weight": 0.4, "context_weight": 0.2, "min_score": 0.7}
@@ -44,8 +44,6 @@ def test_step6_match():
     nm.update({"한화": "000880", "삼성물산": "028260"})
     assert lookup(nm, "한화 건설부문") == "000880" and lookup(nm, "삼성물산 패션부문") == "028260", "사업부 → 회사 (05-2a)"
     assert lookup(nm, "건설부문") is None and lookup(nm, "없는회사 건설부문") is None
-    assert reason_text({"reason": "수주", "long_term": "POSITIVE"}) == "수주 (장기: 호재)"
-    assert reason_text({"reason": "수주"}) == "수주"
 
     # 주제 확인: 유형·명단 기사 제외, 제목이나 앞부분에 있어야 연결
     names = {"삼성전자": "A", "삼전": "A", "두산": "B", **{f"회사{i}번": f"C{i}" for i in range(6)}}

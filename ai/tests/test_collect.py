@@ -369,3 +369,11 @@ def test_health_volume_skips_weekend_window():
     assert not health.weekday_window(datetime(2026, 11, 9, 10, 0)), "월 아침: 일요일이 낌"
     assert not health.weekday_window(datetime(2026, 11, 8, 10, 0)), "일"
     assert not health.weekday_window(datetime(2026, 11, 7, 10, 0)), "토"
+
+
+def test_export_has_no_article_text():
+    """팀 데이터 파일(공개 레포)에 기사 원문이 들어가지 않음: 본문·RSS 설명문·LLM 회사 목록·근거 문장 (11/05 저작권 결정)"""
+    from hk_llm import export_data
+
+    for col in ("body", "description", "companies", "evidence"):
+        assert col not in export_data.ARTICLE_COLS + export_data.LINK_COLS, col
