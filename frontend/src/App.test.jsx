@@ -1,0 +1,66 @@
+// 앱 전체를 가짜 API 로 띄워 주요 화면이 깨지지 않는지 (홈 → 글 상세 → 종목 탭 → 로그인 → 관심 종목)
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import App from './App';
+import { installFakeApi } from './test/fakeApi';
+
+const nav = (label) => within(document.querySelector('nav')).getByText(label, { exact: true });
+
+describe('V7 화면', () => {
+  let calls;
+  let errors;
+  beforeEach(() => {
+    calls = installFakeApi();
+    errors = [];
+    vi.spyOn(console, 'error').mockImplementation((...a) => errors.push(a.join(' ')));
+  });
+  // 시세 503(KIS 꺼짐)으로 나는 안내 로그 말고 React 오류가 없어야 함
+  const reactErrors = () => errors.filter((e) => !/시세|차트|ApiError|QUOTE/.test(e));
+
+  it('홈: 글 목록·이슈 종목, 글을 누르면 근거 문장', async () => {
+    render(<App />);
+    expect(await screen.findByText('SK하이닉스 테스트 기사 17')).toBeTruthy();
+    expect(screen.getAllByText('삼성전자').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByText('SK하이닉스 테스트 기사 17'));
+    expect(await screen.findByText(/근거 문장 17이다/)).toBeTruthy();
+    expect(calls).toContain('GET /api/articles/17');
+    expect(reactErrors()).toEqual([]);
+  });
+
+  it('감성 칩으로 거르면 그 감성 글만', async () => {
+    render(<App />);
+    await screen.findByText('SK하이닉스 테스트 기사 17');
+    fireEvent.click(screen.getByText(/부정 \d+/));
+    await waitFor(() => expect(screen.queryByText('SK하이닉스 테스트 기사 17')).toBeNull()); // 17 은 감성 NEGATIVE 가 아님
+    expect(reactErrors()).toEqual([]);
+  });
+
+  it('종목: 1위 종목 화면의 4개 탭이 다 열림', async () => {
+    render(<App />);
+    await screen.findByText('SK하이닉스 테스트 기사 17');
+    fireEvent.click(nav('종목'));
+    await waitFor(() => expect(document.querySelector('.stock-tabs')).toBeTruthy());
+    for (const tab of ['뉴스·공시', '언급량 추이', '종목 토론', '요약·감성']) {
+      fireEvent.click(within(document.querySelector('.stock-tabs')).getByText(tab, { exact: false }));
+    }
+    expect((await screen.findAllByText(/005930 오늘 요약 문장이다/)).length).toBeGreaterThan(0);
+    expect(calls).toContain('GET /api/stocks/005930/posts');
+    expect(reactErrors()).toEqual([]);
+  });
+
+  it('로그인 → 관심 종목 글 모아 보기', async () => {
+    render(<App />);
+    await screen.findByText('SK하이닉스 테스트 기사 17');
+    fireEvent.click(screen.getAllByText('로그인', { exact: true })[0]);
+    const pw = await waitFor(() => document.querySelector('input[type=password]'));
+    const id = [...pw.form.querySelectorAll('input')].find((i) => i.type !== 'password');
+    fireEvent.change(id, { target: { value: 'tester' } });
+    fireEvent.change(pw, { target: { value: 'password1' } });
+    fireEvent.submit(pw.form);
+    await waitFor(() => expect(calls).toContain('POST /api/auth/login'));
+    fireEvent.click(nav('관심 종목'));
+    await waitFor(() => expect(calls).toContain('GET /api/watchlist/articles'));
+    expect((await screen.findAllByText(/NAVER 테스트 기사/)).length).toBeGreaterThan(0);
+    expect(reactErrors()).toEqual([]);
+  });
+});

@@ -1,0 +1,70 @@
+// 서버 응답 → 화면 모양 변환 시험 (docs/api.md 의 칸 이름 기준)
+import { describe, expect, it } from 'vitest';
+import { daysAgoKst, toDisplayTime, toUiArticle, toUiMentionSeries, toUiSummary } from './adapters';
+
+const stock = (code, extra) => ({ stockCode: code, stockName: `종목${code}`, matchType: 'DIRECT', ...extra });
+
+describe('toUiArticle', () => {
+  it('주인공 종목을 앞으로, 역할 이름을 붙임', () => {
+    const a = toUiArticle({
+      articleId: 7, channel: 'RSS', sourceType: 'NEWS', title: 't', publishedAt: '2026-11-11T09:04:19+09:00',
+      stocks: [stock('000660', { role: 'MENTIONED' }), stock('005930', { role: 'MAIN', isMain: true, sentiment: 'POSITIVE' })],
+    });
+    expect(a.id).toBe('7');
+    expect(a.relatedStocks.map((s) => s.code)).toEqual(['005930', '000660']);
+    expect(a.relatedStocks[0].roleLabel).toBe('주인공');
+    expect(a.relatedStocks[1].roleLabel).toBe('함께 언급');
+    expect(a.publishedAt).toBe('2026-11-11 09:04');
+  });
+
+  it('글 감성이 없으면 주인공 종목 감성, 둘 다 없으면 null(판단 보류)', () => {
+    expect(toUiArticle({ stocks: [stock('005930', { role: 'MAIN', isMain: true, sentiment: 'NEGATIVE' })] }).sentiment).toBe('NEGATIVE');
+    expect(toUiArticle({ stocks: [stock('005930', { role: 'MAIN', isMain: true })] }).sentiment).toBeNull();
+  });
+
+  it('요약은 문장으로 나눠 3줄까지', () => {
+    const a = toUiArticle({ summary: '하나다. 둘이다! 셋인가? 넷이다.' });
+    expect(a.summary).toEqual(['하나다.', '둘이다!', '셋인가?']);
+    expect(a.hasSummary).toBe(true);
+    expect(toUiArticle({ summary: '' }).hasSummary).toBe(false);
+  });
+
+  it('공시만 공시 유형·의무/자율 표시, 모르는 사실 종류는 버림', () => {
+    const dart = toUiArticle({ channel: 'DART', disclosureType: '자기주식 취득', disclosureKind: 'MANDATORY', stocks: [stock('005930', { factType: 'GOSSIP' })] });
+    expect(dart.isDisclosure).toBe(true);
+    expect(dart.disclosureKindLabel).toBe('의무');
+    expect(dart.relatedStocks[0].factType).toBeNull();
+    const news = toUiArticle({ channel: 'RSS', disclosureType: '자기주식 취득', disclosureKind: 'MANDATORY' });
+    expect(news.isDisclosure).toBe(false);
+    expect(news.disclosureType).toBeNull();
+  });
+});
+
+describe('toUiSummary', () => {
+  it('요약이 없으면 준비 안 됨, 센 글이 없으면 비율 0', () => {
+    const s = toUiSummary({ newsSummary: null, sentiment: { articleCount: 0, positive: 50, neutral: 50, negative: 0 } });
+    expect(s.ready).toBe(false);
+    expect(s.sentimentRatio).toEqual({ positive: 0, neutral: 0, negative: 0 });
+  });
+  it('요약과 소식 단위 비율', () => {
+    const s = toUiSummary({ newsSummary: '요약', generatedAt: '2026-11-11T10:05:00+09:00',
+      sentiment: { articleCount: 4, positive: 50, neutral: 25, negative: 25 }, sentimentByEvent: { articleCount: 2, positive: 50, neutral: 50, negative: 0 } });
+    expect(s.ready).toBe(true);
+    expect(s.updatedAt).toBe('10:05');
+    expect(s.sentimentByEvent).toEqual({ positive: 50, neutral: 50, negative: 0 });
+    expect(s.sentimentByEventCount).toBe(2);
+  });
+});
+
+describe('시각', () => {
+  it('언급량 점 이름: 시간 단위면 "09시", 날짜 단위면 "11/02"', () => {
+    expect(toUiMentionSeries({ unit: 'HOUR', items: [{ time: '2026-11-11T09:00:00+09:00', newsCount: 3, snsCount: 0 }] }))
+      .toEqual([{ label: '09시', news: 3, sns: 0 }]);
+    expect(toUiMentionSeries({ unit: 'DAY', items: [{ time: '2026-11-02T00:00:00+09:00', newsCount: 1, snsCount: 2 }] })[0].label).toBe('11/02');
+  });
+  it('며칠 전은 한국 날짜 기준 (밤 11시 글은 다음 날 0시에 1일 전)', () => {
+    expect(daysAgoKst('2026-11-10T23:00:00+09:00', new Date('2026-11-11T00:30:00+09:00'))).toBe(1);
+    expect(daysAgoKst('2026-11-11T00:10:00+09:00', new Date('2026-11-11T23:50:00+09:00'))).toBe(0);
+    expect(toDisplayTime(null)).toBe('');
+  });
+});

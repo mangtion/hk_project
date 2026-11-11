@@ -16,6 +16,17 @@
 
 > `App.jsx` 한 줄로 화면을 고릅니다. 새 시안은 새 파일(예: `DashboardPageV8.jsx`)로 만들어 비교합니다.
 
+## 시험 (`npm test`)
+
+| 파일 | 확인하는 것 |
+|---|---|
+| `src/api/adapters.test.js` | 서버 응답 → 화면 모양 (주인공 먼저, 판단 보류, 요약 3줄, 공시 표시, 한국 날짜) |
+| `src/components/dashboard/utils.test.js` | 감성 세기, 정렬(최신순·주인공 먼저), 등락률·그래프 눈금, 토론 태그 |
+| `src/App.test.jsx` | 가짜 API(`src/test/fakeApi.js`)로 앱 전체를 띄워 홈 → 글 상세 → 감성 거르기 → 종목 4개 탭 → 로그인 → 관심 종목 |
+
+- 백엔드 없이 돎 (시세는 KIS 꺼진 PC 처럼 503). PR 마다 CI 가 돌림
+- API 칸이 바뀌면 `fakeApi.js` 도 `docs/api.md` 에 맞춰 같이 고침
+
 ---|---|---|---|
 | **V1** | `DashboardPage.jsx` | `dashboard.css` | 초기 기본 레이아웃 (사이드바, 홈, 종목 상세, 뉴스 피드) |
 | **V2** | `DashboardPageV2.jsx` | `dashboardV2.css` | A안 에디토리얼 피드 레이아웃, 슬림 티커 바, 카드 비주얼 개선 |
