@@ -122,6 +122,7 @@ def test_step6_match():
     # 언론사 꼬리표 줄 (04-4a): "관련종목…" 줄은 매칭에서 안 읽음
     from hk_llm.steps.step6_match import article_text
     assert article_text("관련종목SK하이닉스(000660), 삼성전자(005930)\n블룸에너지 수혜") == "블룸에너지 수혜"
+    assert article_text("관련종목 수가 늘었다는 분석이다.") == "관련종목 수가 늘었다는 분석이다.", "종목코드 목록이 아닌 본문 문장은 남김"
     hynix = ("000660", {"is_main": False}, 0.83, "SK하이닉스")
     assert not on_topic("블룸에너지 수혜 부상", "관련종목SK하이닉스(000660)\n" + "다른 내용 " * 60, [hynix], nm2), \
         "꼬리표에만 있는 종목은 앞부분에 나온 것으로 보지 않음"
