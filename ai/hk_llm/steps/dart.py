@@ -242,9 +242,14 @@ def summarize_one(title, body):
     llm = ChatOpenAI(model=MODEL, timeout=60, max_retries=2, max_tokens=1000)
     s = llm_call(lambda: (PROMPT | llm.with_structured_output(DisclosureSummary)).invoke(
         {"title": _strip_tag(title), "body": _strip_tag(body[:MAX_CHARS])}))
-    wrong = [y for y in re.findall(r"(?<!\d)((?:19|20)\d\d)년", s.summary + s.reason) if y not in title + body[:MAX_CHARS]]
+    source = title + body[:MAX_CHARS]
+    wrong = [y for y in re.findall(r"(?<!\d)((?:19|20)\d\d)년", s.summary + s.reason) if y not in source]
     if wrong:
         raise ValueError(f"공시에 없는 연도: {wrong}")
+    from hk_llm.steps.step8_daily import unknown_numbers  # 기사·하루 요약과 같은 숫자 규칙 (11/11). 공시는 원문을 저장하지 않아 나중에 확인할 수 없음
+    wrong = unknown_numbers(s.summary, source)
+    if wrong:
+        raise ValueError(f"공시에 없는 숫자: {wrong}")
     return s
 
 

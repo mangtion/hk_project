@@ -202,14 +202,38 @@ def _strip_tag(text_):
     return text_.replace("<", "＜").replace(">", "＞")
 
 
+# 감성 이유가 주가 움직임뿐인가: 라벨 기준 v2.1 3절(ai/docs/평가/라벨_기준_v2.md) 규칙 5 "급등했다만 있고 원인이 없으면 중립",
+# 규칙 2 "판단할 사실이 전망·소문뿐이면 판단 보류" 를 답 검사로 강제. 프롬프트에도 있지만 LLM 이 어김
+# (11/11 검토: 긍정·부정 연결 980개 중 약 45개, 예 "전 거래일 대비 주가가 8.71% 상승해 주가 레벨이 회복됐다")
+# ponytail: 낱말 목록 규칙. 원인 낱말이 하나라도 있으면 LLM 판단을 그대로 둠 (잘못 끄는 것보다 놓치는 쪽)
+PRICE_MOVE = re.compile(r"주가.{0,15}(?:상승|하락|올|내|급등|급락|뛰|떨어)|\d[\d.]*\s?%\s?(?:대\s?)?(?:상승|하락|급등|급락)"
+                        r"|(?:상승|하락|급등|급락)\s?(?:폭|세|흐름)|[\d,]+원(?:까지|에|을|선)")
+CAUSE = re.compile(r"실적|영업이익|매출|이익|손실|손익|적자|흑자|계약|수주|임상|공개매수|상장폐지|상폐|상장 철회|IPO|유가|금리|환율|약가|규정|규제"
+                   r"|블록딜|오버행|인수|합병|특허|기술수출|신약|파업|지분|전망치|컨센서스|기대치|증자|감자|배당|자사주|주주환원|소송|제재|승인|허가|수출|공시"
+                   r"|제도|정책")
+SPECULATIVE = re.compile(r"우려|기대|가능성|의구심|전망|관측|소문|루머")  # 원인이 이것뿐이면 판단 보류 (프롬프트 UNCERTAIN)
+
+
+def price_only(reason):
+    return bool(PRICE_MOVE.search(reason)) and not CAUSE.search(reason)
+
+
 def check(s, title, body):
-    """LLM 답 검사: 기사에 없는 연도면 거부(재시도), 기사에 실제로 나온 회사만 남기고 개수·길이를 자름"""
+    """LLM 답 검사: 기사에 없는 연도·숫자면 거부(재시도), 기사에 실제로 나온 회사만 남기고 개수·길이를 자름,
+    감성 이유가 주가 움직임뿐이면 NEUTRAL (프롬프트 [감성] 규칙)"""
+    from hk_llm.steps.step8_daily import unknown_numbers  # 하루 요약과 같은 숫자 규칙 (단위를 풀어 값으로 비교)
     text_ = title + "\n" + body[:MAX_CHARS]
     answer = s.summary + " ".join(c.reason for c in s.companies)
     wrong = [y for y in re.findall(r"(?<!\d)((?:19|20)\d\d)년", answer) if y not in text_]
     if wrong:
         raise ValueError(f"기사에 없는 연도: {wrong}")
+    wrong = unknown_numbers(s.summary, text_)
+    if wrong:
+        raise ValueError(f"기사에 없는 숫자: {wrong}")
     s.companies = [c for c in s.companies if c.name and c.name in text_]
+    for c in s.companies:
+        if c.sentiment in ("POSITIVE", "NEGATIVE") and price_only(c.reason):
+            c.sentiment = "UNCERTAIN" if SPECULATIVE.search(c.reason) else "NEUTRAL"
     # 연결하는 역할을 앞으로 (나열·출처까지 다 적게 해서 개수가 늘었음, 05-1) 뒤 12개까지
     s.companies = sorted(s.companies, key=lambda c: c.role not in ("SUBJECT", "PARTY", "COMPARISON"))[:12]
     for c in s.companies:

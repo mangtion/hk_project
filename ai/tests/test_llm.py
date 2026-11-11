@@ -28,6 +28,49 @@ def test_step5_check():
     check(ArticleSummary(summary="2027년 말까지 공급한다", sentiment="NEUTRAL", keywords=[], companies=[]), "제목", "2027년 말까지")
 
 
+def test_step5_answer_checks():
+    """11/11: 요약 숫자 검사 (하루 요약과 같은 규칙), 감성 이유가 주가 움직임뿐이면 NEUTRAL (프롬프트 규칙을 LLM 이 어긴 것)"""
+    from hk_llm.steps.step5_summary import ArticleSummary, Company, check, price_only
+
+    def ask(summary="요약", sentiment="POSITIVE", reason="r"):
+        return ArticleSummary(summary=summary, sentiment="NEUTRAL", keywords=[], companies=[
+            Company(name="삼성전자", evidence=0, role="SUBJECT", fact_type="FACT", sentiment=sentiment, reason=reason)])
+
+    body = "삼성전자는 3분기 영업이익 9조4천억원을 냈다. 주가는 20만1000원으로 5.85% 올랐다."
+    assert check(ask("영업이익 9.4조원, 주가 5.85% 상승"), "삼성전자", body).summary, "단위가 달라도 같은 값이면 통과"
+    try:
+        check(ask("영업이익 12조원"), "삼성전자", body)
+        raise AssertionError("기사에 없는 숫자는 거부해야 함")
+    except ValueError:
+        pass
+
+    # 실제 답(11/11 검토 ①): 이유가 주가 움직임뿐 → NEUTRAL, 원인 사실이 있으면 그대로
+    for reason in ("전 거래일 대비 주가가 8.71% 상승해 주가 레벨이 회복됐다.", "프리마켓에서 12.97% 하락하며 주가가 크게 내려갔기 때문이다.",
+                   "장중 주가가 17만9200원까지 내려가 11% 이상 급락해 하락 충격이 제시됐다.", "상장 첫날 공모가 대비 105.88% 급등했다."):
+        assert price_only(reason), reason
+        assert check(ask(reason=reason), "삼성전자", body).companies[0].sentiment == "NEUTRAL", reason
+    for reason in ("3분기 영업이익이 컨센서스 대비 35% 하회해 실적 부진이 주가 급락으로 연결됐다.", "80% 무상감자 단행 소식 이후 주가가 큰 폭으로 하락했다.",
+                   "반도체 수출이 큰 폭으로 늘며 주가가 5%대 상승했다.", "주가가 공개매수 소식에 9.71% 상승했다.", "수주 계약 당사자다"):
+        assert not price_only(reason), reason
+    assert check(ask(sentiment="NEGATIVE", reason="수주 계약이 해지됐다"), "삼성전자", body).companies[0].sentiment == "NEGATIVE"
+    # 원인이 전망·우려뿐이면 중립이 아니라 판단 보류 (프롬프트 [감성] UNCERTAIN), 제도 시행은 사실이라 그대로
+    got = check(ask(sentiment="NEGATIVE", reason="기술료 수입 감소 우려가 제기된 가운데 주가가 16.01% 하락해 거래를 마쳤다."), "삼성전자", body)
+    assert got.companies[0].sentiment == "UNCERTAIN"
+    assert not price_only("저PBR 기업 공표 제도 시행 첫날 11.61% 상승하며 강세를 보였다.")
+
+    # 공시 요약도 같은 숫자 검사 (LLM 은 가짜로)
+    from hk_llm.steps import dart
+    doc = "단일판매·공급계약 체결. 계약금액 1,250억원, 매출액 대비 12.5%."
+    for summary, ok in (("1250억원 규모 공급계약을 맺었다(매출액의 12.5%).", True), ("3,000억원 규모 공급계약을 맺었다.", False)):
+        fake = dart.DisclosureSummary(summary=summary, sentiment="POSITIVE", reason="계약")
+        with mock.patch.object(dart, "llm_call", return_value=fake):
+            try:
+                dart.summarize_one("공급계약", doc)
+                assert ok, summary
+            except ValueError:
+                assert not ok, summary
+
+
 def test_step8_numbers():
     from hk_llm.steps.step8_daily import unknown_numbers
 
