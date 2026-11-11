@@ -129,3 +129,38 @@ def test_step8_skips_when_only_uncertain_rows():
     with mock.patch.object(s8, "load_rows", return_value=rows), mock.patch.object(s8, "_save_stock") as save:
         assert s8.summarize_day(engine, date(2026, 11, 10)) == (0, 0, 1)
     save.assert_not_called()
+
+
+def test_dart_unjudged_is_null():
+    """요약 전 공시는 판단을 안 한 것 → 감성 NULL (중립 = "판단했더니 영향 없음", 11/11: 공시 연결 7,096개 중 6,329개가 요약 없이 NEUTRAL)"""
+    from datetime import datetime
+
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.pool import StaticPool
+
+    from hk_llm.core.config import KST
+    from hk_llm.steps import dart
+
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    with engine.begin() as c:
+        c.execute(text("CREATE TABLE stock_info (stock_code)"))
+        c.execute(text("INSERT INTO stock_info VALUES ('005930')"))
+        c.execute(text("""CREATE TABLE article (article_id INTEGER PRIMARY KEY, url_key, url, press, title, description, published_at, status,
+                          summary, sentiment, source_type, channel, collect_mode, model)"""))
+        c.execute(text("CREATE TABLE article_stock (article_id, stock_code, is_main, sentiment, reason, match_type, relevance, matched_keywords)"))
+    row = {"rcept_no": "20261111000001", "stock_code": "005930", "corp_name": "삼성전자", "report_nm": "주식소각결정", "rcept_dt": "20261111"}
+    assert dart.save_disclosures(engine, [row], datetime(2026, 11, 11, 10, tzinfo=KST)) == 1
+    read = text("SELECT a.sentiment, s.sentiment FROM article a JOIN article_stock s USING (article_id) ORDER BY a.article_id")
+    with engine.connect() as c:
+        assert c.execute(read).all() == [(None, None)], "요약 전에는 판단 안 함"
+
+    # 지난 줄 정리: 요약 안 된 공시만 NULL 로. AI 가 판단한 중립과 뉴스는 그대로
+    with engine.begin() as c:
+        c.execute(text("""INSERT INTO article (article_id, channel, model, sentiment) VALUES
+                          (2, 'DART', NULL, 'NEUTRAL'), (3, 'DART', 'm', 'NEUTRAL'), (4, 'RSS', NULL, 'NEUTRAL')"""))
+        c.execute(text("INSERT INTO article_stock (article_id, sentiment) VALUES (2, 'NEUTRAL'), (3, 'NEUTRAL'), (4, 'NEUTRAL')"))
+    assert dart.clear_unjudged(engine) == 1
+    assert dart.clear_unjudged(engine) == 0, "다시 돌려도 안전"
+    with engine.connect() as c:
+        assert c.execute(text("SELECT sentiment FROM article WHERE article_id > 1 ORDER BY article_id")).scalars().all() == [None, "NEUTRAL", "NEUTRAL"]
+        assert c.execute(text("SELECT sentiment FROM article_stock WHERE article_id > 1 ORDER BY article_id")).scalars().all() == [None, "NEUTRAL", "NEUTRAL"]

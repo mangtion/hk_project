@@ -419,3 +419,18 @@ def test_step7_group_uses_summary():
     from hk_llm.steps.step7_group import _text, similarity
     assert _text(no_sum[0]) == a["title"], "요약이 없으면 제목만"
     assert similarity(_text(no_sum[0]), _text(no_sum[1]), "카카오") < similarity(_text(a), _text(b), "카카오")
+
+    # 한쪽만 요약이 있으면 제목끼리 비교 (11/11: 제목+요약 대 제목만은 글자 수가 달라 점수가 낮아져, 옛 규칙이 묶던 섞인 쌍 255개 중 113개를 놓침)
+    long_sum = {"article_id": 3, "stock_code": "035420", "stock_name": "네이버", "published_at": t,
+                "title": "토스, 네이버 공정위 제소…포스 연동 놓고 다시 충돌",
+                "summary": "간편결제 사업자 사이의 다툼이 다시 불거졌다. 단말기 연동 범위와 수수료 조건을 둘러싼 양측 주장이 엇갈린다. 당국의 판단에 관심이 쏠린다."}
+    title_only = {"article_id": 4, "stock_code": "035420", "stock_name": "네이버", "published_at": t,
+                  "title": "토스, 네이버 공정위에 제소", "summary": None}
+    assert group_articles([long_sum, title_only]), "한쪽이 제목만이면 제목끼리도 봄"
+    # 제목은 달라도 요약이 제목만 기사와 겹치면 지금처럼 묶음 (제목끼리로 바꾸면 이런 같은 실적 발표 50쌍을 놓쳤음)
+    earn = {"article_id": 5, "stock_code": "010130", "stock_name": "고려아연", "published_at": t,
+            "title": "수익성 곤두박질 친 고려아연…귀금속 가격·환율 하락 겹악재",
+            "summary": "고려아연 3분기 영업이익은 1천417억원으로 작년 동기 대비 48% 줄었다."}
+    earn_title = {"article_id": 6, "stock_code": "010130", "stock_name": "고려아연", "published_at": t,
+                  "title": "고려아연 3분기 영업이익 1천417억원…작년 동기 대비 48%↓", "summary": None}
+    assert group_articles([earn, earn_title]), "제목+요약 겹침으로도 묶음"

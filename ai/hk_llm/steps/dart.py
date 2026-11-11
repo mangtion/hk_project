@@ -6,7 +6,7 @@
 
 - 범위: 어제~오늘, 코스피·코스닥, 아래 TAKE 에 걸리는 제목만
 - 저장: article (source_type NEWS, channel DART, 요약 = 제목) + article_stock (DART 가 준 종목코드)
-- 요약 전이나 요약 실패 시: 요약 = 제목, 감성 NEUTRAL 로 화면에 나감. model·summarized_at 이 비어 있으면 AI 요약이 아님
+- 요약 전이나 요약 실패 시: 요약 = 제목, 감성 NULL(판단 안 함, 11/11. 전에는 NEUTRAL 이라 "판단했더니 영향 없음"처럼 보였음). model·summarized_at 이 비어 있으면 AI 요약이 아님
 - 공시 원문은 저장하지 않음
 - 시각: DART 는 날짜만 줌 → 오늘 공시는 수집 시각, 어제 공시는 그날 00:00
 """
@@ -36,7 +36,7 @@ DOCUMENT = "https://opendart.fss.or.kr/api/document.xml"
 MAX_FILE = 50_000_000  # 압축 푼 공시 문서 상한
 VIEW = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo={}"
 PRESS = "전자공시(DART)"
-REASON = "공시 제목 기준 (내용으로 호재·악재를 판단하지 않음)"
+REASON = "공시 제목 기준 (내용은 아직 판단하지 않음)"
 TAKE = re.compile(r"영업\(잠정\)실적|단일판매|공급계약|유상증자|무상증자|감자결정|합병|분할|자기주식|주식소각|최대주주변경"
                   r"|공개매수|타법인주식|투자판단관련|생산중단|영업정지|중대재해|풍문또는보도|조회공시|소송|횡령|배임"
                   r"|상장폐지|관리종목|거래정지|회생|부도|기업가치제고|주요사항보고서")
@@ -166,13 +166,13 @@ def save_disclosures(engine, rows, now, mode="REALTIME"):
     have_sql = text("SELECT url_key FROM article WHERE url_key IN :k").bindparams(bindparam("k", expanding=True))
     insert = text("""INSERT INTO article (url_key, url, press, title, description, published_at, status, summary,
                                           sentiment, source_type, channel, collect_mode)
-                     VALUES (:url_key, :url, :press, :title, NULL, :at, 'DONE', :title, 'NEUTRAL', 'NEWS', 'DART', :mode)""")
+                     VALUES (:url_key, :url, :press, :title, NULL, :at, 'DONE', :title, NULL, 'NEWS', 'DART', :mode)""")
     # 관련도는 비움(NULL): 관련도 = "이 기사에서 이 종목이 얼마나 중심인가"인데 공시는 회사가 낸 자기 서류라 잴 것이 없음.
     # 예전엔 1.00 을 넣어서 관련도순 첫 페이지 20건이 전부 공시가 됨 (2026-11-10 지승현 지적, V15 로 기존 값 정리).
     # 백엔드는 NULL 을 "점수 없음"으로 보고 관련도순 맨 뒤·평균에서 뺌 (docs/api.md)
     link = text("""INSERT INTO article_stock (article_id, stock_code, is_main, sentiment, reason, match_type, relevance,
                                               matched_keywords)
-                   VALUES (:id, :code, TRUE, 'NEUTRAL', :reason, 'DIRECT', NULL, :name)""")
+                   VALUES (:id, :code, TRUE, NULL, :reason, 'DIRECT', NULL, :name)""")
     new = 0
     with engine.begin() as conn:
         have = set(conn.execute(have_sql, {"k": [r["url_key"] for r in rows]}).scalars())
@@ -243,6 +243,16 @@ def fetch_document(key, rcept_no):
     return document_text(res.content, rcept_no)
 
 
+def clear_unjudged(engine=None):
+    """요약 안 된 지난 공시의 NEUTRAL 을 NULL 로 (11/11, 한 번만 돌리면 됨. 다시 돌려도 안전). 바뀐 공시 수
+    python -m hk_llm.steps.dart --clear-unjudged  → 그 뒤 export_data 로 팀 데이터 파일도 다시 내보내야 다른 PC 에도 반영됨"""
+    engine = engine or get_engine()
+    unjudged = "SELECT article_id FROM article WHERE channel = 'DART' AND model IS NULL"
+    with engine.begin() as conn:
+        conn.execute(text(f"UPDATE article_stock SET sentiment = NULL WHERE sentiment = 'NEUTRAL' AND article_id IN ({unjudged})"))
+        return conn.execute(text("UPDATE article SET sentiment = NULL WHERE sentiment = 'NEUTRAL' AND channel = 'DART' AND model IS NULL")).rowcount
+
+
 def db_sentiment(s):
     """판단 보류는 DB 에 NULL (기사의 종목 감성과 같은 규칙, V12). 감성 비율에서 빠짐"""
     return None if s.sentiment == "UNCERTAIN" else s.sentiment
@@ -306,6 +316,9 @@ def summarize_disclosures(engine=None, limit=50, key=None):
 if __name__ == "__main__":
     import sys
 
+    if "--clear-unjudged" in sys.argv:
+        print("요약 안 된 공시 감성 비움:", clear_unjudged())
+        sys.exit()
     if "--backfill" in sys.argv:  # 지난 공시: python -m hk_llm.steps.dart --backfill 2026-08-01 2026-11-02
         i = sys.argv.index("--backfill")
         start, end = (datetime.strptime(x, "%Y-%m-%d").date() for x in sys.argv[i + 1:i + 3])
