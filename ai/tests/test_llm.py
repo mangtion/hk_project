@@ -58,17 +58,14 @@ def test_step5_answer_checks():
     assert got.companies[0].sentiment == "UNCERTAIN"
     assert not price_only("저PBR 기업 공표 제도 시행 첫날 11.61% 상승하며 강세를 보였다.")
 
-    # 공시 요약도 같은 숫자 검사 (LLM 은 가짜로)
+    # 공시 요약은 숫자 검사를 안 함: 표 머리 단위("단위: 백만원")를 붙여 쓴 맞는 요약을 거부했음 (11/11 실제 공시 3/10)
     from hk_llm.steps import dart
-    doc = "단일판매·공급계약 체결. 계약금액 1,250억원, 매출액 대비 12.5%."
-    for summary, ok in (("1250억원 규모 공급계약을 맺었다(매출액의 12.5%).", True), ("3,000억원 규모 공급계약을 맺었다.", False)):
-        fake = dart.DisclosureSummary(summary=summary, sentiment="POSITIVE", reason="계약")
-        with mock.patch.object(dart, "llm_call", return_value=fake):
-            try:
-                dart.summarize_one("공급계약", doc)
-                assert ok, summary
-            except ValueError:
-                assert not ok, summary
+    fake = dart.DisclosureSummary(summary="3분기 매출액 24,529백만원, 영업손실 2,854백만원.", sentiment="NEGATIVE", reason="적자전환")
+    with mock.patch.object(dart, "llm_call", return_value=fake):
+        assert dart.summarize_one("영업(잠정)실적", "(단위 : 백만원) 매출액 당해실적 24,529 영업이익 당해실적 -2,854").summary
+    # 공시 감성도 판단 보류가 있고 DB 에는 NULL (11/11, 라벨 기준 v2.1)
+    assert dart.db_sentiment(dart.DisclosureSummary(summary="s", sentiment="UNCERTAIN", reason="r")) is None
+    assert dart.db_sentiment(dart.DisclosureSummary(summary="s", sentiment="NEGATIVE", reason="r")) == "NEGATIVE"
 
 
 def test_step8_numbers():
