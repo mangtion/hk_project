@@ -17,9 +17,13 @@ describe('toUiArticle', () => {
     expect(a.publishedAt).toBe('2026-11-11 09:04');
   });
 
-  it('글 감성이 없으면 주인공 종목 감성, 둘 다 없으면 null(판단 보류)', () => {
+  it('감성은 주인공 종목 감성 (판단 보류면 null), 종목이 없을 때만 글 감성', () => {
     expect(toUiArticle({ stocks: [stock('005930', { role: 'MAIN', isMain: true, sentiment: 'NEGATIVE' })] }).sentiment).toBe('NEGATIVE');
     expect(toUiArticle({ stocks: [stock('005930', { role: 'MAIN', isMain: true })] }).sentiment).toBeNull();
+    // 상세 API 는 글 전체 감성(옛 기준, 판단 보류 없음)도 줌 → 목록과 같게 종목 감성을 씀 (11/11 검토 ①: 12021 목록 긍정·상세 중립)
+    expect(toUiArticle({ sentiment: 'NEUTRAL', stocks: [stock('005930', { role: 'MAIN', isMain: true, sentiment: 'POSITIVE' })] }).sentiment).toBe('POSITIVE');
+    expect(toUiArticle({ sentiment: 'POSITIVE', stocks: [stock('000660', { role: 'MAIN', isMain: true })] }).sentiment).toBeNull();
+    expect(toUiArticle({ sentiment: 'POSITIVE', stocks: [] }).sentiment).toBe('POSITIVE');
   });
 
   it('요약은 문장으로 나눠 3줄까지', () => {
