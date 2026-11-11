@@ -136,7 +136,7 @@ def match_one(companies, keywords, dictionary, missing=None):
     return list(best.values())
 
 
-TAG_LINE = re.compile(r"^관련종목.*(?:\n|$)", re.M)
+TAG_LINE = re.compile(r"^관련종목.*\(\w{6}\).*(?:\n|$)", re.M)  # 종목코드가 붙은 목록 줄만. "관련종목 수가 늘었다" 같은 본문 문장은 남김
 
 
 def article_text(body):
