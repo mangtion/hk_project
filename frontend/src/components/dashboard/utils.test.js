@@ -1,6 +1,6 @@
 // 화면 계산 함수 시험: 감성 세기·정렬·숫자 표기·토론 태그
 import { describe, expect, it, vi } from 'vitest';
-import { countSentiments, fetchNewsPages, serverSentiment, formatRate, isMainFor, niceScale, parseComment, rateTone, sortArticles, sourceLabelOf } from './utils';
+import { countSentiments, fetchNewsPages, serverChannel, serverSentiment, formatRate, isMainFor, niceScale, parseComment, rateTone, sortArticles, sourceLabelOf } from './utils';
 
 const art = (id, publishedAt, sentiment, roles = {}) => ({
   id, publishedAt, sentiment, relatedStocks: Object.entries(roles).map(([code, role]) => ({ code, role })),
@@ -60,10 +60,12 @@ describe('토론 태그·출처 표시', () => {
 describe('글 목록 받기', () => {
   const page = (news, dart) => [...Array(news).fill({ channel: 'RSS' }), ...Array(dart).fill({ channel: 'DART' })];
 
-  it('서버로 보낼 감성: 판단 보류·전체는 서버 조건이 없음', () => {
+  it('서버로 보낼 감성·종류: 전체는 조건 없음', () => {
     expect(serverSentiment('NEGATIVE')).toBe('NEGATIVE');
+    expect(serverSentiment('NONE')).toBe('NONE');
     expect(serverSentiment('ALL')).toBeUndefined();
-    expect(serverSentiment('NONE')).toBeUndefined();
+    expect(serverChannel('DISCLOSURE')).toBe('DISCLOSURE');
+    expect(serverChannel('ALL')).toBeUndefined();
   });
 
   it('공시가 많으면 뉴스가 찰 때까지 다음 쪽을 받음 (최대 3쪽)', async () => {

@@ -21,7 +21,8 @@ services:
       - --default-time-zone=+09:00
     ports:
       # 내 PC 포트(DB_PORT) -> 컨테이너 안 3306
-      - "${DB_PORT}:3306"
+      # 127.0.0.1: 이 PC 안에서만 (학원 와이파이 등 같은 네트워크의 다른 기기는 못 붙음, 2026-11-11)
+      - "127.0.0.1:${DB_PORT}:3306"
     volumes:
       # 컨테이너를 지워도 데이터는 남도록 별도 보관
       - db-data:/var/lib/mysql
@@ -87,7 +88,7 @@ services:
       # LLM 비용 기록(llm_usage.json)을 ai·ai-api 가 같이 쓰고, 상자를 다시 만들어도 오늘 금액을 기억
       - ai-logs:/app/hk_llm/logs
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"  # 백엔드만 부르는 내부 서버라 이 PC 안에서만
     depends_on:
       db:
         condition: service_healthy

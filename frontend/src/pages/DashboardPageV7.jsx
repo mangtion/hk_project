@@ -34,6 +34,7 @@ import {
 import {
   matchesSentiment,
   fetchNewsPages,
+  serverChannel,
   serverSentiment,
   matchesChannel,
   isMainFor,
@@ -193,11 +194,18 @@ export default function DashboardPageV7() {
   const retryFeeds = useCallback(() => setArticlesTick((t) => t + 1), []);
   // 감성 칩은 서버에서 거른 글을 받음 (받아 둔 최근 글 안에서만 거르면 몇 건 안 보임). 판단 보류는 서버 조건이 없어 받은 글 안에서만
   const sentimentParam = serverSentiment(sentimentFilter);
+  // 뉴스·공시 버튼도 서버에서 거름 (뉴스만 고르면 뉴스 100건). 전체일 때만 뉴스가 찰 때까지 여러 쪽을 받음
+  const channelParam = serverChannel(channelFilter);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchNewsPages((page, size) =>
-      articleApi.list({ source: 'NEWS', page, size, sentiment: sentimentParam }, { signal: controller.signal })
+    fetchNewsPages(
+      (page, size) =>
+        articleApi.list(
+          { source: 'NEWS', page, size, sentiment: sentimentParam, channel: channelParam },
+          { signal: controller.signal }
+        ),
+      { maxPages: channelParam ? 1 : 3 }
     )
       .then((items) => {
         const articles = items.map(toUiArticle);
@@ -217,7 +225,7 @@ export default function DashboardPageV7() {
         }
       });
     return () => controller.abort();
-  }, [articlesTick, sentimentParam, mergeArticles, markFeed]);
+  }, [articlesTick, sentimentParam, channelParam, mergeArticles, markFeed]);
 
   // 홈 검색: 글자 칠 때마다 부르지 않게 0.3초 기다렸다가 서버에서 찾음 (제목·요약·키워드). 서버 검색어는 50자까지
   const homeQuery = feedLocalQuery.trim().slice(0, 50);
@@ -229,7 +237,10 @@ export default function DashboardPageV7() {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       articleApi
-        .list({ source: 'NEWS', page: 1, size: 100, q: homeQuery, sentiment: sentimentParam }, { signal: controller.signal })
+        .list(
+          { source: 'NEWS', page: 1, size: 100, q: homeQuery, sentiment: sentimentParam, channel: channelParam },
+          { signal: controller.signal }
+        )
         .then((res) => {
           const articles = (res.items || []).map(toUiArticle);
           setHomeHits({ q: homeQuery, articles });
@@ -248,7 +259,7 @@ export default function DashboardPageV7() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [homeQuery, sentimentParam, articlesTick, mergeArticles, markFeed]);
+  }, [homeQuery, sentimentParam, channelParam, articlesTick, mergeArticles, markFeed]);
   const homeSearchPending = Boolean(homeQuery) && homeHits?.q !== homeQuery;
   const homeHitIds = useMemo(() => new Set((homeHits?.articles || []).map((art) => art.id)), [homeHits]);
   const homePool = useMemo(() => {
@@ -965,7 +976,10 @@ export default function DashboardPageV7() {
     if (activeNav !== 'watchlist' || !user || watchlistCodes.length === 0) return undefined;
     const controller = new AbortController();
     watchlistApi
-      .articles({ source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam }, { signal: controller.signal })
+      .articles(
+        { source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam, channel: channelParam },
+        { signal: controller.signal }
+      )
       .then((res) => {
         mergeArticles((res.items || []).map(toUiArticle));
         markFeed('watchlist', false);
@@ -977,7 +991,7 @@ export default function DashboardPageV7() {
         }
       });
     return () => controller.abort();
-  }, [activeNav, user, watchlistCodes, sentimentParam, articlesTick, mergeArticles, markFeed]);
+  }, [activeNav, user, watchlistCodes, sentimentParam, channelParam, articlesTick, mergeArticles, markFeed]);
 
   // 관심 종목 화면: "관심 종목이 주인공인 글만", 정렬은 최신순 / 주인공 먼저
   const watchlistFeedArticles = useMemo(

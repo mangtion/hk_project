@@ -213,6 +213,26 @@ class ArticleApiTest extends ApiTestSupport {
     }
 
     @Test
+    void 판단_보류는_NONE_으로_거르고_뉴스와_공시를_나눠_받는다() throws Exception {
+        long judged = insertArticle("기아 수주", "NEWS", "DONE", today(1));
+        link(judged, KIA, "POSITIVE", new BigDecimal("0.90"), true);
+        long unjudged = insertArticle("기아 공시", "NEWS", "DONE", today(2));
+        link(unjudged, KIA, null, new BigDecimal("0.50"), true);
+        jdbc.update("UPDATE article SET channel = 'DART' WHERE article_id = ?", unjudged);
+
+        // 판단 보류(감성 NULL: 요약 전 공시·제목만 연결)는 sentiment=NONE (2026-11-11)
+        mvc.perform(get("/api/articles").param("sentiment", "none"))
+                .andExpect(jsonPath("$.items[*].title", contains("기아 공시")));
+        // 뉴스만·공시만 (공시가 몰리면 한 쪽이 공시로 차서, 화면이 뉴스만 받을 수 있게)
+        mvc.perform(get("/api/articles").param("channel", "DISCLOSURE"))
+                .andExpect(jsonPath("$.items[*].title", contains("기아 공시")));
+        mvc.perform(get("/api/articles").param("channel", "news"))
+                .andExpect(jsonPath("$.items[*].title", contains("기아 수주")));
+        mvc.perform(get("/api/articles").param("channel", "PAPER"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 페이지는_1부터_size만큼() throws Exception {
         for (int i = 1; i <= 3; i++) {
             insertArticle("글" + i, "NEWS", "DONE", today(i));

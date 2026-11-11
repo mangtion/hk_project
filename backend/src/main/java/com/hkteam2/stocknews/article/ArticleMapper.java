@@ -22,7 +22,8 @@ public interface ArticleMapper {
                        @Param("watchUserId") Long watchUserId,
                        @Param("likeKeyword") String likeKeyword,
                        @Param("from") LocalDateTime from,
-                       @Param("sentiment") String sentiment);
+                       @Param("sentiment") String sentiment,
+                       @Param("channel") String channel);
 
     /** sort: latest(최신순) 또는 relevance(관련도순) */
     List<ArticleRow> findArticles(@Param("sourceType") String sourceType,
@@ -32,6 +33,7 @@ public interface ArticleMapper {
                                   @Param("likeKeyword") String likeKeyword,
                                   @Param("from") LocalDateTime from,
                                   @Param("sentiment") String sentiment,
+                                  @Param("channel") String channel,
                                   @Param("sort") String sort,
                                   @Param("limit") int limit,
                                   @Param("offset") int offset);

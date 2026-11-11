@@ -9,8 +9,11 @@ export const sentimentKeyOf = (sentiment) => {
 
 export const matchesSentiment = (art, filter) => filter === 'ALL' || sentimentKeyOf(art.sentiment) === filter;
 
-/** 감성 칩 → 서버 조건. 판단 보류(NONE)는 서버 조건이 없어 받은 글 안에서만 거름 */
-export const serverSentiment = (filter) => (SENTIMENT_KEYS.includes(filter) ? filter : undefined);
+/** 감성 칩 → 서버 조건 (NONE = 판단 보류, 2026-11-11 백엔드에 추가). 전체는 조건 없음 */
+export const serverSentiment = (filter) => (SENTIMENT_KEYS.includes(filter) || filter === 'NONE' ? filter : undefined);
+
+/** 뉴스·공시 버튼 → 서버 조건 (NEWS·DISCLOSURE). 전체는 조건 없음 */
+export const serverChannel = (filter) => (filter === 'NEWS' || filter === 'DISCLOSURE' ? filter : undefined);
 
 /**
  * 홈 글 목록 받기. 공시가 몰리면 한 쪽(100건)이 거의 공시라 뉴스가 모자람 (11/10 17시 기준 최근 100건 중 뉴스 30건)

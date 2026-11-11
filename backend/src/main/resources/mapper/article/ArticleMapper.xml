@@ -61,7 +61,8 @@
         - watchUserId: 이 회원의 관심 종목이 하나라도 연결된 기사만 (관심 종목 글 모아 보기)
         - likeKeyword: 제목·요약·키워드 중 하나에 검색어가 들어 있는 기사만 (통합 검색 F-13). 본문은 조회하지 않음
         - from: 이 시각 이후 작성된 기사만 (기간 today/7d/30d)
-        - sentiment: 이 감성인 기사만. 종목을 골랐으면 그 종목에 대한 감성, 아니면 주인공(is_main) 종목의 감성
+        - sentiment: 이 감성인 기사만. 종목을 골랐으면 그 종목에 대한 감성, 아니면 주인공(is_main) 종목의 감성. NONE = 판단 보류(감성 NULL)
+        - channel: NEWS = 공시가 아닌 글, DISCLOSURE = 공시(DART) (2026-11-11)
           (목록 카드에 보이는 감성과 같은 뜻)
     -->
     <sql id="listCondition">
@@ -100,7 +101,16 @@
                                   <when test="stockCode != null">AND x.stock_code = #{stockCode}</when>
                                   <otherwise>AND x.is_main = TRUE</otherwise>
                               </choose>
-                              AND x.sentiment = #{sentiment})
+                              <choose>
+                                  <when test="sentiment == 'NONE'">AND x.sentiment IS NULL</when>
+                                  <otherwise>AND x.sentiment = #{sentiment}</otherwise>
+                              </choose>)
+            </if>
+            <if test="channel == 'DISCLOSURE'">
+                AND a.channel = 'DART'
+            </if>
+            <if test="channel == 'NEWS'">
+                AND a.channel &lt;&gt; 'DART'
             </if>
         </where>
     </sql>
