@@ -24,6 +24,8 @@ export function ArticleDetail({
   onToggleLikeForStock,
   onRequireLogin,
   onNeedComments,
+  detailErrors = {},
+  onRetryDetail,
 }) {
   // 주인공 먼저 (adapters 에서 정렬해 둠). 관련도 % 는 주된 신호로 쓰지 않음
   const sortedRelatedStocks = useMemo(() => [...(article?.relatedStocks || [])], [article]);
@@ -168,6 +170,14 @@ export function ArticleDetail({
       </div>
 
       <div className="detail-section-block">
+        {detailErrors[article?.id] && (
+          <div className="empty-text" role="alert">
+            연결 이유·근거 원문을 불러오지 못했습니다.{' '}
+            <button type="button" className="more-link2 reset-btn" onClick={onRetryDetail}>
+              다시 시도
+            </button>
+          </div>
+        )}
         <div className="sub-title">
           📌 연결 종목과 근거 (주인공 {mainRelated.length}
           {mentionedRelated.length > 0 && ` · 함께 언급 ${mentionedRelated.length}`})

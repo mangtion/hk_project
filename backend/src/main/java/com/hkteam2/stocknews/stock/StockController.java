@@ -39,9 +39,10 @@ public class StockController {
 
     @Operation(summary = "오늘의 이슈 종목 순위",
             description = "오늘(한국 시간 0시~지금) 작성된 글에 많이 나온 종목 순. 글 수가 같으면 평균 관련도 높은 순."
+                    + " 오늘 글이 없으면 글이 있는 가장 최근 날 하루로 세고 date 에 그 날짜."
                     + " avgRelevance는 %(관련도가 아직 없으면 null). 페이지 없이 위에서 limit개 (1~50, 기본 10)")
     @GetMapping("/issues")
-    public ListResponse<StockIssueResponse> getIssues(
+    public StockIssuesResponse getIssues(
             @Parameter(description = "출처: NEWS 또는 SNS (없으면 NEWS. SNS는 뉴스 많은 종목만 모아서 섞지 않음)", example = "NEWS")
             @RequestParam(required = false) String source,
             @Parameter(description = "몇 개까지 (1~50)", example = "10")
@@ -52,6 +53,7 @@ public class StockController {
     @Operation(summary = "종목의 오늘 종합 요약·감성 비율",
             description = "newsSummary·snsSummary는 AI가 1시간마다 만든 오늘 요약 (아직 없으면 null)."
                     + " sentiment는 오늘(한국 시간 0시~지금) 이 종목이 나온 글을 지금 센 것. %는 합이 100."
+                    + " 오늘 요약도 글도 없으면 뉴스 요약이 있는 가장 최근 날 것을 주고 date 에 그 날짜."
                     + " source가 없으면 뉴스·SNS 합계, NEWS/SNS면 그 출처만. 없는 종목이면 404 STOCK_NOT_FOUND")
     @GetMapping("/{stockCode}/summary")
     public StockSummaryResponse getSummary(

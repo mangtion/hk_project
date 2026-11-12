@@ -23,6 +23,8 @@ import {
   toUiSummary,
   toUiBoardComment,
   toDisplayTime,
+  dayLabel,
+  collectStaleMinutes,
 } from '../api/adapters';
 import { useApi } from '../hooks/useApi';
 import {
@@ -119,6 +121,8 @@ export default function DashboardPageV7() {
     { refreshMs: 60_000 }
   );
   const issueItems = useMemo(() => issues.data?.items || [], [issues.data]);
+  // 순위를 센 날: "오늘" 또는 오늘 글이 없을 때 가장 최근 날 "11/10"
+  const issueDay = dayLabel(issues.data?.date);
   // 현재가는 TOP 7 만 받음 (KIS 초당 호출 한도)
   const issueTopCodes = issueItems.slice(0, 7).map((it) => it.stockCode).join(',');
   useEffect(() => {
@@ -192,6 +196,16 @@ export default function DashboardPageV7() {
     setFeedErrors((prev) => (Boolean(prev[name]) === failed ? prev : { ...prev, [name]: failed }));
   }, []);
   const retryFeeds = useCallback(() => setArticlesTick((t) => t + 1), []);
+  // 글 상세(연결 이유·근거) 조회 실패 { 글 번호: true } → 상세에 "불러오지 못했습니다 · 다시 시도" (#6, 2026-11-12)
+  const [detailErrors, setDetailErrors] = useState({});
+  const [detailRetryTick, setDetailRetryTick] = useState(0);
+  const markDetail = useCallback((id, failed) => {
+    setDetailErrors((prev) => (Boolean(prev[id]) === failed ? prev : { ...prev, [id]: failed }));
+  }, []);
+  const retryDetail = useCallback(() => setDetailRetryTick((t) => t + 1), []);
+  // 종목 요약·언급량 조회 실패 시 다시 받기 (둘 다 다시 부름)
+  const [stockRetryTick, setStockRetryTick] = useState(0);
+  const retryStockPanels = useCallback(() => setStockRetryTick((t) => t + 1), []);
   // 감성 칩은 서버에서 거른 글을 받음 (받아 둔 최근 글 안에서만 거르면 몇 건 안 보임). 판단 보류는 서버 조건이 없어 받은 글 안에서만
   const sentimentParam = serverSentiment(sentimentFilter);
   // 뉴스·공시 버튼도 서버에서 거름 (뉴스만 고르면 뉴스 100건). 전체일 때만 뉴스가 찰 때까지 여러 쪽을 받음
@@ -368,14 +382,16 @@ export default function DashboardPageV7() {
           ...prev,
           [selectedArticleId]: toUiArticle(data),
         }));
+        markDetail(selectedArticleId, false);
       })
       .catch((err) => {
         if (err.name !== 'AbortError') {
           console.error('뉴스 상세 API 조회 실패:', err);
+          markDetail(selectedArticleId, true);
         }
       });
     return () => controller.abort();
-  }, [selectedArticleId]);
+  }, [selectedArticleId, detailRetryTick, markDetail]);
 
   const [homeRankFilter, setHomeRankFilter] = useState('issue');
   const [watchAddQuery, setWatchAddQuery] = useState('');
@@ -423,7 +439,7 @@ export default function DashboardPageV7() {
       });
 
     return () => controller.abort();
-  }, [selectedStockCode, trendPeriod]);
+  }, [selectedStockCode, trendPeriod, stockRetryTick]);
 
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
 
@@ -457,6 +473,8 @@ export default function DashboardPageV7() {
 
   // 데이터 상태: 마지막 뉴스·SNS 수집, 요약 시각 (GET /api/status, 1분마다)
   const status = useApi((signal) => statusApi.get({ signal }), [], { refreshMs: 60_000 });
+  // 수집기가 멈추면 아무도 모르던 문제(#8): 마지막 성공 수집이 15분 넘게 지나면 화면 위에 경고 (1분마다 다시 봄)
+  const staleMin = collectStaleMinutes(status.data?.lastSuccessAt);
   const sysStatus = {
     lastUpdated: {
       quote: toDisplayTime(status.data?.lastSuccessAt) || '-',
@@ -467,20 +485,26 @@ export default function DashboardPageV7() {
 
   // 종목 종합 요약·감성 비율 { 종목코드: 화면 요약 } (GET /api/stocks/{code}/summary)
   const [summariesByStock, setSummariesByStock] = useState({});
+  // 요약 조회 실패 { 종목코드: true } → "요약 없음"과 구별해 "불러오지 못했습니다"
+  const [summaryErrors, setSummaryErrors] = useState({});
   const [regenerating, setRegenerating] = useState(false);
   useEffect(() => {
     if (!selectedStockCode) return undefined;
     const controller = new AbortController();
     stockApi
       .summary(selectedStockCode, { source: 'NEWS' }, { signal: controller.signal })
-      .then((res) =>
-        setSummariesByStock((prev) => ({ ...prev, [selectedStockCode]: toUiSummary(res) }))
-      )
+      .then((res) => {
+        setSummariesByStock((prev) => ({ ...prev, [selectedStockCode]: toUiSummary(res) }));
+        setSummaryErrors((prev) => ({ ...prev, [selectedStockCode]: false }));
+      })
       .catch((err) => {
-        if (err.name !== 'AbortError') console.error('종목 요약 조회 실패:', err);
+        if (err.name !== 'AbortError') {
+          console.error('종목 요약 조회 실패:', err);
+          setSummaryErrors((prev) => ({ ...prev, [selectedStockCode]: true }));
+        }
       });
     return () => controller.abort();
-  }, [selectedStockCode]);
+  }, [selectedStockCode, stockRetryTick]);
 
   const [user, setUser] = useState(null);
   useEffect(() => {
@@ -852,11 +876,25 @@ export default function DashboardPageV7() {
   const currentSummary = loadedSummary?.newsSummary
     ? {
       ...loadedSummary,
-      headline: `${selectedStock.name} 오늘의 AI 종합 요약`,
+      headline: `${selectedStock.name} ${loadedSummary.dayLabel === '오늘' ? '오늘의' : loadedSummary.dayLabel} AI 종합 요약`,
       summary: loadedSummary.newsSummary,
+    }
+    : summaryErrors[selectedStockCode] && !loadedSummary
+    ? {
+      updatedAt: '-',
+      dayLabel: '오늘',
+      failed: true,
+      headline: `${selectedStock.name} AI 요약을 불러오지 못했습니다`,
+      summary: '서버 연결을 확인한 뒤 다시 시도해 주세요.',
+      newsSummary: '',
+      snsSummary: '',
+      sentimentRatio: null,
+      sentimentByEvent: null,
+      sentimentByEventCount: 0,
     }
     : {
       updatedAt: '-',
+      dayLabel: loadedSummary?.dayLabel ?? '오늘',
       headline: loadedSummary ? `${selectedStock.name} 오늘 AI 요약 없음` : `${selectedStock.name} AI 요약 불러오는 중`,
       // "준비 중"이라고만 쓰면 영영 안 생기는 종목도 기다리게 됨 (2026-11-10 QA: 오늘 뉴스 종목 110개 중 22개는
       // AI 활용 금지 언론사 기사만 있어 요약이 생기지 않음) → 언제 생기고 왜 없을 수 있는지 알려 줌
@@ -962,14 +1000,18 @@ export default function DashboardPageV7() {
     const controller = new AbortController();
     articleApi
       .get(defaultStockArticleId, { signal: controller.signal })
-      .then((data) =>
-        setArticleDetails((prev) => ({ ...prev, [defaultStockArticleId]: toUiArticle(data) }))
-      )
+      .then((data) => {
+        setArticleDetails((prev) => ({ ...prev, [defaultStockArticleId]: toUiArticle(data) }));
+        markDetail(defaultStockArticleId, false);
+      })
       .catch((err) => {
-        if (err.name !== 'AbortError') console.error('뉴스 상세 API 조회 실패:', err);
+        if (err.name !== 'AbortError') {
+          console.error('뉴스 상세 API 조회 실패:', err);
+          markDetail(defaultStockArticleId, true);
+        }
       });
     return () => controller.abort();
-  }, [defaultStockArticleId, defaultStockArticleLoaded]);
+  }, [defaultStockArticleId, defaultStockArticleLoaded, detailRetryTick, markDetail]);
 
   // 관심 종목 화면: 관심 종목 글 모아 보기 API (최근 100건) → 공용 글 목록에 합침
   useEffect(() => {
@@ -1336,6 +1378,8 @@ export default function DashboardPageV7() {
     onToggleLikeForStock: handleToggleLikeForStock,
     onRequireLogin: requireLogin,
     onNeedComments: loadComments,
+    detailErrors,
+    onRetryDetail: retryDetail,
   };
 
   const renderSearchAutocomplete = () => {
@@ -1649,6 +1693,12 @@ export default function DashboardPageV7() {
         </header>
 
         <main className="main-content" ref={mainRef}>
+          {staleMin > 0 && (
+            <div className="collect-stale-banner" role="alert">
+              ⚠️ 뉴스·공시 수집이 {staleMin >= 120 ? `${Math.floor(staleMin / 60)}시간` : `${staleMin}분`}째 멈춰 있습니다
+              (마지막 수집 {toDisplayTime(status.data.lastSuccessAt)}). 지금 보이는 글과 요약은 그때까지의 내용입니다.
+            </div>
+          )}
           {activeNav === 'home' && (
             <HomeView
               feedErrors={feedErrors}
@@ -1669,6 +1719,7 @@ export default function DashboardPageV7() {
               homeFeedRef={homeFeedRef}
               homePage={homePage}
               homeRankedStocks={homeRankedStocks}
+              issueDay={issueDay}
               homeRankFilter={homeRankFilter}
               isFilterExpanded={isFilterExpanded}
               navigateToStockDetail={navigateToStockDetail}
@@ -1705,6 +1756,7 @@ export default function DashboardPageV7() {
               commentsProps={commentsProps}
               currentComments={currentComments}
               currentSummary={currentSummary}
+              issueDay={issueDay}
               detailSharedProps={detailSharedProps}
               expandedSummaryBox={expandedSummaryBox}
               feedBooted={feedBooted}
@@ -1715,6 +1767,7 @@ export default function DashboardPageV7() {
               isFilterExpanded={isFilterExpanded}
               isInWatchlist={isInWatchlist}
               mentionError={mentionError}
+              onRetryStockPanels={retryStockPanels}
               mentionLoading={mentionLoading}
               navigateToStockDetail={navigateToStockDetail}
               onlyMainRole={onlyMainRole}

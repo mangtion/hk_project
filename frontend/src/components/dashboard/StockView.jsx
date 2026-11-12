@@ -18,6 +18,7 @@ export function StockView(props) {
     commentsProps,
     currentComments,
     currentSummary,
+    issueDay,
     detailSharedProps,
     expandedSummaryBox,
     feedErrors,
@@ -30,6 +31,7 @@ export function StockView(props) {
     isFilterExpanded,
     isInWatchlist,
     mentionError,
+    onRetryStockPanels,
     mentionLoading,
     navigateToStockDetail,
     onlyMainRole,
@@ -134,7 +136,7 @@ export function StockView(props) {
                 <th>시장 · 업종 · 핵심 테마</th>
                 <th className="num-col">현재가</th>
                 <th className="num-col">등락률</th>
-                <th className="num-col" title="같은 소식을 여러 곳이 쓰면 소식은 1건으로 셉니다">오늘 글 · 소식</th>
+                <th className="num-col" title="같은 소식을 여러 곳이 쓰면 소식은 1건으로 셉니다">{issueDay} 글 · 소식</th>
                 <th className="num-col">기사 내용</th>
                 <th className="num-col">관심</th>
               </tr>
@@ -325,7 +327,7 @@ export function StockView(props) {
           <div className="content-card">
             <div className="card-header">
               <div className="card-title">
-                🤖 {selectedStock.name} 오늘의 AI 종합 요약 & 기사 내용 비율
+                🤖 {selectedStock.name} {currentSummary.dayLabel === '오늘' ? '오늘의' : `${currentSummary.dayLabel} 기준`} AI 종합 요약 & 기사 내용 비율
               </div>
               <div className="header-btn-group">
                 <span className="stock-meta num">생성 시각 {currentSummary.updatedAt}</span>
@@ -343,6 +345,11 @@ export function StockView(props) {
             <div className="ai-card">
               <p className="ai-card-headline">{currentSummary.headline}</p>
               <p className="ai-card-body">{currentSummary.summary}</p>
+              {currentSummary.failed && (
+                <button type="button" className="more-link2 reset-btn" onClick={onRetryStockPanels}>
+                  다시 시도
+                </button>
+              )}
               <SentimentBar ratio={currentSummary.sentimentRatio} />
               {currentSummary.sentimentByEvent && currentSummary.sentimentByEventCount > 0 && (
                 <div className="event-ratio-line num">
@@ -632,7 +639,12 @@ export function StockView(props) {
             {mentionLoading ? (
               <div className="empty-text">언급량 데이터를 불러오는 중...</div>
             ) : mentionError ? (
-              <div className="empty-text">언급량 데이터를 불러오지 못했습니다.</div>
+              <div className="empty-text" role="alert">
+                언급량 데이터를 불러오지 못했습니다.{' '}
+                <button type="button" className="more-link2 reset-btn" onClick={onRetryStockPanels}>
+                  다시 시도
+                </button>
+              </div>
             ) : (
               <MentionTrendChart series={trendSeries} plotHeight={250} />
             )}

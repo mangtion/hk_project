@@ -35,6 +35,30 @@ export function toClock(iso) {
   return iso ? String(iso).slice(11, 16) : '';
 }
 
+/**
+ * 서버가 센 날("2026-11-10") → 화면 표기. 오늘(한국 시간)이거나 없으면 "오늘", 아니면 "11/10"
+ * 이슈 순위·종목 요약은 오늘 글이 없으면 가장 최근 날 것을 주므로 (#7, 2026-11-12) 어느 날인지 알려 줌
+ */
+export function dayLabel(isoDate, now = new Date()) {
+  if (!isoDate) return '오늘';
+  const kstToday = new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  if (isoDate === kstToday) return '오늘';
+  const [, m, d] = isoDate.split('-');
+  return `${Number(m)}/${Number(d)}`;
+}
+
+/**
+ * 수집이 멈췄는지: 마지막 성공 수집(lastSuccessAt)부터 지금까지 몇 분인지. 정상이면 0 (#8, 2026-11-12)
+ * 수집은 5분마다라 STALE_MIN 분이 넘으면 멈춘 것으로 봄 (AI 점검 health.py GAP_MIN 과 같은 기준)
+ * 데이터가 아예 없으면(null) 0 → 처음 켠 PC 에서 경고가 뜨지 않게
+ */
+export const STALE_MIN = 15;
+export function collectStaleMinutes(lastSuccessAt, now = new Date()) {
+  if (!lastSuccessAt) return 0;
+  const minutes = Math.floor((now.getTime() - new Date(lastSuccessAt).getTime()) / 60000);
+  return minutes > STALE_MIN ? minutes : 0;
+}
+
 /** 한국 시간 기준 오늘부터 며칠 전 글인지 (0 = 오늘). 기간 필터(오늘·7일·30일)에 씀 */
 export function daysAgoKst(iso, now = new Date()) {
   if (!iso) return 0;
@@ -173,6 +197,7 @@ export function toUiSummary(res) {
   const time = toClock(res?.generatedAt);
   return {
     ready: Boolean(res?.newsSummary || res?.snsSummary),
+    dayLabel: dayLabel(res?.date),
     updatedAt: time || '-',
     generatedAt: time || '-',
     headline: res?.newsSummary || '',

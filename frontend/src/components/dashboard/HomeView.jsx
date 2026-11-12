@@ -27,6 +27,7 @@ export function HomeView(props) {
     homeSearchPending,
     homePage,
     homeRankedStocks,
+    issueDay,
     homeRankFilter,
     isFilterExpanded,
     navigateToStockDetail,
@@ -331,7 +332,7 @@ export function HomeView(props) {
             <div className="side-stack">
               <div className="content-card">
                 <div className="card-header">
-                  <div className="card-title">🔥 오늘의 이슈 종목 TOP 7</div>
+                  <div className="card-title">🔥 {issueDay === '오늘' ? '오늘의' : `${issueDay} 기준`} 이슈 종목 TOP 7</div>
                   <div className="header-btn-group">
                     <button
                       type="button"

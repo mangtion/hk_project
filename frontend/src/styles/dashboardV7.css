@@ -4312,3 +4312,21 @@ textarea:focus-visible,
 .app-shell.dark-mode .summary-lines li {
     color: #e2e8f0;
 }
+
+/* 수집 멈춤 경고 (#8, 2026-11-12): 마지막 성공 수집이 15분 넘게 지나면 본문 맨 위 */
+.collect-stale-banner {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border: 1px solid #f59e0b;
+    border-radius: 8px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.app-shell.dark-mode .collect-stale-banner {
+    border-color: #b45309;
+    background: rgba(245, 158, 11, 0.12);
+    color: #fcd34d;
+}

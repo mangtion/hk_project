@@ -1,6 +1,6 @@
 // 서버 응답 → 화면 모양 변환 시험 (docs/api.md 의 칸 이름 기준)
 import { describe, expect, it } from 'vitest';
-import { daysAgoKst, toDisplayTime, toUiArticle, toUiMentionSeries, toUiSummary } from './adapters';
+import { collectStaleMinutes, dayLabel, daysAgoKst, toDisplayTime, toUiArticle, toUiMentionSeries, toUiSummary } from './adapters';
 
 const stock = (code, extra) => ({ stockCode: code, stockName: `종목${code}`, matchType: 'DIRECT', ...extra });
 
@@ -70,5 +70,26 @@ describe('시각', () => {
     expect(daysAgoKst('2026-11-10T23:00:00+09:00', new Date('2026-11-11T00:30:00+09:00'))).toBe(1);
     expect(daysAgoKst('2026-11-11T00:10:00+09:00', new Date('2026-11-11T23:50:00+09:00'))).toBe(0);
     expect(toDisplayTime(null)).toBe('');
+  });
+});
+
+describe('dayLabel', () => {
+  const now = new Date('2026-11-12T00:30:00+09:00');   // 한국 0시 30분 (UTC 로는 아직 11/11)
+  it('오늘이거나 날짜가 없으면 "오늘", 아니면 월/일', () => {
+    expect(dayLabel('2026-11-12', now)).toBe('오늘');
+    expect(dayLabel(undefined, now)).toBe('오늘');
+    expect(dayLabel('2026-11-10', now)).toBe('11/10');
+    expect(dayLabel('2026-11-09', now)).toBe('11/9');
+  });
+});
+
+describe('collectStaleMinutes', () => {
+  const now = new Date('2026-11-12T10:30:00+09:00');
+  it('마지막 성공이 15분 넘게 지나면 분, 아니면 0', () => {
+    expect(collectStaleMinutes('2026-11-12T10:20:00+09:00', now)).toBe(0);
+    expect(collectStaleMinutes('2026-11-12T10:15:00+09:00', now)).toBe(0);
+    expect(collectStaleMinutes('2026-11-12T10:14:00+09:00', now)).toBe(16);
+    expect(collectStaleMinutes('2026-11-11T17:46:00+09:00', now)).toBe(1004);
+    expect(collectStaleMinutes(null, now)).toBe(0);
   });
 });
