@@ -955,20 +955,26 @@ export default function DashboardPageV7() {
   }, [activeNav, stockViewMode, stockTab, selectedStockCode, sentimentParam, periodParam, articlesTick, mergeArticles, markFeed]);
 
   // 종목 화면 뉴스·공시: "이 종목이 주인공인 글만", 정렬은 최신순 / 주인공 먼저
+  // 감성으로 거르기 전 목록 → 감성 칩 숫자를 셈 (관심 종목과 같은 방식, 2026-11-12)
+  const stockBaseArticles = useMemo(
+    () =>
+      allArticles
+        .filter((art) => art.sourceType !== 'SNS')
+        .filter((art) => art.relatedStocks.some((r) => r.code === selectedStockCode))
+        .filter((art) => articlePeriod === 'ALL' || art.daysAgo <= Number(articlePeriod))
+        .filter((art) => !onlyMainRole || isMainFor(art, [selectedStockCode])),
+    [allArticles, selectedStockCode, articlePeriod, onlyMainRole]
+  );
   const stockFeedArticles = useMemo(
     () =>
       sortArticles(
-        allArticles
-          .filter((art) => art.sourceType !== 'SNS')
-          .filter((art) => art.relatedStocks.some((r) => r.code === selectedStockCode))
-          .filter((art) => matchesSentiment(art, sentimentFilter))
-          .filter((art) => articlePeriod === 'ALL' || art.daysAgo <= Number(articlePeriod))
-          .filter((art) => !onlyMainRole || isMainFor(art, [selectedStockCode])),
+        stockBaseArticles.filter((art) => matchesSentiment(art, sentimentFilter)),
         articleSort,
         [selectedStockCode]
       ),
-    [allArticles, selectedStockCode, sentimentFilter, articlePeriod, onlyMainRole, articleSort]
+    [stockBaseArticles, sentimentFilter, articleSort, selectedStockCode]
   );
+  const stockSentimentCounts = useMemo(() => countSentiments(stockBaseArticles), [stockBaseArticles]);
 
   // 종목 화면 뉴스·공시 탭은 글을 고르기 전에도 첫 글을 오른쪽에 보여 줌 → 그 글의 상세(연결 이유·근거 문장)도 받음
   const defaultStockArticleId =
@@ -1784,6 +1790,7 @@ export default function DashboardPageV7() {
               setStockViewMode={setStockViewMode}
               setTrendPeriod={setTrendPeriod}
               stockFeedArticles={stockFeedArticles}
+              stockSentimentCounts={stockSentimentCounts}
               stockFeedRef={stockFeedRef}
               stockListMarket={stockListMarket}
               stockListQuery={stockListQuery}
