@@ -160,7 +160,10 @@ export function toUiArticle(item) {
     priceMoveTitle: item.priceMoveTitle === true,
     press: item.press || '',
     title: item.title || '',
-    publishedAt: toDisplayTime(item.publishedAt),
+    // DART 는 날짜만 줌 → 늦게 받은 공시는 00:00 으로 저장됨 (AI dart.py published). 지어낸 시각 대신 날짜만 (2026-11-12)
+    publishedAt: isDisclosure && toClock(item.publishedAt) === '00:00'
+      ? toDisplayTime(item.publishedAt).slice(0, 10)
+      : toDisplayTime(item.publishedAt),
     publishedAtIso: item.publishedAt || null,
     daysAgo: daysAgoKst(item.publishedAt),
     url: item.url || '',

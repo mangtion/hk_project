@@ -93,3 +93,12 @@ describe('collectStaleMinutes', () => {
     expect(collectStaleMinutes(null, now)).toBe(0);
   });
 });
+
+describe('공시 시각', () => {
+  it('DART 는 날짜만 주므로 00:00 으로 저장된 공시는 날짜만, 뉴스 00:00 은 그대로', () => {
+    const at = '2026-11-11T00:00:00+09:00';
+    expect(toUiArticle({ articleId: 1, channel: 'DART', publishedAt: at }).publishedAt).toBe('2026-11-11');
+    expect(toUiArticle({ articleId: 2, channel: 'DART', publishedAt: '2026-11-12T09:05:00+09:00' }).publishedAt).toBe('2026-11-12 09:05');
+    expect(toUiArticle({ articleId: 3, channel: 'RSS', publishedAt: at }).publishedAt).toBe('2026-11-11 00:00');
+  });
+});

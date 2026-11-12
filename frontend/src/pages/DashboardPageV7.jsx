@@ -1095,6 +1095,7 @@ export default function DashboardPageV7() {
 
   const currentComments = commentsByStock[selectedStockCode] || [];
 
+  const LOGIN_EXPIRED = '🔒 로그인이 만료되었습니다. 다시 로그인해 주세요.';
   const requireLogin = (msg) => {
     triggerToast(msg);
     setAuthMode('login');
@@ -1129,6 +1130,7 @@ export default function DashboardPageV7() {
       );
     } catch (error) {
       console.error('요약 다시 생성 실패:', error);
+      if (error?.status === 401) return requireLogin(LOGIN_EXPIRED);   // 게시판과 같은 안내 (2026-11-12)
       triggerToast('AI 요약 다시 생성에 실패했습니다. 잠시 뒤 다시 시도해 주세요.');
     } finally {
       setRegenerating(false);
@@ -1158,6 +1160,7 @@ export default function DashboardPageV7() {
       return true;
     } catch (error) {
       console.error('관심종목 등록 실패:', error);
+      if (error?.status === 401) return requireLogin(LOGIN_EXPIRED);   // 게시판과 같은 안내 (2026-11-12)
       triggerToast('관심종목 등록에 실패했습니다.');
       return false;
     }
@@ -1177,6 +1180,7 @@ export default function DashboardPageV7() {
       triggerToast(`☆ ${stock?.name ?? code} 관심종목에서 삭제했습니다.`);
     } catch (error) {
       console.error('관심종목 삭제 실패:', error);
+      if (error?.status === 401) return requireLogin(LOGIN_EXPIRED);   // 게시판과 같은 안내 (2026-11-12)
       triggerToast('관심종목 삭제에 실패했습니다.');
     }
   };
@@ -1296,7 +1300,7 @@ export default function DashboardPageV7() {
   const handleBoardError = (err, action) => {
     console.error(`종목토론 ${action} 실패:`, err);
     if (err?.status === 401) {
-      requireLogin('🔒 로그인이 만료되었습니다. 다시 로그인해 주세요.');
+      requireLogin(LOGIN_EXPIRED);
       return;
     }
     triggerToast(err?.message ? `${action}하지 못했습니다: ${err.message}` : `${action}하지 못했습니다.`);
