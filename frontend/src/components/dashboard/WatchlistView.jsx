@@ -1,7 +1,7 @@
 // V7 대시보드에서 나눈 화면 (2026-11-11): 관심 종목. 동작은 나누기 전과 같음
 // 상태와 처리 함수는 DashboardPageV7 이 갖고, 이 화면은 받은 값으로 그리기만 함
 import { ARTICLE_PERIODS, CHANNEL_FILTERS } from './constants';
-import { countSentiments, sentimentChips } from './utils';
+import { sentimentChips } from './utils';
 import { QuotePrice, QuoteRate } from './Badges';
 import { Pagination } from './Pagination';
 import { ArticleList } from './ArticleList';
@@ -43,6 +43,7 @@ export function WatchlistView(props) {
     watchAddQuery,
     watchlistArticlesPage,
     watchlistFeedArticles,
+    watchSentimentCounts,
     watchlistFeedRef,
     watchlistStocks,
   } = props;
@@ -74,7 +75,6 @@ export function WatchlistView(props) {
     );
   }
 
-  const watchSentimentCounts = countSentiments(watchlistFeedArticles);
 
   let watchActiveSubCount = 0;
   if (articlePeriod !== 'ALL') watchActiveSubCount += 1;

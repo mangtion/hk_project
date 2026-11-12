@@ -15,31 +15,6 @@ export const STOCK_TABS = [
   { key: 'board', icon: '🗣️', label: '종목 토론' },
 ];
 
-// 상단 시장 지수 3단 요약 데이터 (복원)
-export const MARKET_INDICES_DATA = [
-  {
-    key: 'KOSPI',
-    name: '코스피',
-    value: '-',
-    changeText: '시세 연동 전',
-    tone: 'neu',
-  },
-  {
-    key: 'KOSDAQ',
-    name: '코스닥',
-    value: '-',
-    changeText: '시세 연동 전',
-    tone: 'neu',
-  },
-  {
-    key: 'USD_KRW',
-    name: '원/달러',
-    value: '-',
-    changeText: '시세 연동 전',
-    tone: 'neu',
-  },
-];
-
 export const TREND_PERIODS = [
   { key: 'today', label: '오늘 (1시간)' },
   { key: '7d', label: '7일 (1일)' },

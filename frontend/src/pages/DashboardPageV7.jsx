@@ -38,6 +38,8 @@ import {
   fetchNewsPages,
   serverChannel,
   serverSentiment,
+  serverPeriod,
+  countSentiments,
   matchesChannel,
   isMainFor,
   sortArticles,
@@ -69,7 +71,6 @@ export default function DashboardPageV7() {
   const [onlyMainRole, setOnlyMainRole] = useState(false);
   const [articleSort, setArticleSort] = useState('latest');
   const [onlyWatchlistArticles, setOnlyWatchlistArticles] = useState(false);
-  const [expandedSummaryBox, setExpandedSummaryBox] = useState({ news: false });
 
   // 화면에 나온 종목 { 종목코드: 종목 } — 가짜 종목 목록 없이, API가 알려 준 종목만 모음
   // (이슈 순위·관심 종목·검색 결과·글의 연결 종목·종목 하나 조회). 값은 서버가 준 것만, 없으면 비워 둠
@@ -210,13 +211,15 @@ export default function DashboardPageV7() {
   const sentimentParam = serverSentiment(sentimentFilter);
   // 뉴스·공시 버튼도 서버에서 거름 (뉴스만 고르면 뉴스 100건). 전체일 때만 뉴스가 찰 때까지 여러 쪽을 받음
   const channelParam = serverChannel(channelFilter);
+  // 기간(오늘·7일·30일)도 서버에서 거름 (받아 둔 최근 글 안에서만 자르면 30일을 골라도 최근 며칠 치만 나옴, 2026-11-12)
+  const periodParam = serverPeriod(articlePeriod);
 
   useEffect(() => {
     const controller = new AbortController();
     fetchNewsPages(
       (page, size) =>
         articleApi.list(
-          { source: 'NEWS', page, size, sentiment: sentimentParam, channel: channelParam },
+          { source: 'NEWS', page, size, sentiment: sentimentParam, channel: channelParam, period: periodParam },
           { signal: controller.signal }
         ),
       { maxPages: channelParam ? 1 : 3 }
@@ -239,7 +242,7 @@ export default function DashboardPageV7() {
         }
       });
     return () => controller.abort();
-  }, [articlesTick, sentimentParam, channelParam, mergeArticles, markFeed]);
+  }, [articlesTick, sentimentParam, channelParam, periodParam, mergeArticles, markFeed]);
 
   // 홈 검색: 글자 칠 때마다 부르지 않게 0.3초 기다렸다가 서버에서 찾음 (제목·요약·키워드). 서버 검색어는 50자까지
   const homeQuery = feedLocalQuery.trim().slice(0, 50);
@@ -252,7 +255,7 @@ export default function DashboardPageV7() {
     const timer = setTimeout(() => {
       articleApi
         .list(
-          { source: 'NEWS', page: 1, size: 100, q: homeQuery, sentiment: sentimentParam, channel: channelParam },
+          { source: 'NEWS', page: 1, size: 100, q: homeQuery, sentiment: sentimentParam, channel: channelParam, period: periodParam },
           { signal: controller.signal }
         )
         .then((res) => {
@@ -273,7 +276,7 @@ export default function DashboardPageV7() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [homeQuery, sentimentParam, channelParam, articlesTick, mergeArticles, markFeed]);
+  }, [homeQuery, sentimentParam, channelParam, periodParam, articlesTick, mergeArticles, markFeed]);
   const homeSearchPending = Boolean(homeQuery) && homeHits?.q !== homeQuery;
   const homeHitIds = useMemo(() => new Set((homeHits?.articles || []).map((art) => art.id)), [homeHits]);
   const homePool = useMemo(() => {
@@ -467,9 +470,6 @@ export default function DashboardPageV7() {
   const stockFeedRef = useRef(null);
   const watchlistFeedRef = useRef(null);
 
-  const [findIdEmail, setFindIdEmail] = useState('');
-  const [findPwUsername, setFindPwUsername] = useState('');
-  const [findPwEmail, setFindPwEmail] = useState('');
 
   // 데이터 상태: 마지막 뉴스·SNS 수집, 요약 시각 (GET /api/status, 1분마다)
   const status = useApi((signal) => statusApi.get({ signal }), [], { refreshMs: 60_000 });
@@ -620,38 +620,6 @@ export default function DashboardPageV7() {
     if (watchlistFeedRef.current) {
       watchlistFeedRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  };
-
-  const handleFindIdSubmit = (e) => {
-    e.preventDefault();
-    const email = findIdEmail.trim();
-    if (!email) {
-      setAuthError('이메일을 입력해 주세요.');
-      return;
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      setAuthError('올바른 이메일 형식을 입력해 주세요.');
-      return;
-    }
-    setAuthError('');
-    triggerToast('ℹ️ 아이디 찾기는 현재 준비 중인 기능입니다.');
-  };
-
-  const handleFindPwSubmit = (e) => {
-    e.preventDefault();
-    const username = findPwUsername.trim();
-    const email = findPwEmail.trim();
-    if (!username) {
-      setAuthError('아이디를 입력해 주세요.');
-      return;
-    }
-    if (!email) {
-      setAuthError('이메일을 입력해 주세요.');
-      return;
-    }
-    setAuthError('');
-    triggerToast('ℹ️ 비밀번호 재설정 링크 발송은 현재 준비 중인 기능입니다.');
   };
 
   useEffect(() => {
@@ -928,24 +896,37 @@ export default function DashboardPageV7() {
     [todayMentions.data]
   );
 
-  // 홈: 뉴스·공시 최신순 (SNS 글은 1차 화면에서 뺌)
-  const homeFeedArticles = useMemo(
+  // 홈: 뉴스·공시 최신순 (SNS 글은 1차 화면에서 뺌). 감성으로 거르기 전 목록 → 감성 칩 숫자를 셈
+  const homeBaseArticles = useMemo(
     () =>
-      sortArticles(
-        homePool
-          .filter((art) => art.sourceType !== 'SNS')
-          .filter((art) => matchesChannel(art, channelFilter))
-          .filter((art) => matchesSentiment(art, sentimentFilter))
-          .filter((art) => {
-            if (!onlyWatchlistArticles) return true;
-            return art.relatedStocks.some((r) => watchlistCodes.includes(r.code));
-          })
-          .filter((art) => articlePeriod === 'ALL' || art.daysAgo <= Number(articlePeriod)),
-        'latest',
-        []
-      ),
-    [homePool, channelFilter, sentimentFilter, onlyWatchlistArticles, watchlistCodes, articlePeriod]
+      homePool
+        .filter((art) => art.sourceType !== 'SNS')
+        .filter((art) => matchesChannel(art, channelFilter))
+        .filter((art) => {
+          if (!onlyWatchlistArticles) return true;
+          return art.relatedStocks.some((r) => watchlistCodes.includes(r.code));
+        })
+        .filter((art) => articlePeriod === 'ALL' || art.daysAgo <= Number(articlePeriod)),
+    [homePool, channelFilter, onlyWatchlistArticles, watchlistCodes, articlePeriod]
   );
+  const homeFeedArticles = useMemo(
+    () => sortArticles(homeBaseArticles.filter((art) => matchesSentiment(art, sentimentFilter)), 'latest', []),
+    [homeBaseArticles, sentimentFilter]
+  );
+  // 감성 칩을 누르면 홈은 그 감성 글만 서버에서 받으므로, 다른 칩 숫자가 0 이 되지 않게 "전체"일 때 센 숫자를 기억해 둠 (2026-11-12)
+  const homeCountsRef = useRef(null);
+  const homeSentimentCounts = useMemo(() => {
+    const counts = {
+      ...countSentiments(homeBaseArticles),
+      news: homeBaseArticles.filter((a) => !a.isDisclosure).length,
+      disclosure: homeBaseArticles.filter((a) => a.isDisclosure).length,
+    };
+    if (sentimentFilter === 'ALL') {
+      if (counts.total > 0) homeCountsRef.current = counts;   // 받기 전 빈 숫자는 기억하지 않음
+      return counts;
+    }
+    return homeCountsRef.current ?? counts;
+  }, [homeBaseArticles, sentimentFilter]);
 
   useEffect(() => {
     if (activeNav !== 'stock' || stockViewMode !== 'detail' || stockTab !== 'news') {
@@ -956,7 +937,7 @@ export default function DashboardPageV7() {
     // 이 종목의 뉴스·공시 최근 100건 (API 한 번에 받을 수 있는 최대) → 공용 글 목록에 합침
     articleApi
       .list(
-        { stockCode: selectedStockCode, source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam },
+        { stockCode: selectedStockCode, source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam, period: periodParam },
         { signal: controller.signal }
       )
       .then((res) => {
@@ -971,7 +952,7 @@ export default function DashboardPageV7() {
       });
 
     return () => controller.abort();
-  }, [activeNav, stockViewMode, stockTab, selectedStockCode, sentimentParam, articlesTick, mergeArticles, markFeed]);
+  }, [activeNav, stockViewMode, stockTab, selectedStockCode, sentimentParam, periodParam, articlesTick, mergeArticles, markFeed]);
 
   // 종목 화면 뉴스·공시: "이 종목이 주인공인 글만", 정렬은 최신순 / 주인공 먼저
   const stockFeedArticles = useMemo(
@@ -1019,7 +1000,7 @@ export default function DashboardPageV7() {
     const controller = new AbortController();
     watchlistApi
       .articles(
-        { source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam, channel: channelParam },
+        { source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam, channel: channelParam, period: periodParam },
         { signal: controller.signal }
       )
       .then((res) => {
@@ -1033,24 +1014,30 @@ export default function DashboardPageV7() {
         }
       });
     return () => controller.abort();
-  }, [activeNav, user, watchlistCodes, sentimentParam, channelParam, articlesTick, mergeArticles, markFeed]);
+  }, [activeNav, user, watchlistCodes, sentimentParam, channelParam, periodParam, articlesTick, mergeArticles, markFeed]);
 
   // 관심 종목 화면: "관심 종목이 주인공인 글만", 정렬은 최신순 / 주인공 먼저
+  // 관심 종목 글은 공용 목록(받아 둔 글 전부)에서 거름 → 감성으로 거르기 전 목록으로 칩 숫자를 셈
+  const watchlistBaseArticles = useMemo(
+    () =>
+      allArticles
+        .filter((art) => art.sourceType !== 'SNS')
+        .filter((art) => art.relatedStocks.some((r) => watchlistCodes.includes(r.code)))
+        .filter((art) => matchesChannel(art, channelFilter))
+        .filter((art) => articlePeriod === 'ALL' || art.daysAgo <= Number(articlePeriod))
+        .filter((art) => !onlyMainRole || isMainFor(art, watchlistCodes)),
+    [allArticles, watchlistCodes, channelFilter, articlePeriod, onlyMainRole]
+  );
   const watchlistFeedArticles = useMemo(
     () =>
       sortArticles(
-        allArticles
-          .filter((art) => art.sourceType !== 'SNS')
-          .filter((art) => art.relatedStocks.some((r) => watchlistCodes.includes(r.code)))
-          .filter((art) => matchesChannel(art, channelFilter))
-          .filter((art) => matchesSentiment(art, sentimentFilter))
-          .filter((art) => articlePeriod === 'ALL' || art.daysAgo <= Number(articlePeriod))
-          .filter((art) => !onlyMainRole || isMainFor(art, watchlistCodes)),
+        watchlistBaseArticles.filter((art) => matchesSentiment(art, sentimentFilter)),
         articleSort,
         watchlistCodes
       ),
-    [allArticles, watchlistCodes, channelFilter, sentimentFilter, articlePeriod, onlyMainRole, articleSort]
+    [watchlistBaseArticles, sentimentFilter, articleSort, watchlistCodes]
   );
+  const watchSentimentCounts = useMemo(() => countSentiments(watchlistBaseArticles), [watchlistBaseArticles]);
 
   // 종목 탐색: 검색어가 있으면 종목 검색 API(2,655종목 전체), 없으면 오늘의 이슈 종목
   const stockListSearch = useApi(
@@ -1248,12 +1235,13 @@ export default function DashboardPageV7() {
     try {
       setAuthError('');
       if (authMode === 'signup') {
-        if (id.length < 3 || id.length > 20) {
-          setAuthError('아이디는 3~20자로 입력해 주세요.');
+        // 서버(SignupRequest)와 같은 규칙 (2026-11-12. 전에는 3자·4자도 통과시켜 서버에서 막히면 이유를 몰랐음)
+        if (!/^[a-z0-9]{4,20}$/.test(id)) {
+          setAuthError('아이디는 영문 소문자와 숫자 4~20자입니다.');
           return;
         }
-        if (pw.length < 4) {
-          setAuthError('비밀번호는 4자 이상으로 입력해 주세요.');
+        if (pw.length < 8 || pw.length > 64) {
+          setAuthError('비밀번호는 8~64자입니다.');
           return;
         }
         if (pw !== authForm.passwordConfirm) {
@@ -1280,10 +1268,13 @@ export default function DashboardPageV7() {
       triggerToast(`👋 환영합니다, ${id}님!`);
     } catch (error) {
       console.error('인증 API 오류:', error);
+      // 서버가 알려 준 이유가 있으면 그대로 (예: "이미 사용 중인 아이디입니다"). 연결이 안 되면 일반 문구
       setAuthError(
-        authMode === 'signup'
-          ? '회원가입 또는 로그인에 실패했습니다. 입력 정보와 서버 상태를 확인해 주세요.'
-          : '로그인에 실패했습니다. 아이디와 비밀번호를 확인해 주세요.'
+        error?.status && error.message
+          ? error.message
+          : authMode === 'signup'
+            ? '회원가입에 실패했습니다. 잠시 뒤 다시 시도해 주세요.'
+            : '로그인에 실패했습니다. 아이디와 비밀번호를 확인해 주세요.'
       );
     }
   };
@@ -1371,8 +1362,6 @@ export default function DashboardPageV7() {
     allStocks,
     allArticles,
     liveQuotes,
-    regenerating,
-    onRegenerateSummary: handleRegenerateSummary,
     showComments: true,
     preferredStockCode: selectedStockCode,
     commentsByStock,
@@ -1720,6 +1709,7 @@ export default function DashboardPageV7() {
               handleSwitchNav={handleSwitchNav}
               handleWatchAddSubmit={handleWatchAddSubmit}
               homeFeedArticles={homeFeedArticles}
+              homeSentimentCounts={homeSentimentCounts}
               homeFeedRef={homeFeedRef}
               homePage={homePage}
               homeRankedStocks={homeRankedStocks}
@@ -1762,7 +1752,6 @@ export default function DashboardPageV7() {
               currentSummary={currentSummary}
               issueDay={issueDay}
               detailSharedProps={detailSharedProps}
-              expandedSummaryBox={expandedSummaryBox}
               feedBooted={feedBooted}
               filteredStockList={filteredStockList}
               handleRegenerateSummary={handleRegenerateSummary}
@@ -1783,7 +1772,6 @@ export default function DashboardPageV7() {
               sentimentFilter={sentimentFilter}
               setArticlePeriod={setArticlePeriod}
               setArticleSort={setArticleSort}
-              setExpandedSummaryBox={setExpandedSummaryBox}
               setIsFilterExpanded={setIsFilterExpanded}
               setOnlyMainRole={setOnlyMainRole}
               setSelectedArticleId={setSelectedArticleId}
@@ -1844,6 +1832,7 @@ export default function DashboardPageV7() {
               watchAddQuery={watchAddQuery}
               watchlistArticlesPage={watchlistArticlesPage}
               watchlistFeedArticles={watchlistFeedArticles}
+              watchSentimentCounts={watchSentimentCounts}
               watchlistFeedRef={watchlistFeedRef}
               watchlistStocks={watchlistStocks}
             />
@@ -1940,13 +1929,7 @@ export default function DashboardPageV7() {
           >
             <div className="card-header">
               <h3 id="auth-modal-title" className="card-title">
-                {authMode === 'login'
-                  ? '🔐 로그인'
-                  : authMode === 'signup'
-                    ? '✨ 회원가입'
-                    : authMode === 'findId'
-                      ? '🔍 아이디 찾기'
-                      : '🔑 비밀번호 재설정'}
+                {authMode === 'signup' ? '✨ 회원가입' : '🔐 로그인'}
               </h3>
               <button
                 type="button"
@@ -1988,11 +1971,7 @@ export default function DashboardPageV7() {
             )}
 
             <p className="card-caption">
-              {authMode === 'login' || authMode === 'signup'
-                ? '대시보드 조회는 로그인 없이 가능하며, 관심종목 저장 및 종목토론 작성·공감 시 로그인이 필요합니다.'
-                : authMode === 'findId'
-                  ? '가입 시 등록한 이메일 주소를 입력하시면 아이디를 안내해 드립니다.'
-                  : '가입하신 아이디와 등록된 이메일 주소를 입력하시면 비밀번호 재설정 링크를 발송해 드립니다.'}
+              대시보드 조회는 로그인 없이 가능하며, 관심종목 저장 및 종목토론 작성·공감 시 로그인이 필요합니다.
             </p>
 
             {authError && (
@@ -2006,7 +1985,7 @@ export default function DashboardPageV7() {
                 <input
                   type="text"
                   className="watch-inline-input"
-                  placeholder="아이디 (예: tester01)"
+                  placeholder="아이디 (영문 소문자·숫자 4~20자)"
                   aria-label="아이디"
                   value={authForm.username}
                   onChange={(e) => setAuthForm({ ...authForm, username: e.target.value })}
@@ -2047,109 +2026,9 @@ export default function DashboardPageV7() {
                   </button>
                 </div>
 
-                {authMode === 'login' && (
-                  <div className="auth-find-links">
-                    <button
-                      type="button"
-                      className="auth-link-btn"
-                      onClick={() => {
-                        setAuthMode('findId');
-                        setAuthError('');
-                        setFindIdEmail('');
-                      }}
-                    >
-                      아이디 찾기
-                    </button>
-                    <span className="auth-link-divider">·</span>
-                    <button
-                      type="button"
-                      className="auth-link-btn"
-                      onClick={() => {
-                        setAuthMode('findPw');
-                        setAuthError('');
-                        setFindPwUsername('');
-                        setFindPwEmail('');
-                      }}
-                    >
-                      비밀번호 찾기
-                    </button>
-                  </div>
-                )}
               </form>
             )}
 
-            {authMode === 'findId' && (
-              <form className="comment-form" onSubmit={handleFindIdSubmit}>
-                <input
-                  type="email"
-                  className="watch-inline-input"
-                  placeholder="가입 시 등록한 이메일 주소 (예: user@example.com)"
-                  aria-label="가입 이메일 주소"
-                  value={findIdEmail}
-                  onChange={(e) => {
-                    setFindIdEmail(e.target.value);
-                    if (authError) setAuthError('');
-                  }}
-                />
-                <div className="comment-form-footer">
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    onClick={() => {
-                      setAuthMode('login');
-                      setAuthError('');
-                    }}
-                  >
-                    ← 로그인으로
-                  </button>
-                  <button type="submit" className="btn-primary">
-                    아이디 찾기
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {authMode === 'findPw' && (
-              <form className="comment-form" onSubmit={handleFindPwSubmit}>
-                <input
-                  type="text"
-                  className="watch-inline-input"
-                  placeholder="아이디 (예: tester01)"
-                  aria-label="아이디"
-                  value={findPwUsername}
-                  onChange={(e) => {
-                    setFindPwUsername(e.target.value);
-                    if (authError) setAuthError('');
-                  }}
-                />
-                <input
-                  type="email"
-                  className="watch-inline-input"
-                  placeholder="가입 시 등록한 이메일 주소 (예: user@example.com)"
-                  aria-label="가입 이메일 주소"
-                  value={findPwEmail}
-                  onChange={(e) => {
-                    setFindPwEmail(e.target.value);
-                    if (authError) setAuthError('');
-                  }}
-                />
-                <div className="comment-form-footer">
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    onClick={() => {
-                      setAuthMode('login');
-                      setAuthError('');
-                    }}
-                  >
-                    ← 로그인으로
-                  </button>
-                  <button type="submit" className="btn-primary">
-                    재설정 링크 보내기
-                  </button>
-                </div>
-              </form>
-            )}
           </div>
         </div>
       )}

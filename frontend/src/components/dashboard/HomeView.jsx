@@ -1,8 +1,8 @@
 // V7 대시보드에서 나눈 화면 (2026-11-11): 홈: 글 목록·오늘의 이슈 종목. 동작은 나누기 전과 같음
 // 상태와 처리 함수는 DashboardPageV7 이 갖고, 이 화면은 받은 값으로 그리기만 함
 import { SENTIMENT_NONE_LABEL } from '../../api/adapters';
-import { MARKET_INDICES_DATA, ARTICLE_PERIODS, CHANNEL_FILTERS } from './constants';
-import { countSentiments, sentimentChips } from './utils';
+import { ARTICLE_PERIODS, CHANNEL_FILTERS } from './constants';
+import { sentimentChips } from './utils';
 import { QuotePrice, QuoteRate, AiNote } from './Badges';
 import { Pagination } from './Pagination';
 import { ArticleList } from './ArticleList';
@@ -22,6 +22,7 @@ export function HomeView(props) {
     handleSwitchNav,
     handleWatchAddSubmit,
     homeFeedArticles,
+    homeSentimentCounts,
     homeFeedRef,
     homeHitIds,
     homeSearchPending,
@@ -54,13 +55,8 @@ export function HomeView(props) {
     watchAddQuery,
     watchlistStocks,
   } = props;
-  // 감성 칩·오늘의 소식 요약 숫자 (판단 보류 = 감성을 판단하지 않은 글은 중립에 섞지 않고 따로 셈)
-  const homeSentimentCounts = countSentiments(homeFeedArticles);
 
-  const homeChannelCounts = {
-    news: homeFeedArticles.filter((a) => !a.isDisclosure).length,
-    disclosure: homeFeedArticles.filter((a) => a.isDisclosure).length,
-  };
+  const homeChannelCounts = { news: homeSentimentCounts.news, disclosure: homeSentimentCounts.disclosure };
 
   let homeActiveSubFilterCount = 0;
   if (articlePeriod !== 'ALL') homeActiveSubFilterCount += 1;
@@ -99,23 +95,6 @@ export function HomeView(props) {
 
   return (
     <div className="wrapper">
-      <section className="market-ticker-bar" aria-label="시장 지표 티커 바">
-        <div className="ticker-label">
-          <span className="live-dot" aria-hidden="true" />
-          <span>시장 지표</span>
-        </div>
-        <div className="ticker-items">
-          {MARKET_INDICES_DATA.map((idxItem) => (
-            <div key={idxItem.key} className="ticker-item">
-              <span className="ticker-name">{idxItem.name}</span>
-              <span className="ticker-value num">{idxItem.value}</span>
-              <span className="ticker-tag">{idxItem.changeText}</span>
-            </div>
-          ))}
-        </div>
-        <div className="ticker-notice">※ KIS Open API 연동 준비 중 (시세 대기)</div>
-      </section>
-
       {/* [V7] A1: 상단 별도 필터 바를 제거하고 목록 카드 안으로 통합 */}
 
       <div className="split-layout">

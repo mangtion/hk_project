@@ -1,6 +1,6 @@
 // V7 대시보드에서 나눈 파일 (2026-11-11). 동작은 나누기 전과 같음
 import { SENTIMENT_NONE_LABEL } from '../../api/adapters';
-import { COMMENT_TAGS, COMMENT_TAG_PATTERN, SENTIMENT_KEYS } from './constants';
+import { COMMENT_TAGS, COMMENT_TAG_PATTERN, PERIOD_PARAM, SENTIMENT_KEYS } from './constants';
 
 export const sentimentKeyOf = (sentiment) => {
   const norm = sentiment ? String(sentiment).toUpperCase().trim() : '';
@@ -11,6 +11,9 @@ export const matchesSentiment = (art, filter) => filter === 'ALL' || sentimentKe
 
 /** 감성 칩 → 서버 조건 (NONE = 판단 보류, 2026-11-11 백엔드에 추가). 전체는 조건 없음 */
 export const serverSentiment = (filter) => (SENTIMENT_KEYS.includes(filter) || filter === 'NONE' ? filter : undefined);
+
+/** 기간 버튼(오늘·7일·30일) → 서버 조건 (today·7d·30d). 전체 기간은 조건 없음 */
+export const serverPeriod = (period) => PERIOD_PARAM[period];
 
 /** 뉴스·공시 버튼 → 서버 조건 (NEWS·DISCLOSURE). 전체는 조건 없음 */
 export const serverChannel = (filter) => (filter === 'NEWS' || filter === 'DISCLOSURE' ? filter : undefined);

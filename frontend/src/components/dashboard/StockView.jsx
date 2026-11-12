@@ -20,7 +20,6 @@ export function StockView(props) {
     currentSummary,
     issueDay,
     detailSharedProps,
-    expandedSummaryBox,
     feedErrors,
     retryFeeds,
     feedBooted,
@@ -43,7 +42,6 @@ export function StockView(props) {
     sentimentFilter,
     setArticlePeriod,
     setArticleSort,
-    setExpandedSummaryBox,
     setIsFilterExpanded,
     setOnlyMainRole,
     setSelectedArticleId,
@@ -361,31 +359,6 @@ export function StockView(props) {
               <AiNote />
             </div>
 
-            <div className="summary-compare-grid single">
-              <div className="summary-compare-box">
-                <div className="summary-compare-head">
-                  <span className="source-pill news">📰 당일 뉴스·공시 핵심 요약</span>
-                  <button
-                    type="button"
-                    className="more-link"
-                    onClick={() => setStockTab('news')}
-                  >
-                    뉴스·공시 모아보기 ({todayCounts.news}건) &gt;
-                  </button>
-                </div>
-                <p className={expandedSummaryBox.news ? 'summary-text-expanded' : 'summary-text-clamped'}>
-                  {currentSummary.newsSummary || '당일 뉴스 요약 준비 중입니다.'}
-                </p>
-                <button
-                  type="button"
-                  className="more-link summary-expand-btn"
-                  onClick={() => setExpandedSummaryBox((prev) => ({ ...prev, news: !prev.news }))}
-                >
-                  {expandedSummaryBox.news ? '접기 ▲' : '더 보기 ▼'}
-                </button>
-              </div>
-
-            </div>
           </div>
 
           <StockPriceChart
