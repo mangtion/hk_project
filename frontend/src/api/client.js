@@ -58,15 +58,33 @@ function toQuery(params = {}) {
   return text ? `?${text}` : '';
 }
 
-async function request(method, path, { params, body, signal } = {}) {
+// 서버가 답 없이 멈추면 끝없이 기다리지 않게 (2026-11-13). 다시 생성(LLM)은 백엔드가 AI 서버를 30초까지 기다려서 따로 길게
+export const TIMEOUT_MS = 15_000;
+const TIMEOUT_MESSAGE = '서버 응답이 늦습니다. 잠시 후 다시 시도해 주세요.';
+
+/** 부른 쪽 signal(화면을 떠나면 취소)과 시간 제한을 합침. 부른 쪽 취소는 그대로 AbortError (화면들이 무시함) */
+function withTimeout(signal, ms) {
+  if (!ms || typeof AbortSignal.timeout !== 'function') return signal;
+  const timeout = AbortSignal.timeout(ms);
+  if (!signal) return timeout;
+  return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal;
+}
+
+async function request(method, path, { params, body, signal, timeoutMs = TIMEOUT_MS } = {}) {
   const headers = { Accept: 'application/json' };
   const token = tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
-  const init = { method, headers, signal };
+  const init = { method, headers, signal: withTimeout(signal, timeoutMs) };
   if (body !== undefined) init.body = JSON.stringify(body);
-  const res = await fetch(`${BASE_URL}${path}${toQuery(params)}`, init);
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}${path}${toQuery(params)}`, init);
+  } catch (err) {
+    if (err?.name === 'TimeoutError') throw new ApiError(0, 'TIMEOUT', TIMEOUT_MESSAGE);
+    throw err;
+  }
 
   // 만료·위조 토큰이면 로그인이 필요 없는 API도 401 → 토큰을 지우고 알림 (docs/api.md 2절)
   if (res.status === 401) tokenStore.clear();

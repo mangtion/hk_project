@@ -403,6 +403,8 @@ textarea:focus-visible,
     z-index: 200;
     max-height: 380px;
     overflow-y: auto;
+    /* 검색창이 좁으면 글자가 한 자씩 꺾였음 (11/13) → 검색창보다 넓게, 화면 밖으로는 안 나가게 */
+    min-width: min(440px, calc(100vw - 32px));
     padding: 10px;
     text-align: left;
     animation: dropdownFadeIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
@@ -4515,4 +4517,14 @@ textarea:focus-visible,
 }
 .app-shell.dark-mode .news-dot {
     background: #60a5fa;
+}
+
+/* 좁은 화면: 검색창이 화면 오른쪽에 있어 왼쪽 기준으로 넓히면 밖으로 나감 (11/13, 375px 에서 167~510) → 오른쪽 기준 */
+@media (max-width: 768px) {
+    .autocomplete-dropdown {
+        left: auto;
+        right: 0;
+        width: min(440px, calc(100vw - 48px));
+        min-width: 0;
+    }
 }
