@@ -5,6 +5,7 @@ import { sourceLabelOf, quoteBasisText } from './utils';
 import { CONTEXT_TIP } from './constants';
 import { QuotePrice, QuoteRate, JudgeBadge, missingSummaryText, AiNote, ArticleInfoBadges, RoleBadge } from './Badges';
 import { StockComments } from './StockComments';
+import { LinkFeedback } from './LinkFeedback';
 
 // 우측 글 상세 패널
 export function ArticleDetail({
@@ -290,6 +291,7 @@ export function ArticleDetail({
                       <strong>:</strong> {rel.evidence.trim()}
                     </div>
                   )}
+                  <LinkFeedback key={`${article.id}-${rel.code}`} articleId={article.id} rel={rel} user={user} onRequireLogin={onRequireLogin} />
                 </div>
               ))}
             </div>

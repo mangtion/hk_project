@@ -25,6 +25,7 @@ import {
   collectStaleMinutes,
 } from '../api/adapters';
 import { useApi } from '../hooks/useApi';
+import { buildSearch, readUrlState } from '../hooks/urlState';
 import {
   useDarkMode,
   useNavCollapsed,
@@ -63,10 +64,12 @@ import '../styles/dashboardV7.css';
 
 export default function DashboardPageV7() {
   // 💡 [수정 포인트] 에러 방지를 위해 컴포넌트 최상단에 상태 변수들을 먼저 선언합니다.
-  const [selectedStockCode, setSelectedStockCode] = useState('005930');
-  const [activeNav, setActiveNav] = useState('home');
-  const [stockViewMode, setStockViewMode] = useState('detail');
-  const [stockTab, setStockTab] = useState('summary');
+  // 첫 화면은 주소에서 (링크 공유·즐겨찾기, 2026-11-13). 주소가 없으면 예전과 같은 기본 화면
+  const [urlInit] = useState(() => readUrlState(window.location.search));
+  const [selectedStockCode, setSelectedStockCode] = useState(urlInit.selectedStockCode || '005930');
+  const [activeNav, setActiveNav] = useState(urlInit.activeNav);
+  const [stockViewMode, setStockViewMode] = useState(urlInit.stockViewMode);
+  const [stockTab, setStockTab] = useState(urlInit.stockTab);
   const [searchQuery, setSearchQuery] = useState('');
   const [feedLocalQuery, setFeedLocalQuery] = useState('');
   const [homePage, setHomePage] = useState(1);
@@ -336,7 +339,41 @@ export default function DashboardPageV7() {
     };
   }, [selectedStockCode, watchlistCodes, issueTopCodes]);
 
-  const [selectedArticleId, setSelectedArticleId] = useState(null);
+  const [selectedArticleId, setSelectedArticleId] = useState(urlInit.selectedArticleId);
+
+  // 탭 제목: 종목 화면이면 종목 이름 (즐겨찾기·탭 여러 개일 때 구분)
+  const titleStockName = activeNav === 'stock' && stockViewMode !== 'list' ? selectedStock?.name : null;
+  useEffect(() => {
+    const page = { watchlist: '관심 종목', stock: stockViewMode === 'list' ? '종목 탐색' : null }[activeNav];
+    const head = titleStockName ? `${titleStockName}(${selectedStockCode})` : page;
+    document.title = head ? `${head} · StockNews AI` : 'StockNews AI · 뉴스·공시 × 종목';
+  }, [activeNav, stockViewMode, titleStockName, selectedStockCode]);
+
+  // 화면이 바뀌면 주소도 바꿈 (뒤로 가기 한 칸 = 화면 이동 한 번). 처음 한 번은 바꿔치기만 (기록을 늘리지 않게)
+  const urlReady = useRef(false);
+  useEffect(() => {
+    const search = buildSearch({ activeNav, selectedStockCode, stockViewMode, stockTab, selectedArticleId });
+    if (search !== window.location.search) {
+      const url = `${window.location.pathname}${search}${window.location.hash}`;
+      if (urlReady.current) window.history.pushState(null, '', url);
+      else window.history.replaceState(null, '', url);
+    }
+    urlReady.current = true;
+  }, [activeNav, selectedStockCode, stockViewMode, stockTab, selectedArticleId]);
+
+  // 뒤로·앞으로 가기: 주소를 읽어 화면을 맞춤 (주소가 이미 같으므로 위 효과가 다시 기록하지 않음)
+  useEffect(() => {
+    const onPop = () => {
+      const st = readUrlState(window.location.search);
+      setActiveNav(st.activeNav);
+      if (st.selectedStockCode) setSelectedStockCode(st.selectedStockCode);
+      setStockViewMode(st.stockViewMode);
+      setStockTab(st.stockTab);
+      setSelectedArticleId(st.selectedArticleId);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const [articleDetails, setArticleDetails] = useState({});
 
   useEffect(() => {

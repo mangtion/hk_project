@@ -34,6 +34,7 @@ public class SecurityConfig {
             "/api/stocks/*/summary",   // 종합 요약 다시 생성 (LLM 비용이 나가서 로그인한 사람만)
             "/api/posts/*/comments",
             "/api/posts/*/like",
+            "/api/articles/*/stocks/*/feedback",   // 연결이 틀렸어요 (2026-11-13)
     };
     private static final String[] AUTHENTICATED_DELETE_PATHS = {
             "/api/posts/*",

@@ -49,6 +49,7 @@ function answer(method, url) {
   }
   if ((m = p.match(/^\/api\/articles\/(\d+)$/))) return [200, ARTICLES[(+m[1] - 1) % ARTICLES.length]];
   if (p === '/api/search') return [200, { stocks: list([st(0)]), articles: list(ARTICLES.slice(0, 3)) }];
+  if (/^\/api\/articles\/\d+\/stocks\/\w+\/feedback$/.test(p) && method === 'POST') return [204, null];
   if (p === '/api/auth/login' && method === 'POST') return [200, { accessToken: 'tok', tokenType: 'Bearer', expiresIn: 3600 }];
   if (p === '/api/auth/me') return [200, { userId: 1, loginId: 'tester', role: 'USER' }];
   if (p === '/api/watchlist') return [200, list([0, 2].map((i) => ({ ...st(i), addedAt: T, todayArticleCount: 3, lastMatchedAt: T })))];
@@ -64,6 +65,7 @@ export function installFakeApi() {
     const method = init.method || 'GET';
     calls.push(`${method} ${url.pathname}`);
     const [status, body] = answer(method, url);
+    if (status === 204) return new Response(null, { status }); // 204 는 본문을 가질 수 없음
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   };
   // jsdom 에 없는 브라우저 기능

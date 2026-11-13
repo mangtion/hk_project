@@ -59,6 +59,12 @@ export const watchlistApi = {
   remove: (stockCode) => apiDelete(`/api/watchlist/${stockCode}`),
 };
 
+/** "연결이 틀렸어요" (로그인 필요, 2026-11-13). kind: WRONG_STOCK | WRONG_SENTIMENT */
+export const feedbackApi = {
+  report: (articleId, stockCode, kind) =>
+    apiPost(`/api/articles/${encodeURIComponent(articleId)}/stocks/${encodeURIComponent(stockCode)}/feedback`, { kind }),
+};
+
 /** 종목 토론 게시판 */
 export const boardApi = {
   posts: (stockCode, { page = 1, size = 20 } = {}, options) =>

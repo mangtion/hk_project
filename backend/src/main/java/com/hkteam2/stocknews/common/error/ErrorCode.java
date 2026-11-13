@@ -28,6 +28,7 @@ public enum ErrorCode {
 
     // 기사
     ARTICLE_NOT_FOUND(HttpStatus.NOT_FOUND, "글을 찾을 수 없습니다."),
+    LINK_NOT_FOUND(HttpStatus.NOT_FOUND, "이 글에 연결된 종목이 아닙니다."),
 
     // 회원
     DUPLICATE_LOGIN_ID(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),

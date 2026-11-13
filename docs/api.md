@@ -180,6 +180,17 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 | `stocks[]` | 목록 칩 칸 + **`reason`**(연결 이유, 항상 있음), **`evidence`**(근거 문장, 없으면 `null`. 팀원 PC 처럼 데이터 파일로 받은 DB 에는 없음), `matchedKeywords`(목록, 없으면 `[]`). `sentiment`는 감성을 판단하지 않은 연결이면 `null` |
 | `relatedSns[]` | **뉴스일 때만.** 같은 종목이 나온 SNS 중 작성 시각 앞뒤 24시간 안, 가까운 순 최대 5개 `{ articleId, channel, title, press, publishedAt, summary, url }`. SNS 글이면 `[]` |
 
+### 연결 의견 ("연결이 틀렸어요", 2026-11-13)
+
+| 로그인 | 메서드 | 주소 | 설명 |
+|---|---|---|---|
+| 🔒 | POST | `/api/articles/{articleId}/stocks/{stockCode}/feedback` | 이 글의 이 종목 연결이 틀렸다고 알림. 본문 `{ "kind": "WRONG_STOCK" }` |
+
+- `kind`: `WRONG_STOCK`(이 종목 이야기가 아님) / `WRONG_SENTIMENT`(기사 내용 판단이 틀림). 다른 값은 400 `INVALID_REQUEST`
+- 응답 204 (본문 없음). 같은 사람이 같은 연결·같은 종류를 다시 보내도 204, 저장은 1건 (`link_feedback` UNIQUE)
+- 이 글에 이 종목 연결이 없으면 404 `LINK_NOT_FOUND`
+- 쓰는 곳: AI `python -m eval.feedback` 이 모아 보여 줌 → 사람이 기사를 읽고 정답지·매칭 규칙에 반영 (의견 자체를 정답으로 쓰지 않음)
+
 ### 통합 검색
 
 | | 방식 | 주소 | 설명 |
@@ -323,6 +334,7 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 | 429 | `TOO_MANY_LOGIN_ATTEMPTS` | 로그인을 10분 안에 5번 틀림 → 10분 동안 맞는 비밀번호도 막힘 (화면: "10분 뒤에 다시" 안내) |
 | 403 | `FORBIDDEN` | 권한 없음 |
 | 403 | `NOT_POST_OWNER` / `NOT_COMMENT_OWNER` | 남의 글·댓글 삭제 |
+| 404 | `LINK_NOT_FOUND` | 연결 의견: 이 글에 연결되지 않은 종목 |
 | 404 | `NOT_FOUND` | 없는 주소 |
 | 405 | `METHOD_NOT_ALLOWED` | 그 주소에 없는 요청 방식 (예: `PUT /api/articles`) |
 | 406 | `NOT_ACCEPTABLE` | JSON 이 아닌 응답을 요청 (`Accept: application/xml` 등) |

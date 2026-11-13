@@ -4452,3 +4452,40 @@ textarea:focus-visible,
     color: var(--text-muted);
     font-weight: 600;
 }
+
+/* "연결이 틀렸어요" (2026-11-13) */
+.link-feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    font-size: 12px;
+}
+.link-feedback-open {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+.link-feedback-btn {
+    padding: 4px 10px;
+    border: 1px solid var(--line-soft);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.link-feedback-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.link-feedback-done,
+.link-feedback-error {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.link-feedback-error {
+    margin-top: 0;
+    color: #b45309;
+}

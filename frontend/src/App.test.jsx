@@ -92,4 +92,34 @@ describe('V7 화면', () => {
     expect((await screen.findAllByText(/NAVER 테스트 기사/)).length).toBeGreaterThan(0);
     expect(reactErrors()).toEqual([]);
   });
+
+  it('주소로 종목·글을 바로 열고, 뒤로 가기로 돌아옴 (2026-11-13)', async () => {
+    window.history.replaceState(null, '', '/?stock=005930&tab=news');
+    render(<App />);
+    await waitFor(() => expect(document.title).toMatch(/005930/));
+    fireEvent.click(nav('관심 종목'));
+    await waitFor(() => expect(window.location.search).toBe('?view=watchlist'));
+    window.history.back();
+    await waitFor(() => expect(window.location.search).toBe('?stock=005930&tab=news'));
+    await waitFor(() => expect(document.title).toMatch(/005930/));
+    expect(reactErrors()).toEqual([]);
+  });
+
+  it('연결이 틀렸어요: 로그인 전이면 로그인 창, 로그인하면 서버로 보냄 (2026-11-13)', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByText('SK하이닉스 테스트 기사 17'));
+    await screen.findByText(/근거 문장 17이다/);
+    fireEvent.click(screen.getAllByText('연결이 틀렸나요?')[0]);
+    fireEvent.click(screen.getAllByText('이 종목 이야기가 아니에요')[0]);
+    const pw = await waitFor(() => document.querySelector('input[type=password]'));
+    const id = [...pw.form.querySelectorAll('input')].find((i) => i.type !== 'password');
+    fireEvent.change(id, { target: { value: 'tester' } });
+    fireEvent.change(pw, { target: { value: 'password1' } });
+    fireEvent.submit(pw.form);
+    await waitFor(() => expect(calls).toContain('POST /api/auth/login'));
+    fireEvent.click(screen.getAllByText('이 종목 이야기가 아니에요')[0]);
+    await waitFor(() => expect(calls.some((c) => /^POST \/api\/articles\/17\/stocks\/\w+\/feedback$/.test(c))).toBe(true));
+    expect(await screen.findByText(/알려 주셔서 고맙습니다/)).toBeTruthy();
+    expect(reactErrors()).toEqual([]);
+  });
 });
