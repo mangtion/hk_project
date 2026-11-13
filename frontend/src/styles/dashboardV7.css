@@ -4393,3 +4393,62 @@ textarea:focus-visible,
         row-gap: 6px;
     }
 }
+
+/* "판단 방법·정확도" 창 (2026-11-13) */
+.method-link {
+    border: none;
+    background: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+.modal-card.method-card {
+    max-width: 720px;
+    max-height: 85vh;
+    overflow-y: auto;
+    gap: 14px;
+}
+.method-card h4 {
+    margin: 0 0 6px;
+    font-size: 14px;
+}
+.method-card p,
+.method-list {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+}
+.method-list {
+    padding-left: 18px;
+}
+.method-list li + li {
+    margin-top: 4px;
+}
+.method-note {
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+.method-warn {
+    color: #b45309;
+}
+.method-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    margin-bottom: 6px;
+}
+.method-table th,
+.method-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--line-soft);
+    text-align: left;
+    vertical-align: top;
+}
+.method-table th {
+    color: var(--text-muted);
+    font-weight: 600;
+}

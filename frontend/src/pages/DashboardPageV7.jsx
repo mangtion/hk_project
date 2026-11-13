@@ -58,6 +58,7 @@ import {
 import { HomeView } from '../components/dashboard/HomeView';
 import { StockView } from '../components/dashboard/StockView';
 import { WatchlistView } from '../components/dashboard/WatchlistView';
+import { Methodology } from '../components/dashboard/Methodology';
 import '../styles/dashboardV7.css';
 
 export default function DashboardPageV7() {
@@ -400,6 +401,7 @@ export default function DashboardPageV7() {
   const [homeRankFilter, setHomeRankFilter] = useState('issue');
   const [watchAddQuery, setWatchAddQuery] = useState('');
   const [showWatchModal, setShowWatchModal] = useState(false);
+  const [showMethod, setShowMethod] = useState(false); // "판단 방법" 창 (2026-11-13)
   const [searchPeriod, setSearchPeriod] = useState('ALL');
   const [showAutocomplete, setShowAutocomplete] = useState(false);
   const [trendPeriod, setTrendPeriod] = useState('today');
@@ -1726,7 +1728,10 @@ export default function DashboardPageV7() {
           {/* 모든 화면 아래 안내 (멘토 피드백 11/09: 판단은 투자자, 화면은 보수적으로 정보만) */}
           <footer className="app-disclaimer-footer" role="contentinfo">
             투자 권유가 아니며 최종 판단과 책임은 투자자에게 있습니다. 요약·판단은 AI가 만들어 빠지거나 틀릴 수
-            있으니 원문을 확인해 주세요.
+            있으니 원문을 확인해 주세요.{' '}
+            <button type="button" className="method-link" onClick={() => setShowMethod(true)}>
+              판단 방법·정확도 보기
+            </button>
           </footer>
         </main>
       </div>
@@ -1735,6 +1740,14 @@ export default function DashboardPageV7() {
         <div key={toast.id} className="toast-popup" role="status" aria-live="polite">
           {toast.text}
         </div>
+      )}
+
+      {showMethod && (
+        <Methodology
+          onClose={() => setShowMethod(false)}
+          lastCollected={sysStatus.lastUpdated.quote}
+          staleMin={staleMin}
+        />
       )}
 
       {showWatchModal && (
