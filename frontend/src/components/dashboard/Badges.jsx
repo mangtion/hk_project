@@ -1,6 +1,6 @@
 // V7 대시보드에서 나눈 파일 (2026-11-11). 동작은 나누기 전과 같음
-import { SENTIMENT_LABEL, SENTIMENT_NONE_LABEL } from '../../api/adapters';
-import { AI_NOTE_TEXT, PRICE_MOVE_TIP, CORRECTION_TIP, SAME_NEWS_TIP } from './constants';
+import { SENTIMENT_LABEL, SENTIMENT_NONE_LABEL, MARKET_SESSION_LABEL } from '../../api/adapters';
+import { AI_NOTE_TEXT, PRICE_MOVE_TIP, CORRECTION_TIP, SAME_NEWS_TIP, SESSION_TIP, CONTEXT_TIP } from './constants';
 import { sentimentKeyOf, formatRate, rateTone } from './utils';
 
 export function RatePill({ rate, size = 'md' }) {
@@ -89,6 +89,11 @@ export function ArticleInfoBadges({ article, withNote = false }) {
   if (!article) return null;
   return (
     <>
+      {MARKET_SESSION_LABEL[article.marketSession] && (
+        <span className="info-badge" title={SESSION_TIP} aria-label={SESSION_TIP}>
+          {MARKET_SESSION_LABEL[article.marketSession]}
+        </span>
+      )}
       {article.priceMoveTitle && (
         <span className="info-badge" title={PRICE_MOVE_TIP} aria-label={PRICE_MOVE_TIP}>
           주가 움직임 뒤 기사
@@ -107,7 +112,7 @@ export function ArticleInfoBadges({ article, withNote = false }) {
         </span>
       )}
       {withNote && article.contextDependent && (
-        <span className="info-badge">목적·방식에 따라 해석이 달라지는 공시입니다</span>
+        <span className="info-badge" title={CONTEXT_TIP} aria-label={CONTEXT_TIP}>목적·방식에 따라 해석이 달라지는 공시입니다</span>
       )}
     </>
   );

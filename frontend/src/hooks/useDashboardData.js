@@ -1,0 +1,167 @@
+// V7 대시보드에서 따로 떼어 낸 상태 묶음 (2026-11-13, 보완점 "상태 52개"). 동작은 떼어 내기 전과 같음
+// 다른 상태와 얽히지 않은 것만: 화면 설정(다크 모드·메뉴 접기), 알림, 로그인 사용자, 종목별 언급량·요약·토론
+import { useCallback, useEffect, useState } from 'react';
+import { authApi, boardApi, stockApi, tokenStore } from '../api';
+import { toUiBoardComment, toUiSummary } from '../api/adapters';
+
+// localStorage 에 남기는 켜기/끄기 값. 저장소를 못 쓰면(사생활 보호 창 등) 기본값으로 계속 동작
+function useStoredFlag(key, onValue, offValue, fallback) {
+  const [value, setValue] = useState(() => {
+    try {
+      const saved = localStorage.getItem(key);
+      return saved ? saved === onValue : fallback();
+    } catch {
+      return false;
+    }
+  });
+  const toggle = useCallback(() => {
+    setValue((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(key, next ? onValue : offValue);
+      } catch {
+        // 저장 못 해도 화면은 바뀜
+      }
+      return next;
+    });
+  }, [key, onValue, offValue]);
+  return [value, toggle];
+}
+
+// [V4] 다크 모드: 저장한 값, 없으면 시스템 설정
+export const useDarkMode = () =>
+  useStoredFlag('theme_mode', 'dark', 'light', () => Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches));
+
+export const useNavCollapsed = () => useStoredFlag('snm_nav_collapsed', 'true', 'false', () => false);
+
+// 화면 아래 잠깐 뜨는 알림 (2.6초 뒤 사라짐)
+export function useToast() {
+  const [toast, setToast] = useState(null);
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  const triggerToast = useCallback((msg) => setToast({ id: Date.now(), text: msg }), []);
+  return [toast, triggerToast];
+}
+
+// 로그인한 사용자. 저장된 토큰이 있을 때만 서버에 물어봄 (로그인 전 401 요청 방지), 토큰이 만료됐으면 로그아웃
+export function useLoginUser() {
+  const [user, setUser] = useState(null);
+  useEffect(() => {
+    if (!tokenStore.get()) return undefined;
+    let cancelled = false;
+    authApi.me()
+      .then((res) => {
+        if (cancelled) return;
+        const username = res?.loginId ?? res?.username;
+        if (username) {
+          setUser({ username });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          authApi.logout();
+          localStorage.removeItem('snm_current_user');
+          setUser(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return [user, setUser];
+}
+
+// 종목 언급량 그래프 (시간·날짜별 뉴스 수). retryTick 이 바뀌면 다시 받음
+export function useMentionSeries(stockCode, period, retryTick) {
+  const [mentionSeries, setMentionSeries] = useState([]);
+  const [mentionLoading, setMentionLoading] = useState(false);
+  const [mentionError, setMentionError] = useState(false);
+
+  useEffect(() => {
+    if (!stockCode) return undefined;
+    const controller = new AbortController();
+    setMentionSeries([]);
+    setMentionLoading(true);
+    setMentionError(false);
+
+    stockApi.mentions(stockCode, period, {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const series = (res.items || []).map((item) => ({
+          label:
+            period === 'today'
+              ? item.time.slice(11, 16)
+              : item.time.slice(5, 10),
+          news: Number(item.newsCount || 0),
+          // SNS는 1차에서 모으지 않음(#93). 예전에 모은 SNS가 남아 있어도 그리지 않음
+          sns: 0,
+        }));
+        setMentionSeries(series);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        console.error('언급량 API 조회 실패:', err);
+        setMentionError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setMentionLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [stockCode, period, retryTick]);
+
+  return { mentionSeries, mentionLoading, mentionError };
+}
+
+// 종목 종합 요약·감성 비율 { 종목코드: 화면 요약 } (GET /api/stocks/{code}/summary)
+// 조회 실패 { 종목코드: true } → "요약 없음"과 구별해 "불러오지 못했습니다". 다시 생성은 화면이 setSummariesByStock 으로 넣음
+export function useStockSummaries(stockCode, retryTick) {
+  const [summariesByStock, setSummariesByStock] = useState({});
+  const [summaryErrors, setSummaryErrors] = useState({});
+  useEffect(() => {
+    if (!stockCode) return undefined;
+    const controller = new AbortController();
+    stockApi
+      .summary(stockCode, { source: 'NEWS' }, { signal: controller.signal })
+      .then((res) => {
+        setSummariesByStock((prev) => ({ ...prev, [stockCode]: toUiSummary(res) }));
+        setSummaryErrors((prev) => ({ ...prev, [stockCode]: false }));
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          console.error('종목 요약 조회 실패:', err);
+          setSummaryErrors((prev) => ({ ...prev, [stockCode]: true }));
+        }
+      });
+    return () => controller.abort();
+  }, [stockCode, retryTick]);
+  return { summariesByStock, setSummariesByStock, summaryErrors };
+}
+
+// 종목별 토론 의견 { 종목코드: [의견] } (게시판 API). 화면은 댓글형, 서버는 게시판: 의견 하나 = 게시판 글 하나
+export function useStockComments(stockCode) {
+  const [commentsByStock, setCommentsByStock] = useState({});
+  const loadComments = useCallback((code) => {
+    if (!code) return;
+    boardApi
+      .posts(code, { size: 50 })
+      .then((res) =>
+        setCommentsByStock((prev) => ({
+          ...prev,
+          [code]: (res.items || []).map((it) => toUiBoardComment(it, code)),
+        }))
+      )
+      .catch(() => setCommentsByStock((prev) => ({ ...prev, [code]: prev[code] || [] })));
+  }, []);
+  useEffect(() => {
+    loadComments(stockCode);
+  }, [stockCode, loadComments]);
+  return { commentsByStock, setCommentsByStock, loadComments };
+}

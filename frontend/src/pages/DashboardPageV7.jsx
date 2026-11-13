@@ -15,18 +15,25 @@ import {
   boardApi,
   statusApi,
   searchApi,
-  tokenStore,
 } from '../api';
 import {
   toUiStock,
   toUiArticle,
   toUiSummary,
-  toUiBoardComment,
   toDisplayTime,
   dayLabel,
   collectStaleMinutes,
 } from '../api/adapters';
 import { useApi } from '../hooks/useApi';
+import {
+  useDarkMode,
+  useNavCollapsed,
+  useToast,
+  useLoginUser,
+  useMentionSeries,
+  useStockSummaries,
+  useStockComments,
+} from '../hooks/useDashboardData';
 import {
   NAV_ITEMS,
   ARTICLE_PERIODS,
@@ -295,13 +302,7 @@ export default function DashboardPageV7() {
     );
   }, [allArticles, rememberStocks]);
 
-  const [navCollapsed, setNavCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem('snm_nav_collapsed') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [navCollapsed, handleToggleNavCollapse] = useNavCollapsed();
 
   const [stockListQuery, setStockListQuery] = useState('');
   const [stockListMarket, setStockListMarket] = useState('ALL');
@@ -403,69 +404,12 @@ export default function DashboardPageV7() {
   const [showAutocomplete, setShowAutocomplete] = useState(false);
   const [trendPeriod, setTrendPeriod] = useState('today');
 
-  const [mentionSeries, setMentionSeries] = useState([]);
-  const [mentionLoading, setMentionLoading] = useState(false);
-  const [mentionError, setMentionError] = useState(false);
-
-  useEffect(() => {
-    if (!selectedStockCode) return undefined;
-    const controller = new AbortController();
-    setMentionSeries([]);
-    setMentionLoading(true);
-    setMentionError(false);
-
-    stockApi.mentions(selectedStockCode, trendPeriod, {
-      signal: controller.signal,
-    })
-      .then((res) => {
-        if (controller.signal.aborted) return;
-        const series = (res.items || []).map((item) => ({
-          label:
-            trendPeriod === 'today'
-              ? item.time.slice(11, 16)
-              : item.time.slice(5, 10),
-          news: Number(item.newsCount || 0),
-          // SNS는 1차에서 모으지 않음(#93). 예전에 모은 SNS가 남아 있어도 그리지 않음
-          sns: 0,
-        }));
-        setMentionSeries(series);
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        console.error('언급량 API 조회 실패:', err);
-        setMentionError(true);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setMentionLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [selectedStockCode, trendPeriod, stockRetryTick]);
+  const { mentionSeries, mentionLoading, mentionError } = useMentionSeries(selectedStockCode, trendPeriod, stockRetryTick);
 
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
 
-  // [V4] 다크 모드 / 라이트 모드 상태 관리 (localStorage 및 시스템 선호도 연동)
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem('theme_mode');
-      if (saved) return saved === 'dark';
-      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    } catch {
-      return false;
-    }
-  });
-
-  const toggleTheme = () => {
-    setIsDarkMode((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('theme_mode', next ? 'dark' : 'light');
-      } catch { }
-      return next;
-    });
-  };
+  // [V4] 다크 모드 / 라이트 모드 (localStorage 및 시스템 선호도 연동)
+  const [isDarkMode, toggleTheme] = useDarkMode();
   const homeFeedRef = useRef(null);
   const stockFeedRef = useRef(null);
   const watchlistFeedRef = useRef(null);
@@ -484,52 +428,10 @@ export default function DashboardPageV7() {
   };
 
   // 종목 종합 요약·감성 비율 { 종목코드: 화면 요약 } (GET /api/stocks/{code}/summary)
-  const [summariesByStock, setSummariesByStock] = useState({});
-  // 요약 조회 실패 { 종목코드: true } → "요약 없음"과 구별해 "불러오지 못했습니다"
-  const [summaryErrors, setSummaryErrors] = useState({});
+  const { summariesByStock, setSummariesByStock, summaryErrors } = useStockSummaries(selectedStockCode, stockRetryTick);
   const [regenerating, setRegenerating] = useState(false);
-  useEffect(() => {
-    if (!selectedStockCode) return undefined;
-    const controller = new AbortController();
-    stockApi
-      .summary(selectedStockCode, { source: 'NEWS' }, { signal: controller.signal })
-      .then((res) => {
-        setSummariesByStock((prev) => ({ ...prev, [selectedStockCode]: toUiSummary(res) }));
-        setSummaryErrors((prev) => ({ ...prev, [selectedStockCode]: false }));
-      })
-      .catch((err) => {
-        if (err.name !== 'AbortError') {
-          console.error('종목 요약 조회 실패:', err);
-          setSummaryErrors((prev) => ({ ...prev, [selectedStockCode]: true }));
-        }
-      });
-    return () => controller.abort();
-  }, [selectedStockCode, stockRetryTick]);
 
-  const [user, setUser] = useState(null);
-  useEffect(() => {
-    // 저장된 로그인 토큰이 없으면 물어볼 필요가 없음 (로그인 전 401 요청 방지)
-    if (!tokenStore.get()) return undefined;
-    let cancelled = false;
-    authApi.me()
-      .then((res) => {
-        if (cancelled) return;
-        const username = res?.loginId ?? res?.username;
-        if (username) {
-          setUser({ username });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          authApi.logout();
-          localStorage.removeItem('snm_current_user');
-          setUser(null);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const [user, setUser] = useLoginUser();
 
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login');
@@ -539,28 +441,11 @@ export default function DashboardPageV7() {
     passwordConfirm: '',
   });
   const [authError, setAuthError] = useState('');
-  const [toast, setToast] = useState(null);
+  const [toast, triggerToast] = useToast();
 
-  // 종목별 토론 의견 { 종목코드: [의견] } (게시판 API). 화면은 댓글형, 서버는 게시판: 의견 하나 = 게시판 글 하나
-  const [commentsByStock, setCommentsByStock] = useState({});
-  const loadComments = useCallback((code) => {
-    if (!code) return;
-    boardApi
-      .posts(code, { size: 50 })
-      .then((res) =>
-        setCommentsByStock((prev) => ({
-          ...prev,
-          [code]: (res.items || []).map((it) => toUiBoardComment(it, code)),
-        }))
-      )
-      .catch(() => setCommentsByStock((prev) => ({ ...prev, [code]: prev[code] || [] })));
-  }, []);
-  useEffect(() => {
-    loadComments(selectedStockCode);
-  }, [selectedStockCode, loadComments]);
+  const { commentsByStock, setCommentsByStock, loadComments } = useStockComments(selectedStockCode);
 
   const mainRef = useRef(null);
-  const triggerToast = (msg) => setToast({ id: Date.now(), text: msg });
 
   useEffect(() => {
     setHomePage(1);
@@ -651,24 +536,6 @@ export default function DashboardPageV7() {
       cancelled = true;
     };
   }, [user, rememberStocks]);
-
-  useEffect(() => {
-    if (!toast) return undefined;
-    const timer = setTimeout(() => setToast(null), 2600);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
-  const handleToggleNavCollapse = () => {
-    setNavCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('snm_nav_collapsed', String(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  };
 
   const handleSwitchNav = (navKey) => {
     setActiveNav(navKey);

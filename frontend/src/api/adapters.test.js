@@ -1,6 +1,6 @@
 // 서버 응답 → 화면 모양 변환 시험 (docs/api.md 의 칸 이름 기준)
 import { describe, expect, it } from 'vitest';
-import { collectStaleMinutes, dayLabel, daysAgoKst, toDisplayTime, toUiArticle, toUiMentionSeries, toUiSummary } from './adapters';
+import { collectStaleMinutes, dayLabel, daysAgoKst, toDisplayTime, toUiArticle, toUiMentionSeries, marketSession, toUiSummary } from './adapters';
 
 const stock = (code, extra) => ({ stockCode: code, stockName: `종목${code}`, matchType: 'DIRECT', ...extra });
 
@@ -102,5 +102,18 @@ describe('공시 시각', () => {
     expect(toUiArticle({ articleId: 1, channel: 'DART', publishedAt: at }).publishedAt).toBe('2026-11-11');
     expect(toUiArticle({ articleId: 2, channel: 'DART', publishedAt: '2026-11-12T09:05:00+09:00' }).publishedAt).toBe('2026-11-12 09:05');
     expect(toUiArticle({ articleId: 3, channel: 'RSS', publishedAt: at }).publishedAt).toBe('2026-11-11 00:00');
+  });
+});
+
+describe('marketSession', () => {
+  it('정규장(평일 09:00~15:30 KST) 앞·안·뒤, 주말, 시각 모름', () => {
+    expect(marketSession('2026-11-13T08:59:00+09:00')).toBe('PRE');
+    expect(marketSession('2026-11-13T09:00:00+09:00')).toBe('OPEN');
+    expect(marketSession('2026-11-13T15:29:00+09:00')).toBe('OPEN');
+    expect(marketSession('2026-11-13T15:30:00+09:00')).toBe('AFTER');
+    expect(marketSession('2026-11-13T00:30:00Z')).toBe('OPEN'); // UTC 로 와도 KST 로 나눔 (09:30)
+    expect(marketSession('2026-11-14T10:00:00+09:00')).toBe('CLOSED'); // 토요일
+    expect(marketSession('2026-11-13T00:00:00+09:00')).toBeNull(); // 공시 00:00 = 시각 모름
+    expect(marketSession(null)).toBeNull();
   });
 });

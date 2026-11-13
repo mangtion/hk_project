@@ -2,6 +2,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useQuoteStream } from '../../hooks/useQuoteStream';
 import { sourceLabelOf, quoteBasisText } from './utils';
+import { CONTEXT_TIP } from './constants';
 import { QuotePrice, QuoteRate, JudgeBadge, missingSummaryText, AiNote, ArticleInfoBadges, RoleBadge } from './Badges';
 import { StockComments } from './StockComments';
 
@@ -109,7 +110,7 @@ export function ArticleDetail({
           </div>
           <h3>{article.title}</h3>
           {article.contextDependent && (
-            <div className="context-note">ℹ️ 목적·방식에 따라 해석이 달라지는 공시입니다</div>
+            <div className="context-note">ℹ️ 목적·방식에 따라 해석이 달라지는 공시입니다 — {CONTEXT_TIP}</div>
           )}
         </div>
         <a

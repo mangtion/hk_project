@@ -59,6 +59,23 @@ export function collectStaleMinutes(lastSuccessAt, now = new Date()) {
   return minutes > STALE_MIN ? minutes : 0;
 }
 
+/**
+ * 글이 나온 때가 정규장(한국거래소, 평일 09:00~15:30 KST) 앞·안·뒤 중 어디인지: 'PRE' | 'OPEN' | 'AFTER', 주말이면 'CLOSED'
+ * 시각을 모르면(공시 00:00 = DART 가 날짜만 줌) null. 판단이 아니라 시각을 나눈 것뿐 (2026-11-13)
+ * ponytail: 공휴일·임시 휴장은 모름 → 평일이면 그대로 나눔. 필요해지면 휴장일 목록을 받아 'CLOSED'
+ */
+export function marketSession(iso) {
+  if (!iso) return null;
+  const t = new Date(new Date(iso).getTime() + 9 * 3600 * 1000); // KST 를 UTC 칸으로 읽음
+  if (Number.isNaN(t.getTime())) return null;
+  const minutes = t.getUTCHours() * 60 + t.getUTCMinutes();
+  if (minutes === 0 && t.getUTCSeconds() === 0) return null;
+  if (t.getUTCDay() === 0 || t.getUTCDay() === 6) return 'CLOSED';
+  if (minutes < 9 * 60) return 'PRE';
+  return minutes < 15 * 60 + 30 ? 'OPEN' : 'AFTER';
+}
+export const MARKET_SESSION_LABEL = Object.freeze({ PRE: '장 시작 전', OPEN: '장중', AFTER: '장 마감 후', CLOSED: '주말' });
+
 /** 한국 시간 기준 오늘부터 며칠 전 글인지 (0 = 오늘). 기간 필터(오늘·7일·30일)에 씀 */
 export function daysAgoKst(iso, now = new Date()) {
   if (!iso) return 0;
@@ -171,6 +188,7 @@ export function toUiArticle(item) {
       : toDisplayTime(item.publishedAt),
     publishedAtIso: item.publishedAt || null,
     daysAgo: daysAgoKst(item.publishedAt),
+    marketSession: marketSession(item.publishedAt),
     url: item.url || '',
     analysisStatus: 'COMPLETED',
     summary: disclosurePending ? [] : summaryLines.slice(0, 3),
