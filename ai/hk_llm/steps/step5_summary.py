@@ -24,7 +24,7 @@ from sqlalchemy import bindparam, text
 from hk_llm.core.config import KST, LOG_DIR
 from hk_llm.core.db import get_engine, to_db
 from hk_llm.core.press_policy import title_only_presses
-from hk_llm.core.util import get_logger
+from hk_llm.core.util import get_logger, write_json
 
 # 날짜 붙은 고정 버전 (11/06): 별칭 "gpt-5.4-nano" 는 OpenAI 가 가리키는 버전을 바꾸면 결과가 조용히 달라질 수 있음 → 고정.
 # 이 모델은 2027-04-01 종료 예정 (OpenAI Deprecations, 대체 gpt-6-luna). 바꿀 때는 정답지 회귀 시험(eval/regress.py)을 먼저 통과시킬 것
@@ -137,14 +137,10 @@ def _add_usage(by_model):
         day["input"] += tokens_in
         day["output"] += tokens_out
         day["usd"] = round(day["usd"] + tokens_in * PRICE_IN + tokens_out * PRICE_OUT, 6)
-        tmp = USAGE_FILE.with_name(f"{USAGE_FILE.stem}.{os.getpid()}.{threading.get_ident()}.tmp")  # 프로세스끼리 안 겹치게
         try:
-            USAGE_FILE.parent.mkdir(exist_ok=True)
-            tmp.write_text(json.dumps(usage), encoding="utf-8")
-            tmp.replace(USAGE_FILE)
+            write_json(USAGE_FILE, usage)
         except OSError as e:  # 기록 때문에 이미 돈을 낸 LLM 답을 버리면 안 됨. ponytail: 동시에 쓰면 한쪽 기록이 빠질 수 있음 (추정치라 감수)
             log.warning("LLM 비용 기록 실패: %s", e)
-            tmp.unlink(missing_ok=True)
 
 
 def daily_limit():

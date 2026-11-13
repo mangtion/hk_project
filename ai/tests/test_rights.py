@@ -20,7 +20,7 @@ def test_page_notice_catches_real_notices():
     from hk_llm.steps.rights import page_reservation
 
     for press, (rule, why) in POLICY.items():
-        if rule == TITLE_ONLY:  # 11/05 실제 기사 끝에서 옮겨 적은 고지 3개
+        if rule == TITLE_ONLY and why.startswith("기사 끝"):  # 실제 기사 끝에서 옮겨 적은 고지 (비즈워치는 robots 신호라 뺌)
             notice = why.split("'")[1]
             assert page_reservation(f"<div>본문</div><p>{notice}</p>".encode()), press
 
@@ -89,7 +89,7 @@ def test_policy_only_gets_stricter_automatically():
         assert pp.restrict("한국경제", pp.TITLE_ONLY, "시험")
         assert pp.policy("한국경제") == pp.TITLE_ONLY and "한국경제" in pp.title_only_presses()
         assert not pp.restrict("한국경제", pp.FULL, "되돌리기 시도"), "자동으로는 느슨하게 못 바꿈"
-        assert pp.policy("연합뉴스") == pp.TITLE_ONLY and not pp.restrict("연합뉴스", pp.TITLE_ONLY, "같음")
+        assert pp.policy("서울경제") == pp.TITLE_ONLY and not pp.restrict("서울경제", pp.TITLE_ONLY, "같음")
         assert any("한국경제" in i for i in pp.issues()), "사람이 반영할 때까지 알림"
         pp.reset("한국경제")
         assert pp.policy("한국경제") == pp.FULL and not pp.issues(), "사람이 확인 후 되돌림"
@@ -101,12 +101,12 @@ def test_exclude_press():
     from hk_llm.steps import step1_rss
 
     with _policy_file():
-        pp.restrict("연합뉴스", pp.EXCLUDED, "권리자 요청")
-        assert pp.excluded_presses() == ["연합뉴스"] and "연합뉴스" in pp.title_only_presses()
+        pp.restrict("서울경제", pp.EXCLUDED, "권리자 요청")
+        assert pp.excluded_presses() == ["서울경제"] and "서울경제" in pp.title_only_presses()
         with mock.patch.object(step1_rss, "fetch_feed", return_value=[]) as feed:
             step1_rss.fetch_all()
         asked = {c.args[1] for c in feed.call_args_list}
-        assert "연합뉴스" not in asked and "한국경제" in asked, "제외 언론사는 RSS 도 요청 안 함"
+        assert "서울경제" not in asked and {"한국경제", "연합뉴스", "비즈워치"} <= asked, "제외 언론사는 RSS 도 요청 안 함, 제목만은 요청"
 
 
 def test_page_notice_needs_two_different_articles():
@@ -149,7 +149,7 @@ def test_body_fetch_site_signal_switches_press():
     from hk_llm.core.resilience import Breaker
     from hk_llm.steps import step4_body as s4
 
-    row = mock.Mock(article_id=7, url="https://news.bizwatch.co.kr/7", press="비즈워치", retry_count=0)
+    row = mock.Mock(article_id=7, url="https://www.etnews.com/7", press="전자신문", retry_count=0)
     engine = mock.MagicMock()
     engine.connect.return_value.__enter__.return_value.execute.return_value.all.return_value = [row]
     with _policy_file(), mock.patch.object(s4, "breaker", Breaker(pathlib.Path(tempfile.mkdtemp()) / "b.json")), \
@@ -157,5 +157,78 @@ def test_body_fetch_site_signal_switches_press():
             mock.patch.object(s4, "site_reservation", return_value="robots.txt Content-Signal ai-input=no"), \
             mock.patch.object(s4, "_get") as get, mock.patch.object(s4, "_update"):
         s4.fetch_bodies(engine)
-        assert pp.policy("비즈워치") == pp.TITLE_ONLY
+        assert pp.policy("전자신문") == pp.TITLE_ONLY
     get.assert_not_called(), "사이트가 AI 입력을 거부하면 기사 페이지도 요청 안 함"
+
+
+def test_feed_without_policy_is_title_only():
+    """피드만 추가하고 POLICY 를 빠뜨린 언론사도 본문·LLM 대상에서 빠짐 (11/13: 전에는 POLICY 에 있는 곳만 돌려줌)"""
+    from hk_llm.core import press_policy as pp
+    from hk_llm.steps import step1_rss
+
+    with _policy_file(), mock.patch.dict(step1_rss.FEEDS, {"새언론사": ["https://new.example/rss"]}):
+        assert "새언론사" in pp.title_only_presses() and "한국경제" not in pp.title_only_presses()
+
+
+def test_state_files_written_atomically():
+    """상태 파일은 임시 파일에 쓰고 바꿔치기 → 쓰다 실패해도 이전 내용이 남고 임시 파일도 안 남음"""
+    from hk_llm.core.util import write_json
+
+    path = pathlib.Path(tempfile.mkdtemp()) / "s.json"
+    write_json(path, {"a": 1})
+    with mock.patch.object(pathlib.Path, "replace", side_effect=OSError("디스크 가득")):
+        try:
+            write_json(path, {"a": 2})
+            raise AssertionError("실패를 알려야 함")
+        except OSError:
+            pass
+    assert path.read_text(encoding="utf-8") == '{"a": 1}' and list(path.parent.iterdir()) == [path]
+
+
+def _backfill_engine():
+    engine = mock.MagicMock()
+    engine.connect.return_value.__enter__.return_value.execute.return_value.scalars.return_value = []  # 저장된 기사 없음
+    engine.begin.return_value.__enter__.return_value.execute.return_value.rowcount = 1
+    return engine
+
+
+def _page(html):
+    res = requests.Response()
+    res.status_code, res._content = 200, ("<meta charset=\"utf-8\">" + html).encode()
+    return res
+
+
+SITEMAP = ("<url><loc>https://www.hankyung.com/article/1</loc><lastmod>2026-11-01T09:00:00+09:00</lastmod></url>"
+           "<url><loc>https://www.hankyung.com/article/2</loc><lastmod>2026-11-01T10:00:00+09:00</lastmod></url>")
+
+
+def test_backfill_saves_only_named_articles():
+    from hk_llm.steps import backfill as bf
+
+    pages = {"https://www.hankyung.com/article/1": '<meta property="og:title" content="삼성전자 3분기 실적">',
+             "https://www.hankyung.com/article/2": '<meta property="og:title" content="날씨 맑음">'}
+    get = lambda url: _page(SITEMAP) if "sitemap" in url else _page(pages[url])  # noqa: E731
+    with _policy_file(), mock.patch.object(bf, "_get", side_effect=get), mock.patch.object(bf, "allowed", return_value=True), \
+            mock.patch.object(bf, "crawl_delay", return_value=0), mock.patch.object(bf, "site_reservation", return_value=None), \
+            mock.patch.object(bf, "extract", side_effect=lambda html, url: "본문 문장. " * 100):
+        got = bf.backfill_day(_backfill_engine(), "한국경제", __import__("datetime").date(2026, 11, 1), {"삼성전자"})
+    assert got == (2, 1, 1), "사이트맵 2건 중 종목 이름 있는 1건만 저장"
+
+
+def test_backfill_respects_policy_and_page_notice():
+    from hk_llm.core import press_policy as pp
+    from hk_llm.steps import backfill as bf
+
+    day = __import__("datetime").date(2026, 11, 1)
+    with _policy_file(), mock.patch.object(bf, "_get") as get:
+        pp.restrict("한국경제", pp.TITLE_ONLY, "시험")
+        assert bf.backfill_day(_backfill_engine(), "한국경제", day, {"삼성전자"}) == (0, 0, 0)
+    get.assert_not_called(), "제목만 언론사는 사이트맵도 요청 안 함"
+
+    notice = '<meta property="og:title" content="삼성전자 실적"><p>ⓒ 한국경제, 무단 전재-재배포, AI 학습 및 활용 금지</p>'
+    get = lambda url: _page(SITEMAP) if "sitemap" in url else _page(notice)  # noqa: E731
+    with _policy_file(), mock.patch.object(bf, "_get", side_effect=get), mock.patch.object(bf, "allowed", return_value=True), \
+            mock.patch.object(bf, "crawl_delay", return_value=0), mock.patch.object(bf, "site_reservation", return_value=None), \
+            mock.patch.object(bf, "extract", side_effect=lambda html, url: "본문 문장. " * 100):
+        got = bf.backfill_day(_backfill_engine(), "한국경제", day, {"삼성전자"})
+        assert got[2] == 0 and pp.policy("한국경제") == pp.TITLE_ONLY, "고지가 있으면 저장 안 하고, 2건째에 언론사를 제목만으로"

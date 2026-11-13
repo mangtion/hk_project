@@ -35,7 +35,7 @@ from email.utils import parsedate_to_datetime
 import requests
 
 from hk_llm.core.config import KST, LOG_DIR
-from hk_llm.core.util import get_logger
+from hk_llm.core.util import get_logger, write_json
 
 STATE_FILE = LOG_DIR / "breaker_state.json"
 FAIL_THRESHOLD = 3  # 연속 실패 이만큼이면 쉼 (잠깐 실패 1~2번으로 쉬지 않게)
@@ -92,8 +92,7 @@ class Breaker:
 
     def _save(self, state):
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+            write_json(self.path, state, indent=1)
         except OSError:
             log.exception("차단기 상태 저장 실패 (수집은 계속)")
 

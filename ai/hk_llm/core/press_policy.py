@@ -10,17 +10,19 @@ import json
 from datetime import datetime
 
 from hk_llm.core.config import KST, LOG_DIR
-from hk_llm.core.util import get_logger
+from hk_llm.core.util import get_logger, write_json
 
 FULL = "FULL"
 TITLE_ONLY = "TITLE_ONLY"
 
 POLICY = {
     # 언론사: (방침, 근거 — 확인한 문구 그대로)
-    "연합뉴스": (TITLE_ONLY, "기사 끝 '<저작권자(c) 연합뉴스, 무단 전재-재배포, AI 학습 및 활용 금지>'"),
+    "연합뉴스": (TITLE_ONLY, "기사 끝 '<저작권자(c) 연합뉴스, 무단 전재-재배포, AI 학습 및 활용 금지>'. 규약 '비영리 정보서비스도 서면 허가' → "
+                         "같은 날 제외했다가, 개인·포트폴리오 전용(배포 안 함)으로 정해 제목만으로 되돌림 (2026-11-12 사용자)"),
     "서울경제": (TITLE_ONLY, "기사 끝 'ⓒ 서울경제신문, 무단 전재-재배포, AI 학습 및 활용 금지'"),
     "연합인포맥스": (TITLE_ONLY, "기사 끝 '<저작권자 (c) 연합인포맥스, 무단전재 및 재배포 금지, AI 학습 및 활용 금지>'"),
-    "비즈워치": (FULL, "기사 끝 고지 없음. robots.txt 'Content-Signal: search=yes,ai-train=no' — 학습만 금지, AI 입력 표시 없음"),
+    "비즈워치": (TITLE_ONLY, "2026-11-10~ RSS 가 자동 요청에 403 이라 뺐다가, 11-12 우리 봇 이름으로 RSS 200 확인 → 제목만으로 되돌림 (2026-11-12 사용자). "
+                         "robots.txt 'Content-Signal: ai-train=no, use=reference'"),
     "한국경제": (FULL, "AI 봇 규칙·기사 끝 AI 금지 고지 없음"),
     "파이낸셜뉴스": (FULL, "AI 봇 규칙·기사 끝 AI 금지 고지 없음"),
     "전자신문": (FULL, "robots.txt 'Allow: /', AI 봇 규칙은 주석 처리. 기사 끝 AI 금지 고지 없음"),
@@ -49,8 +51,7 @@ def _load():
 
 def _save(data):
     try:
-        OVERRIDE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        OVERRIDE_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_json(OVERRIDE_FILE, data, indent=1)
     except OSError:
         log.exception("언론사 방침 바꿈 저장 실패")
 
@@ -101,16 +102,21 @@ def issues():
     return out
 
 
+def _known():
+    """방침을 따져야 할 언론사 전부: POLICY + 자동 바꿈 + RSS 피드에 있는 곳
+    피드만 추가하고 POLICY 를 빠뜨려도 그 언론사가 TITLE_ONLY 로 잡히게 (11/13: 전에는 POLICY 에 있는 곳만 돌려줘 LLM 으로 감)"""
+    from hk_llm.steps.step1_rss import FEEDS  # step1_rss 가 이 파일을 import (순환 방지)
+    return set(POLICY) | set(_load().get("override", {})) | set(FEEDS)
+
+
 def title_only_presses():
-    """본문을 받지 않고 LLM 에 넣지 않는 언론사 (TITLE_ONLY + EXCLUDED, 자동 바꿈 포함)"""
-    names = set(POLICY) | set(_load().get("override", {}))
-    return sorted(p for p in names if policy(p) != FULL)
+    """본문을 받지 않고 LLM 에 넣지 않는 언론사 (TITLE_ONLY + EXCLUDED, 자동 바꿈·목록에 없는 피드 포함)"""
+    return sorted(p for p in _known() if policy(p) != FULL)
 
 
 def excluded_presses():
     """RSS 도 받지 않는 언론사"""
-    names = set(POLICY) | set(_load().get("override", {}))
-    return sorted(p for p in names if policy(p) == EXCLUDED)
+    return sorted(p for p in _known() if policy(p) == EXCLUDED)
 
 
 if __name__ == "__main__":
@@ -123,7 +129,7 @@ if __name__ == "__main__":
         restrict(args[1], TITLE_ONLY, " ".join(args[2:]) or "사람이 직접 제목만")
     elif args[:1] == ["reset"] and len(args) == 2:
         reset(args[1])
-    for p in sorted(set(POLICY) | set(_load().get("override", {}))):
+    for p in sorted(_known()):
         print(f"{p}: {policy(p)}")
     for line in issues():
         print(line)

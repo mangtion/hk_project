@@ -4,7 +4,7 @@
     python -m hk_llm.steps.backfill 2026-10-27 2026-11-01           저장 → 요약 → 매칭 (요약 1건 약 $0.0006)
 
 - 대상: AI 수집 제한이 없는 한국경제만 (2026-11-03 robots.txt 확인. 조사표 docs/조사/robots_조사.md)
-  연합뉴스·서울경제·비즈워치는 AI 봇을 사이트 전체에서 막았고 연합인포맥스는 기사 끝에 AI 활용 금지
+  연합뉴스·서울경제·비즈워치는 robots.txt 에서 AI 봇(GPTBot 등)을 막았고(비즈워치는 Content-Signal ai-train=no, 학습만 금지) 연합인포맥스는 기사 끝에 AI 활용 금지
   → 실시간 RSS(요약 + 링크)만 하고 몇 달치를 모으는 과거분에서는 뺌
 - 같은 규칙: robots.txt, 사이트별 요청 간격, 유료 기사 건너뜀, 본문 7일 뒤 삭제 (collected_at 기준)
 - LLM 전에 코드로 거름: 매칭(on_topic)은 제목이나 본문 앞부분에 회사 이름이 있어야 연결하므로,
@@ -22,10 +22,12 @@ from sqlalchemy import bindparam, text
 
 from hk_llm.core.config import KST
 from hk_llm.core.db import get_engine, to_db
+from hk_llm.core.press_policy import FULL, TITLE_ONLY, policy, report_page_notice, restrict
 from hk_llm.core.util import get_logger
+from hk_llm.steps.rights import page_reservation, site_reservation
 from hk_llm.steps.robots import allowed, crawl_delay
 from hk_llm.steps.step2_dedup import url_key
-from hk_llm.steps.step4_body import MAX_DELAY, MIN_LEN, PAYWALL, _get, extract
+from hk_llm.steps.step4_body import MAX_DELAY, MIN_LEN, PAYWALL, _get, decode, extract, purge_old_bodies
 from hk_llm.steps.step5_summary import summarize_articles
 from hk_llm.steps.step6_match import LEAD_CHARS, load_dictionary, match_articles, norm
 
@@ -58,7 +60,13 @@ def has_stock_name(title, body, names):
 
 
 def backfill_day(engine, press, day, names, count_only=False):
-    """(사이트맵 기사 수, 이름 있는 기사 수, 새로 저장 수)"""
+    """(사이트맵 기사 수, 이름 있는 기사 수, 새로 저장 수)
+    AI 이용 거부 표시는 실시간 수집(step4)과 같게 확인 (2026-11-12 보안 검토: 전에는 이 경로만 빠져 있었음)"""
+    why = policy(press) != FULL and f"언론사 방침 {policy(press)}" or site_reservation(SITEMAPS[press].format(day))
+    if why:
+        restrict(press, TITLE_ONLY, why)  # 이미 더 조심스러우면 아무것도 안 함
+        log.warning("지난 기사 %s %s: 본문 안 받음 (%s)", press, day, why)
+        return 0, 0, 0
     res = _get(SITEMAPS[press].format(day))
     rows = sitemap_urls(res.text)
     keys = {url_key(u): (u, m) for u, m in rows}
@@ -73,14 +81,25 @@ def backfill_day(engine, press, day, names, count_only=False):
     for key, (url, lastmod) in keys.items():
         if key in have or not allowed(url):
             continue
-        wait = last + min(crawl_delay(url), MAX_DELAY) - time.monotonic()
+        delay = crawl_delay(url)
+        if delay > MAX_DELAY:  # 줄여서 지키면 robots.txt 위반 → 이 날은 그만 (step4 와 같은 규칙)
+            log.warning("지난 기사 %s: robots.txt Crawl-delay %s초 > %s초, 본문 안 받음", press, delay, MAX_DELAY)
+            break
+        wait = last + delay - time.monotonic()
         if wait > 0:
             time.sleep(wait)
         last = time.monotonic()
         try:
-            html = _get(url).content
-        except Exception as e:  # 한 건 실패는 건너뜀
+            page = _get(url)
+        except Exception as e:  # 한 건 실패는 건너뜀 (리다이렉트가 범위 밖인 것 포함)
             log.warning("가져오기 실패 %s: %s", url, e)
+            continue
+        html = page.content
+        why = page_reservation(decode(html), page.headers)
+        if why:  # 이 기사는 저장 안 함. 서로 다른 기사 2건이면 언론사가 제목만으로 바뀌고 다음 날부터 위에서 멈춤
+            if report_page_notice(press, key, why):
+                log.warning("지난 기사 %s: AI 이용 거부 고지 → 중단 (%s)", press, why)
+                break
             continue
         if PAYWALL in html:
             continue
@@ -117,6 +136,7 @@ def backfill(start, end, engine=None, count_only=False, summarize_limit=200):
         while summarize_articles(engine, summarize_limit, since=start):
             pass
         match_articles(engine)
+        purge_old_bodies(engine)  # 요약·연결 끝난 본문은 바로 지움 (실시간 수집과 같게)
     return total
 
 

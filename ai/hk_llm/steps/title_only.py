@@ -8,7 +8,7 @@
 - 화면: 제목 + 원문 링크 + 연결 종목. 요약·키워드·감성은 비움 (감성 비율 집계에서도 빠짐, sentiment NULL)
 - 제목은 짧고 문맥이 없어서 **보수적으로**: 띄어쓰기·문장부호로 자른 낱말이 사전 이름과 딱 맞을 때만 (조사 하나는 떼고 봄).
   부분 일치는 안 함 ("태양광"에서 '태양', "RISK"에서 'SK' 를 찾지 않게).
-  헷갈리는 이름(AMBIGUOUS 별칭과 같은 글자), 일반 단어 종목명(sns.COMMON_NAMES), 그룹 이름과 같은 지주사(SK·LG·한화…)는 뺌
+  헷갈리는 이름(AMBIGUOUS 별칭과 같은 글자), 일반 단어 종목명(COMMON_NAMES), 그룹 이름과 같은 지주사(SK·LG·한화…)는 뺌
   → "잘못 연결 < 못 찾음" (팀 원칙)
 """
 import re
@@ -18,10 +18,13 @@ from sqlalchemy import bindparam, text
 from hk_llm.core.db import get_engine
 from hk_llm.core.press_policy import FULL, POLICY, TITLE_ONLY, title_only_presses
 from hk_llm.core.util import get_logger
-from hk_llm.steps.sns import COMMON_NAMES
 from hk_llm.steps.step6_match import MARKET_WORDS, TYPE_WORDS, load_dictionary, norm
 
 log = get_logger(__name__)
+
+# 일반 단어와 같은 종목명: 제목에 있어도 그 회사 이야기인지 알 수 없어 뺌 (SNS 도 여기서 가져다 씀. 11/13 sns.py 에서 옮김)
+# ponytail: 손으로 고른 목록, 잘못 걸리는 종목이 보이면 추가
+COMMON_NAMES = ["대상", "동서", "고려", "대성", "동양", "서연", "일진", "세방", "삼양"]
 
 SEP = re.compile(r"[\s·ㆍ,，、.…\"'“”‘’\[\]()<>〈〉《》「」『』|/!?:;~=+&↑↓→▲▼]+")  # 마침표: "결렬에...대우건설"
 JOSA = ("에서", "으로", "에게", "까지", "부터", "이", "가", "은", "는", "을", "를", "의", "에", "와", "과", "도", "로", "만")
