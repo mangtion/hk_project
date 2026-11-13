@@ -88,12 +88,13 @@ def purge_ai_results(engine, presses):
     - 자동으로 바뀐 방침(rights.py 가 고지·표시를 보고 바꿈, 사람 확인 전): 본문은 지우되, 끝난 기사(DONE·NO_STOCK)의 요약은 남기고
       처리 중인 기사(FETCHED·SUMMARIZED)만 제목만으로 되돌림. 자동 판단이 틀려도 지난 요약이 지워지지 않게 (지우면 복구 못 함,
       다시 요약은 어제 이후만 됨). Slack 수집 점검 알림이 사람 확인을 요청하고, 사람이 POLICY 에 반영하면 그때 전체를 지움 (2026-11-10 지승현 검토)
+    RSS 뿐 아니라 지난 기사 받기(SITEMAP, 11/02 한경 사이트맵)로 모은 기사도 같은 언론사면 같이 (11/12)
     """
     confirmed = [p for p in presses if POLICY.get(p, (TITLE_ONLY, ""))[0] != FULL]
     auto = [p for p in presses if p not in confirmed]
     reset = """UPDATE article SET body = NULL, summary = NULL, keywords = NULL, sentiment = NULL, companies = NULL,
                       model = NULL, summarized_at = NULL, status = 'LISTED', last_error = NULL, retry_count = 0
-               WHERE channel = 'RSS' AND press IN :p AND {cond}"""
+               WHERE channel IN ('RSS', 'SITEMAP') AND press IN :p AND {cond}"""
     n = 0
     with engine.begin() as conn:
         if confirmed:
@@ -103,7 +104,7 @@ def purge_ai_results(engine, presses):
         if auto:
             n += conn.execute(text(reset.format(cond="status IN ('FETCHED', 'SUMMARIZED')"))
                               .bindparams(bindparam("p", expanding=True)), {"p": auto}).rowcount
-            conn.execute(text("""UPDATE article SET body = NULL WHERE channel = 'RSS' AND press IN :p AND body IS NOT NULL""")
+            conn.execute(text("""UPDATE article SET body = NULL WHERE channel IN ('RSS', 'SITEMAP') AND press IN :p AND body IS NOT NULL""")
                          .bindparams(bindparam("p", expanding=True)), {"p": auto})
     return n
 
@@ -117,7 +118,7 @@ def link_title_only(engine=None, redo=False):
     blocked = blocked_names(engine)
     from hk_llm.steps.step7_group import has_column as has_group  # V13 같은 소식 묶음 칸
     group_col = has_group(engine)
-    sql = text("""SELECT article_id, title FROM article WHERE channel = 'RSS' AND press IN :p
+    sql = text("""SELECT article_id, title FROM article WHERE channel IN ('RSS', 'SITEMAP') AND press IN :p
                   AND status IN :st""").bindparams(bindparam("p", expanding=True), bindparam("st", expanding=True))
     statuses = ["LISTED", "SKIPPED", "FAILED"] + (["DONE", "NO_STOCK"] if redo else [])
     with engine.connect() as conn:

@@ -60,12 +60,12 @@ def test_step5_answer_checks():
 
     # 공시 요약은 숫자 검사를 안 함: 표 머리 단위("단위: 백만원")를 붙여 쓴 맞는 요약을 거부했음 (11/11 실제 공시 3/10)
     from hk_llm.steps import dart
-    fake = dart.DisclosureSummary(summary="3분기 매출액 24,529백만원, 영업손실 2,854백만원.", sentiment="NEGATIVE", reason="적자전환")
+    fake = dart.DisclosureSummary(summary="3분기 매출액 24,529백만원, 영업손실 2,854백만원.", evidence="", sentiment="NEGATIVE", reason="적자전환")
     with mock.patch.object(dart, "llm_call", return_value=fake):
         assert dart.summarize_one("영업(잠정)실적", "(단위 : 백만원) 매출액 당해실적 24,529 영업이익 당해실적 -2,854").summary
     # 공시 감성도 판단 보류가 있고 DB 에는 NULL (11/11, 라벨 기준 v2.1)
-    assert dart.db_sentiment(dart.DisclosureSummary(summary="s", sentiment="UNCERTAIN", reason="r")) is None
-    assert dart.db_sentiment(dart.DisclosureSummary(summary="s", sentiment="NEGATIVE", reason="r")) == "NEGATIVE"
+    assert dart.final_sentiment("영업(잠정)실적", "UNCERTAIN") is None
+    assert dart.final_sentiment("영업(잠정)실적", "NEGATIVE") == "NEGATIVE"
 
 
 def test_step8_numbers():

@@ -48,6 +48,25 @@ def test_loop_daily_once_per_hour():
 
 
 
+def test_loop_waits_for_db():
+    """Docker 를 다시 켜면 수집기가 DB 보다 먼저 뜸 → 첫 차례 전에 DB 를 기다림 (11/12)"""
+    from hk_llm import loop
+
+    def engine_failing(n):  # 처음 n 번은 연결 거부, 그다음 성공
+        engine = mock.MagicMock()
+        engine.connect.side_effect = [ConnectionRefusedError("db 아직")] * n + [mock.MagicMock()]
+        return engine
+
+    with mock.patch.object(loop.time, "sleep") as sleep:
+        assert loop.wait_for_db(engine_failing(2), limit=120, every=3) is True
+        assert sleep.call_count == 2
+    with mock.patch.object(loop.time, "sleep") as sleep:  # 끝내 안 되면 정해진 시간만 기다리고 False (루프는 그대로 시작)
+        engine = mock.MagicMock()
+        engine.connect.side_effect = ConnectionRefusedError("db 꺼짐")
+        assert loop.wait_for_db(engine, limit=9, every=3) is False
+        assert sleep.call_count == 3
+
+
 def test_dart_document_text():
     from hk_llm.steps.dart import document_text
 
@@ -62,6 +81,31 @@ def test_dart_document_text():
     assert document_text(zipped({"a00": b"<P>x</P>", "2026": utf8}), "2026") == "단일판매 공급계약 체결", "접수번호 파일을 읽음"
     euc = '<?xml version="1.0" encoding="euc-kr"?><P>유상증자 결정</P>'.encode("euc-kr")
     assert document_text(zipped({"other": euc}), "2026") == "유상증자 결정", "없으면 첫 파일, EUC-KR 도 읽음"
+    # 첨부(접수번호_00761)가 본문(접수번호)보다 앞에 있어도 본문을 읽음 (2026-11-11 현대제철 사업보고서)
+    main = "<P>본문 원재료 철광석</P>".encode()
+    assert document_text(zipped({"2026_00761": b"<P>attachment</P>", "2026_00760": b"<P>a2</P>", "2026": main}), "2026") \
+        == "본문 원재료 철광석", "첨부보다 본문"
+
+
+def test_disclosure_sentiment_rules():
+    """공시 감성을 뉴스와 같은 기준으로 (11/12): 판단 보류는 None, 목적·방식에 따라 해석이 갈리는 유형은 LLM 답과 관계없이 None"""
+    from hk_llm.steps.dart import context_dependent, final_sentiment, PROMPT
+
+    assert context_dependent("삼성전자 주요사항보고서(자기주식취득결정)")
+    assert context_dependent("에코프로 단일판매ㆍ공급계약체결")
+    assert context_dependent("셀트리온 유상증자결정") and context_dependent("HLB 무상증자결정")
+    assert not context_dependent("SNT홀딩스 주요사항보고서(자기주식취득신탁계약해지결정)")  # 해지는 뜻이 반대 → 다른 유형
+    assert not context_dependent("이건산업 생산중단") and not context_dependent(None)
+
+    assert final_sentiment("에코프로 단일판매ㆍ공급계약체결", "POSITIVE") is None
+    assert final_sentiment("셀트리온 유상증자결정", "NEGATIVE") is None
+    assert final_sentiment("이건산업 생산중단", "NEGATIVE") == "NEGATIVE"
+    assert final_sentiment("어떤회사 풍문또는보도에대한해명(미확정)", "UNCERTAIN") is None
+    assert final_sentiment("어떤회사 주주총회소집결의", "NEUTRAL") == "NEUTRAL"
+
+    system = PROMPT.messages[0].prompt.template
+    assert "주가가 오를지 내릴지는 판단하지 않는다" in system and "UNCERTAIN" in system
+    assert "호재 POSITIVE" not in system  # 예전 '주가 영향' 기준이 남지 않게
 
 
 def test_dart_not_ready():
@@ -80,6 +124,61 @@ def test_dart_not_ready():
             raise AssertionError("다른 오류는 실패")
         except RuntimeError:
             pass
+
+
+def test_disclosure_evidence():
+    # 11/13: 공시도 근거 문장 (뉴스와 맞춤). LLM 이 옮긴 문장이 원문에 글자 그대로 있을 때만 저장 — 지어낸 문장을 원문처럼 보이지 않게
+    from hk_llm.steps.dart import pick_evidence
+
+    body = "1. 계약 내용   반도체 장비 공급 2. 계약금액(원) 52,300,000,000 3. 최근 매출액 대비(%) 12.5"
+    assert pick_evidence("2. 계약금액(원) 52,300,000,000", body) == "2. 계약금액(원) 52,300,000,000"
+    assert pick_evidence("계약 내용 반도체 장비 공급", body), "원문의 띄어쓰기가 여러 칸이어도 맞춤"
+    assert pick_evidence("“3. 최근 매출액 대비(%) 12.5”", body), "LLM 이 붙인 따옴표는 뗌"
+    assert pick_evidence("계약금액은 523억원이다", body) is None, "원문에 없는 문장(바꿔 쓴 것)은 버림"
+    assert pick_evidence("12.5", body) is None, "숫자 하나는 근거로 안 봄"
+    assert pick_evidence("", body) is None and pick_evidence(None, body) is None
+
+
+def test_disclosure_evidence_db():
+    # 저장까지: 시험 공시 1건을 넣고 요약(가짜 LLM) 뒤 article_stock.evidence 를 봄. 다른 진짜 공시는 '원문 아직 없음'으로 돌려 안 건드림
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from sqlalchemy import text
+
+    from hk_llm.core.config import KST
+    from hk_llm.core.db import get_engine, to_db
+    from hk_llm.steps import dart
+
+    rcp = "19990104000001"
+    url = f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcp}"
+    body = "단일판매ㆍ공급계약체결 1. 계약금액(원) 52,300,000,000 2. 최근 매출액 대비(%) 12.5"
+    engine = get_engine()
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM article WHERE url_key = :k"), {"k": url})
+        aid = conn.execute(text("""INSERT INTO article (url_key, url, press, title, published_at, status, summary, sentiment,
+                                                        source_type, channel)
+                                   VALUES (:k, :k, '전자공시', '시험 공급계약', :at, 'DONE', '시험 공급계약', 'NEUTRAL', 'NEWS', 'DART')"""),
+                           {"k": url, "at": to_db(datetime.now(KST))}).lastrowid
+        conn.execute(text("""INSERT INTO article_stock (article_id, stock_code, is_main, sentiment, reason, match_type)
+                             VALUES (:id, '005930', TRUE, 'NEUTRAL', '시험', 'DIRECT')"""), {"id": aid})
+
+    def fetch(key, no):
+        if no != rcp:
+            raise dart.NotReady(no)  # 진짜 공시는 건드리지 않음
+        return body
+
+    answer = SimpleNamespace(summary="요약", evidence="1. 계약금액(원) 52,300,000,000", sentiment="POSITIVE", reason="계약")
+    try:
+        with mock.patch.object(dart, "fetch_document", side_effect=fetch),                 mock.patch.object(dart, "summarize_one", return_value=answer):
+            assert dart.summarize_disclosures(engine, key="x") == 1
+        with engine.connect() as conn:
+            ev = conn.execute(text("SELECT evidence FROM article_stock WHERE article_id = :id"), {"id": aid}).scalar()
+        assert ev == "1. 계약금액(원) 52,300,000,000", ev
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM article_stock WHERE article_id = :id"), {"id": aid})
+            conn.execute(text("DELETE FROM article WHERE article_id = :id"), {"id": aid})
 
 
 def test_sns_rules():
@@ -173,6 +272,34 @@ def test_llm_budget():
         assert not called.called, "상한을 넘으면 LLM 을 안 부름"
         s5.USAGE_FILE.write_text("깨진 내용", encoding="utf-8")
         assert s5.spent_today() == 0, "기록 파일이 깨져도 수집은 안 멈춤"
+
+
+def test_llm_usage_db():
+    # 11/13: 하루 비용을 DB(llm_usage_daily, V16)에서 셈 → 컨테이너·내 PC 가 같은 상한. 진짜 오늘 금액은 안 건드리게 지난 날짜로
+    from datetime import date
+
+    from sqlalchemy import text
+
+    from hk_llm.steps import step5_summary as s5
+
+    day = date(1999, 1, 1)
+    with mock.patch.object(s5, "USAGE_STORE", "db"), mock.patch.object(s5, "_today", lambda: day):
+        with s5._engine().begin() as conn:
+            conn.execute(text("DELETE FROM llm_usage_daily WHERE usage_date = :d"), {"d": day})
+        try:
+            assert s5.spent_today() == 0
+            s5._add_usage({"m": {"input_tokens": 1_000_000, "output_tokens": 0}})
+            s5._add_usage({"m": {"input_tokens": 0, "output_tokens": 1_000_000}})  # 두 번째는 같은 줄에 더함
+            assert abs(s5.spent_today() - 1.45) < 1e-6, "두 번 쓴 비용이 한 줄에 합쳐져야 함"
+        finally:
+            with s5._engine().begin() as conn:
+                conn.execute(text("DELETE FROM llm_usage_daily WHERE usage_date = :d"), {"d": day})
+    # DB 가 안 되면 파일로 (수집이 멈추면 안 됨)
+    import pathlib
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder, mock.patch.object(s5, "USAGE_STORE", "db"),             mock.patch.object(s5, "USAGE_FILE", pathlib.Path(folder) / "u.json"),             mock.patch.object(s5, "_db_add", side_effect=RuntimeError("DB 끊김")),             mock.patch.object(s5, "_db_spent", side_effect=RuntimeError("DB 끊김")):
+        s5._add_usage({"m": {"input_tokens": 1_000_000, "output_tokens": 0}})
+        assert abs(s5.spent_today() - 0.20) < 1e-9, "DB 가 안 되면 파일에 적고 파일로 셈"
 
 
 def test_llm_usage_real_chain():

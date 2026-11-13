@@ -462,3 +462,13 @@ def test_notify_saves_state_only_when_sent():
             assert notify.report_health(["수집 공백 30분 (x)"], now=60) == 0, "같은 문제는 한 번만"
             assert send.call_count == 1
     assert notify.report_health(["무엇이든"]) == 0, "웹훅이 없으면 아무것도 안 함"
+def test_rss_skips_foreign_language_titles():
+    """인사이트코리아가 같은 기사의 중국어판을 RSS 에 같이 내서 목록에 중국어 제목이 나옴 (11/12 QA) → 한글 없는 제목은 뺌"""
+    from hk_llm.steps.step1_rss import parse
+    xml = ("<rss><channel>"
+           "<item><title>삼성전자, 3분기 영업이익 증가</title><link>https://a.example/1</link></item>"
+           "<item><title>三星电子第三季度营业利润增长</title><link>https://a.example/2</link></item>"
+           "<item><title>SK hynix HBM 공급 확대</title><link>https://a.example/3</link></item>"
+           "</channel></rss>")
+    titles = [a.title for a in parse(xml, "인사이트코리아")]
+    assert titles == ["삼성전자, 3분기 영업이익 증가", "SK hynix HBM 공급 확대"]

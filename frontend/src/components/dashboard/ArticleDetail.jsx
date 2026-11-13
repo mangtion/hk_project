@@ -2,7 +2,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useQuoteStream } from '../../hooks/useQuoteStream';
 import { sourceLabelOf, quoteBasisText } from './utils';
-import { QuotePrice, QuoteRate, SentimentBadge, AiNote, ArticleInfoBadges, RoleBadge } from './Badges';
+import { QuotePrice, QuoteRate, JudgeBadge, missingSummaryText, AiNote, ArticleInfoBadges, RoleBadge } from './Badges';
 import { StockComments } from './StockComments';
 
 // 우측 글 상세 패널
@@ -143,7 +143,7 @@ export function ArticleDetail({
         <div className="ai-card-header">
           <span className="ai-card-badge">🤖 AI 3줄 요약 · 기사 내용 판단</span>
           <div className="header-btn-group">
-            <SentimentBadge sentiment={article.sentiment} />
+            <JudgeBadge article={article} />
             {onRegenerateSummary && (
               <button
                 type="button"
@@ -158,7 +158,7 @@ export function ArticleDetail({
           </div>
         </div>
         {article.hasSummary === false ? (
-          <div className="summary-missing">AI 요약 없음 · 원문 보기로 확인해 주세요</div>
+          <div className="summary-missing">{missingSummaryText(article)}</div>
         ) : (
           <ul className="summary-lines">
             {article.summary.map((line, idx) => (

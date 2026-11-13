@@ -876,6 +876,16 @@ export default function DashboardPageV7() {
       sentimentByEventCount: loadedSummary?.sentimentByEventCount ?? 0,
     };
 
+  // 요약이 없는 종목: 오늘 제목으로만 연결한 기사(AI 활용 금지 언론사)를 대신 보여 줌 → 빈 카드 대신 "무슨 소식이 있었나"
+  const todayTitleOnly = useMemo(
+    () =>
+      allArticles
+        .filter((art) => art.titleOnly && art.daysAgo === 0)
+        .filter((art) => art.relatedStocks.some((r) => r.code === selectedStockCode))
+        .slice(0, 5),
+    [allArticles, selectedStockCode]
+  );
+
   const trendSeries = mentionSeries;
 
   // 오늘 뉴스·SNS 글 수: 언급량 API(오늘, 1시간 단위)를 더함. 그래프 기간을 바꿔도 이 숫자는 오늘 기준
@@ -1748,6 +1758,7 @@ export default function DashboardPageV7() {
           )}
           {activeNav === 'stock' && (
             <StockView
+              todayTitleOnly={loadedSummary?.newsSummary ? [] : todayTitleOnly}
               feedErrors={feedErrors}
               retryFeeds={retryFeeds}
               articleDetails={articleDetails}

@@ -2,7 +2,7 @@
 // 상태와 처리 함수는 DashboardPageV7 이 갖고, 이 화면은 받은 값으로 그리기만 함
 import { STOCK_TABS, TREND_PERIODS, ARTICLE_PERIODS, COMMENT_TAGS } from './constants';
 import { sentimentChips, formatDateTime, parseComment } from './utils';
-import { QuotePrice, QuoteRate, AiNote, SentimentBar } from './Badges';
+import { QuotePrice, QuoteRate, AiNote, SentimentBar, TITLE_ONLY_TIP } from './Badges';
 import { MentionTrendChart } from './MentionTrendChart';
 import { Pagination } from './Pagination';
 import { ArticleList } from './ArticleList';
@@ -18,6 +18,7 @@ export function StockView(props) {
     commentsProps,
     currentComments,
     currentSummary,
+    todayTitleOnly = [],
     issueDay,
     detailSharedProps,
     feedErrors,
@@ -343,6 +344,29 @@ export function StockView(props) {
             <div className="ai-card">
               <p className="ai-card-headline">{currentSummary.headline}</p>
               <p className="ai-card-body">{currentSummary.summary}</p>
+              {todayTitleOnly.length > 0 && (
+                <div className="title-only-today">
+                  <div className="title-only-today-head">
+                    오늘 제목으로 확인한 소식 {todayTitleOnly.length}건
+                    <span className="trend-badge trend-hold title-only" title={TITLE_ONLY_TIP}>
+                      제목만 확인
+                    </span>
+                  </div>
+                  <ul>
+                    {todayTitleOnly.map((art) => (
+                      <li key={art.id}>
+                        <a href={art.url} target="_blank" rel="noopener noreferrer">
+                          {art.title}
+                        </a>
+                        <span className="stock-meta num">
+                          {' '}
+                          {art.press} · {art.publishedAt}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {currentSummary.failed && (
                 <button type="button" className="more-link2 reset-btn" onClick={onRetryStockPanels}>
                   다시 시도

@@ -1,7 +1,7 @@
 // V7 대시보드에서 나눈 파일 (2026-11-11). 동작은 나누기 전과 같음
 import { useState } from 'react';
 import { sentimentKeyOf, sourceLabelOf } from './utils';
-import { SentimentBadge, ArticleInfoBadges } from './Badges';
+import { JudgeBadge, ArticleInfoBadges } from './Badges';
 
 // [V7] A3, D3: 감성 배지를 메타 맨 앞(출처 옆)으로 배치, 첫 로딩 중 스켈레톤 3개
 // 종목 칩은 주인공 먼저, 함께 언급 종목은 "+N 함께 언급"으로 접어 둠 (관련도 % 대신 역할)
@@ -108,7 +108,7 @@ export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loa
                 >
                   {sourceLabelOf(art)}
                 </span>
-                <SentimentBadge sentiment={art.sentiment} short />
+                <JudgeBadge article={art} short />
                 <ArticleInfoBadges article={art} />
                 <span className="article-press-time num">
                   {art.press} · {art.publishedAt}
