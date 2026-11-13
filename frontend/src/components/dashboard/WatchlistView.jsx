@@ -159,6 +159,7 @@ export function WatchlistView(props) {
                   >
                     <div className="side-item-main">
                       <span className="side-item-name">{st.name}</span>
+                      {st.hasNews && <span className="new-news-badge" title="이 종목 화면을 마지막으로 본 뒤 새 글이 나왔어요">새 소식</span>}
                       <span className="side-item-code num">{st.code}</span>
                     </div>
                     <div className="side-item-sub">

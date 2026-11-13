@@ -162,6 +162,7 @@ export function StockView(props) {
                       <span className={`rank-badge num ${rankClass}`}>{idx + 1}</span>
                       <strong>{st.name}</strong>{' '}
                       <span className="stock-code num">{st.code}</span>
+                      {st.matchedTheme && <span className="theme-tag">테마: {st.matchedTheme}</span>}
                     </td>
                     <td>
                       <span className="source-pill">{st.market}</span> {st.sector} ·{' '}

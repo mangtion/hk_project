@@ -34,6 +34,8 @@ import {
   useMentionSeries,
   useStockSummaries,
   useStockComments,
+  useSeenStocks,
+  hasNewSince,
 } from '../hooks/useDashboardData';
 import {
   NAV_ITEMS,
@@ -509,10 +511,22 @@ export default function DashboardPageV7() {
     stockTab,
   ]);
 
+  // 관심 종목 "새 소식": 이 종목 화면을 마지막으로 본 뒤 새 글이 나왔나 (본 시각은 이 브라우저에만, 2026-11-13)
+  const [seenAt, markSeen] = useSeenStocks();
   const watchlistStocks = useMemo(
-    () => watchlistCodes.map(stockByCode).filter(Boolean),
-    [watchlistCodes, allStocks]
+    () =>
+      watchlistCodes
+        .map(stockByCode)
+        .filter(Boolean)
+        .map((st) => ({ ...st, hasNews: hasNewSince(st.lastMatchedIso, seenAt[st.code]) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [watchlistCodes, allStocks, seenAt]
   );
+  useEffect(() => {
+    if (activeNav === 'stock' && stockViewMode !== 'list' && watchlistCodes.includes(selectedStockCode)) {
+      markSeen(selectedStockCode);
+    }
+  }, [activeNav, stockViewMode, selectedStockCode, watchlistCodes, markSeen]);
 
   useEffect(() => {
     setWatchlistArticlesPage(1);
@@ -562,6 +576,7 @@ export default function DashboardPageV7() {
             todayMatchedCount: it.todayArticleCount,
             todayArticleCount: it.todayArticleCount,
             lastMatchedAt: toDisplayTime(it.lastMatchedAt) || '-',
+            lastMatchedIso: it.lastMatchedAt || null, // 새 소식 표시용 (화면 글자 말고 원래 시각)
           }))
         );
         setWatchlistCodes(items.map((item) => item.stockCode));
@@ -706,9 +721,11 @@ export default function DashboardPageV7() {
 
     const matchedStocks = remote
       ? remote.map((item) => {
-        const stock =
-          allStocks.find((st) => st.code === item.stockCode) ||
-          toUiStock(item);
+        // 테마로만 찾은 종목이면 그 테마 ("테마: 반도체"). 이 검색에만 붙임 (종목 정보에 남기지 않음)
+        const stock = {
+          ...(allStocks.find((st) => st.code === item.stockCode) || toUiStock(item)),
+          matchedTheme: item.matchedTheme || null,
+        };
         const quote = liveQuotes[item.stockCode];
         return quote
           ? {
@@ -976,9 +993,11 @@ export default function DashboardPageV7() {
     const codes = q
       ? (stockListSearch.data?.items || []).map((it) => it.stockCode)
       : issueItems.map((it) => it.stockCode);
+    const themeOf = Object.fromEntries(q ? (stockListSearch.data?.items || []).map((it) => [it.stockCode, it.matchedTheme || null]) : []);
     return codes
       .map(stockByCode)
       .filter(Boolean)
+      .map((st) => (themeOf[st.code] ? { ...st, matchedTheme: themeOf[st.code] } : st))
       .filter((st) => (stockListMarket === 'ALL' ? true : st.market === stockListMarket))
       .sort((a, b) => {
         if (stockListSort === 'up') return (b.changeRate ?? -999) - (a.changeRate ?? -999);
@@ -1338,6 +1357,7 @@ export default function DashboardPageV7() {
                   <span className="stock-code num">
                     ({s.code} · {s.market})
                   </span>
+                  {s.matchedTheme && <span className="theme-tag">테마: {s.matchedTheme}</span>}
                 </span>
                 <span className="num">
                   {s.price !== null ? (
@@ -1418,6 +1438,7 @@ export default function DashboardPageV7() {
               onClick={() => navigateToStockDetail(st.code, stockTab, true)}
             >
               <span>★ {st.name}</span>
+              {st.hasNews && <span className="news-dot" title="마지막으로 본 뒤 새 글" aria-label="새 소식" />}
               {st.changeRate !== null ? (
                 <span className={`quick-chip-rate num ${rateTone(st.changeRate)}`}>
                   {formatRate(st.changeRate)}

@@ -4489,3 +4489,30 @@ textarea:focus-visible,
     margin-top: 0;
     color: #b45309;
 }
+
+/* 관심 종목 새 소식 (2026-11-13) */
+.news-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 4px;
+    border-radius: 50%;
+    background: #2563eb;
+    vertical-align: middle;
+}
+.new-news-badge {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border: 1px solid #2563eb;
+    border-radius: 999px;
+    color: #2563eb;
+    font-size: 10.5px;
+    font-weight: 600;
+}
+.app-shell.dark-mode .new-news-badge {
+    border-color: #60a5fa;
+    color: #60a5fa;
+}
+.app-shell.dark-mode .news-dot {
+    background: #60a5fa;
+}

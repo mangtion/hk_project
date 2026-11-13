@@ -165,3 +165,33 @@ export function useStockComments(stockCode) {
   }, [stockCode, loadComments]);
   return { commentsByStock, setCommentsByStock, loadComments };
 }
+
+// 관심 종목을 마지막으로 본 시각 { 종목코드: ISO } — 이 브라우저에만 (서버·다른 기기와 공유 안 함, 2026-11-13)
+const SEEN_KEY = 'snm_watch_seen';
+export function useSeenStocks() {
+  const [seenAt, setSeenAt] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {};
+    } catch {
+      return {};
+    }
+  });
+  const markSeen = useCallback((code) => {
+    setSeenAt((prev) => {
+      const next = { ...prev, [code]: new Date().toISOString() };
+      try {
+        localStorage.setItem(SEEN_KEY, JSON.stringify(next));
+      } catch {
+        // 저장 못 해도 이번 화면에서는 표시가 꺼짐
+      }
+      return next;
+    });
+  }, []);
+  return [seenAt, markSeen];
+}
+
+/** 마지막으로 본 뒤 새 글이 나왔나. 한 번도 안 본 종목은 false (처음부터 전부 "새 소식"이면 의미가 없음) */
+export function hasNewSince(lastMatchedIso, seenIso) {
+  if (!lastMatchedIso || !seenIso) return false;
+  return new Date(lastMatchedIso).getTime() > new Date(seenIso).getTime();
+}
