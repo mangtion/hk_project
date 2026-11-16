@@ -11,10 +11,12 @@
 
 | 버전 | 위치 | 주요 특징 |
 |---|---|---|
-| **V7 (현재)** | `src/pages/DashboardPageV7.jsx` + `src/components/dashboard/` | 최신 디자인 + 실제 API 연결, 가짜 데이터 없음 |
-| V2~V6 | `old/` (빌드 제외, 참고용) | 옛 시안. 자세한 것은 [old/README.md](old/README.md) |
+| **V8 (현재)** | `src/pages/DashboardPageV8.jsx` + `src/hooks/` + `src/components/dashboard/` | V7 과 같은 화면. 상태·서버 부르기는 훅으로, 검색창·메뉴·창은 컴포넌트로 나눔 (2026-11-16) |
+| V7 | 지움 (11/16) | 한 파일 1,992줄. git 기록 `727160e` 의 `src/pages/DashboardPageV7.jsx` |
+| V2~V6 | 지움 (11/16) | 옛 시안. git 기록 `727160e` 의 `frontend/old/` (`git show 727160e:frontend/old/README.md`) |
 
-> `App.jsx` 한 줄로 화면을 고릅니다. 새 시안은 새 파일(예: `DashboardPageV8.jsx`)로 만들어 비교합니다.
+> `App.jsx` 한 줄로 화면을 고릅니다. 새 시안은 새 파일(예: `DashboardPageV9.jsx`)로 만들어 비교합니다.
+> 스타일은 `src/styles/dashboard.css` 하나. 색은 맨 위 `:root` 변수(밝은 모드)와 `.app-shell.dark-mode` 변수(다크 모드)로 정하고 `!important` 는 쓰지 않습니다.
 
 ## 시험 (`npm test`)
 

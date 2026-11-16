@@ -6,7 +6,7 @@ import { fakeState, installFakeApi } from './test/fakeApi';
 
 const nav = (label) => within(document.querySelector('nav')).getByText(label, { exact: true });
 
-describe('V7 화면', () => {
+describe('대시보드 화면', () => {
   let calls;
   let errors;
   beforeEach(() => {

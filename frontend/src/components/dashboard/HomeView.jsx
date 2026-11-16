@@ -1,5 +1,5 @@
 // V7 대시보드에서 나눈 화면 (2026-11-11): 홈: 글 목록·오늘의 이슈 종목. 동작은 나누기 전과 같음
-// 상태와 처리 함수는 DashboardPageV7 이 갖고, 이 화면은 받은 값으로 그리기만 함
+// 상태와 처리 함수는 DashboardPageV8(과 hooks/)이 갖고, 이 화면은 받은 값으로 그리기만 함
 import { SENTIMENT_NONE_LABEL } from '../../api/adapters';
 import { ARTICLE_PERIODS, CHANNEL_FILTERS } from './constants';
 import { sentimentChips } from './utils';

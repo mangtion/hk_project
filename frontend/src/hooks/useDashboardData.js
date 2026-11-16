@@ -166,6 +166,57 @@ export function useStockComments(stockCode) {
   return { commentsByStock, setCommentsByStock, loadComments };
 }
 
+// 종목 토론 쓰기·공감·삭제 (2026-11-16 V8 에서 화면 파일 밖으로 뗌). 공감 결과(liked, likeCount)는 서버 답 그대로
+export function useBoardActions({ user, setCommentsByStock, loadComments, triggerToast, requireLogin, loginExpired }) {
+  // 오류 안내 (401 로그인 만료, 403 본인 글 아님 등은 서버 메시지를 그대로)
+  const fail = (err, action) => {
+    console.error(`종목토론 ${action} 실패:`, err);
+    if (err?.status === 401) {
+      requireLogin(loginExpired);
+      return;
+    }
+    triggerToast(err?.message ? `${action}하지 못했습니다: ${err.message}` : `${action}하지 못했습니다.`);
+  };
+  const sameId = (c, id) => (c.commentId ?? c.id) === id;
+
+  // 화면은 댓글형, 서버는 게시판: 의견 하나 = 게시판 글 하나 (제목·본문에 같은 내용)
+  const add = (code, content) =>
+    boardApi
+      .write(code, content, content)
+      .then(() => {
+        loadComments(code);
+        triggerToast('💬 종목토론 의견이 등록되었습니다.');
+      })
+      .catch((err) => fail(err, '의견을 등록'));
+
+  const toggleLike = (code, commentId) => {
+    if (!user) {
+      requireLogin('🔒 의견 공감은 로그인이 필요합니다.');
+      return;
+    }
+    boardApi
+      .toggleLike(commentId)
+      .then((res) =>
+        setCommentsByStock((prev) => ({
+          ...prev,
+          [code]: (prev[code] || []).map((c) => (sameId(c, commentId) ? { ...c, likedByMe: res.liked, likes: res.likeCount } : c)),
+        }))
+      )
+      .catch((err) => fail(err, '공감'));
+  };
+
+  const remove = (code, commentId) =>
+    boardApi
+      .removePost(commentId)
+      .then(() => {
+        setCommentsByStock((prev) => ({ ...prev, [code]: (prev[code] || []).filter((c) => !sameId(c, commentId)) }));
+        triggerToast('🗑️ 의견이 삭제되었습니다.');
+      })
+      .catch((err) => fail(err, '의견을 삭제'));
+
+  return { add, toggleLike, remove };
+}
+
 // 관심 종목을 마지막으로 본 시각 { 종목코드: ISO } — 이 브라우저에만 (서버·다른 기기와 공유 안 함, 2026-11-13)
 const SEEN_KEY = 'snm_watch_seen';
 export function useSeenStocks() {
