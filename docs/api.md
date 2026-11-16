@@ -331,7 +331,7 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 | 400 | `INVALID_PAGE` | page·size 범위 밖 | 아주 큰 page 는 오류 없이 빈 `items`
 | 401 | `UNAUTHORIZED` | 로그인 필요한 API에 토큰 없음·만료·위조 |
 | 401 | `INVALID_CREDENTIALS` | 로그인 실패 (아이디 또는 비밀번호 틀림) |
-| 429 | `TOO_MANY_LOGIN_ATTEMPTS` | 로그인을 10분 안에 5번 틀림 → 1분 동안 맞는 비밀번호도 막힘 (화면: "1분 뒤에 다시" 안내). 풀리면 처음부터 셈 |
+| 429 | `TOO_MANY_LOGIN_ATTEMPTS` | 로그인을 10분 안에 5번 틀림 → 1분 동안 맞는 비밀번호도 막힘 (화면: "1분 뒤에 다시" 안내). 10분이 지나기 전에 또 틀리면 다시 1분 |
 | 403 | `FORBIDDEN` | 권한 없음 |
 | 403 | `NOT_POST_OWNER` / `NOT_COMMENT_OWNER` | 남의 글·댓글 삭제 |
 | 404 | `LINK_NOT_FOUND` | 연결 의견: 이 글에 연결되지 않은 종목 |

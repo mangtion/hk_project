@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * 로그인 시도 제한 (무차별 대입 막기). 같은 아이디 + 같은 IP 에서 10분 안에 5번 틀리면 그때부터 1분 동안 막음.
- * - 1분이 지나면 풀리고 틀린 횟수도 처음부터 셈 (2026-11-16: 10분 → 1분, 사용자 "1분 뒤에 다시 풀리게")
+ * - 1분이 지나면 풀림 (2026-11-16: 10분 → 1분, 사용자 "1분 뒤에 다시 풀리게"). 10분 안에 센 횟수는 그대로라 풀린 뒤 또 틀리면 바로 다시 1분
+ *   (풀릴 때 횟수를 지우면 1분마다 5번씩 다시 시도할 수 있음)
  * - 막힌 동안은 비밀번호 검사(BCrypt)도 하지 않음 → 서버 부담도 줄임
  * - 성공하면 그 기록을 지움
  * - 아이디만 기준으로 하면 남이 일부러 틀려서 진짜 주인을 잠글 수 있어서 IP 도 같이 봄
@@ -44,13 +45,11 @@ public class LoginAttemptLimiter {
         return a != null && a.lockedUntil != null && clock.instant().isBefore(a.lockedUntil);
     }
 
-    /** 틀렸을 때. 10분 안에 5번째면 잠금. 잠금이 끝난 뒤면 처음부터 셈 */
+    /** 틀렸을 때. 10분 안에 5번째부터는 틀릴 때마다 1분 잠금 */
     public void onFailure(String loginId, String ip) {
         Instant now = clock.instant();
         attempts.compute(key(loginId, ip), (k, old) -> {
-            boolean fresh = old == null || now.isAfter(old.windowStart.plus(WINDOW))
-                    || (old.lockedUntil != null && !now.isBefore(old.lockedUntil));
-            Attempts a = fresh ? new Attempts(now) : old;
+            Attempts a = (old == null || now.isAfter(old.windowStart.plus(WINDOW))) ? new Attempts(now) : old;
             a.failures++;
             if (a.failures >= MAX_FAILURES) {
                 a.lockedUntil = now.plus(LOCK);

@@ -53,12 +53,11 @@ class LoginAttemptLimiterTest {
     }
 
     @Test
-    void 풀린_뒤에는_처음부터_센다() {
+    void 풀린_뒤_또_틀리면_바로_다시_잠긴다() {
         fail(5, "user1", "1.1.1.1");
         clock.plus(Duration.ofMinutes(1));
-        fail(1, "user1", "1.1.1.1");
-        assertThat(limiter.isLocked("user1", "1.1.1.1")).isFalse(); // 한 번 더 틀렸다고 바로 다시 잠기지 않음
-        fail(4, "user1", "1.1.1.1");
+        assertThat(limiter.isLocked("user1", "1.1.1.1")).isFalse();
+        fail(1, "user1", "1.1.1.1"); // 1분마다 5번씩 다시 시도하지 못하게
         assertThat(limiter.isLocked("user1", "1.1.1.1")).isTrue();
     }
 
