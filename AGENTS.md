@@ -23,7 +23,7 @@ AI 에이전트는 작업 전에 이 문서를 읽어 주세요.
 | `frontend/` | 사용자 대시보드 | React, Vite |
 | `docs/` | 팀 공용 문서 (API 명세, DB 스키마, 결정 기록) | Markdown |
 
-- backend 기본 패키지: `com.hkteam2.stocknews` (하위 `common`, `stock`, `match`, `news`, `user`)
+- backend 기본 패키지: `com.hkteam2.stocknews` (하위 `article`, `board`, `common`, `feedback`, `quote`, `search`, `status`, `stock`, `user`, `watchlist`)
 - 백엔드 2명은 패키지 단위로 담당을 나눕니다.
 
 ## 3. 꼭 지킬 것
