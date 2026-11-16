@@ -274,11 +274,12 @@ def test_new_presses_have_policy_and_body_xpath():
     from hk_llm.steps.step4_body import BODY_XPATH
 
     assert set(FEEDS) <= set(POLICY)
-    assert POLICY["아주경제"][0] == EXCLUDED and "아주경제" not in FEEDS
-    assert title_only_presses() == ["서울경제", "아주경제", "연합뉴스", "연합인포맥스"]
+    for press in ["아주경제", "뉴시스"]:
+        assert POLICY[press][0] == EXCLUDED and press not in FEEDS, press
+    assert title_only_presses() == ["뉴시스", "서울경제", "아주경제", "연합뉴스", "연합인포맥스"]
     hosts = {"한국경제": "www.hankyung.com", "파이낸셜뉴스": "www.fnnews.com", "전자신문": "www.etnews.com",
              "비즈워치": "news.bizwatch.co.kr", "블로터": "www.bloter.net", "시사저널e": "www.sisajournal-e.com",
-             "인사이트코리아": "www.insightkorea.co.kr", "헤럴드경제": "biz.heraldcorp.com", "뉴시스": "www.newsis.com"}
+             "인사이트코리아": "www.insightkorea.co.kr", "헤럴드경제": "biz.heraldcorp.com"}
     for press, host in hosts.items():
         assert POLICY[press][0] == FULL and press in FEEDS and host in BODY_XPATH, press
     for press in ["블로터", "시사저널e"]:

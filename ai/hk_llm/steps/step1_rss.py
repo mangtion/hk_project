@@ -40,7 +40,6 @@ FEEDS = {
     "시사저널e": ["https://cdn.sisajournal-e.com/rss/gns_allArticle.xml"],  # 조사표 ai/docs/조사/언론사_약관_조사_1112.md
     "인사이트코리아": ["https://cdn.insightkorea.co.kr/rss/gn_rss_allArticle.xml"],
     "헤럴드경제": ["https://biz.heraldcorp.com/rss/google/finance"],  # 조사표 언론사_추가_조사_1112.md
-    "뉴시스": ["https://www.newsis.com/RSS/economy.xml"],
 }
 DC = "{http://purl.org/dc/elements/1.1/}"
 HANGUL = re.compile(r"[가-힣]")  # 제목에 한글이 한 글자도 없으면 외국어판  # 연합뉴스 기자명은 <dc:creator>
