@@ -10,7 +10,7 @@ import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.Test;
 
-/** 로그인 시도 제한: 시계를 직접 움직여 10분 규칙을 확인 */
+/** 로그인 시도 제한: 시계를 직접 움직여 10분 안 5번·1분 잠금 규칙을 확인 */
 class LoginAttemptLimiterTest {
 
     /** 테스트에서 시간을 앞으로 돌릴 수 있는 시계 */
@@ -44,12 +44,22 @@ class LoginAttemptLimiterTest {
     }
 
     @Test
-    void 십분이_지나면_풀린다() {
+    void 일분이_지나면_풀린다() {
         fail(5, "user1", "1.1.1.1");
-        clock.plus(Duration.ofMinutes(9));
+        clock.plus(Duration.ofSeconds(59));
         assertThat(limiter.isLocked("user1", "1.1.1.1")).isTrue();
-        clock.plus(Duration.ofMinutes(1).plusSeconds(1));
+        clock.plus(Duration.ofSeconds(2));
         assertThat(limiter.isLocked("user1", "1.1.1.1")).isFalse();
+    }
+
+    @Test
+    void 풀린_뒤에는_처음부터_센다() {
+        fail(5, "user1", "1.1.1.1");
+        clock.plus(Duration.ofMinutes(1));
+        fail(1, "user1", "1.1.1.1");
+        assertThat(limiter.isLocked("user1", "1.1.1.1")).isFalse(); // 한 번 더 틀렸다고 바로 다시 잠기지 않음
+        fail(4, "user1", "1.1.1.1");
+        assertThat(limiter.isLocked("user1", "1.1.1.1")).isTrue();
     }
 
     @Test

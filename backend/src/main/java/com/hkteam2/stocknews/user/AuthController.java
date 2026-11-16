@@ -37,10 +37,11 @@ public class AuthController {
     }
 
     @Operation(summary = "로그인", description = "성공하면 JWT를 발급합니다. 아이디나 비밀번호가 틀리면 401 INVALID_CREDENTIALS. "
-            + "같은 아이디·같은 곳에서 10분 안에 5번 틀리면 10분 동안 429 TOO_MANY_LOGIN_ATTEMPTS")
+            + "같은 아이디·같은 곳에서 10분 안에 5번 틀리면 1분 동안 429 TOO_MANY_LOGIN_ATTEMPTS")
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        // 프록시 없이 바로 받으므로 접속한 주소를 그대로 씀 (X-Forwarded-For 는 누구나 꾸밀 수 있어 믿지 않음)
+        // 접속한 사람의 IP. 화면은 nginx(frontend 컨테이너)를 거쳐 오므로, 내부망에서 온 요청일 때만 Tomcat 이 X-Forwarded-For 를 읽어 바꿔 줌
+        // (application.yml server.forward-headers-strategy). 밖에서 바로 온 요청의 X-Forwarded-For 는 믿지 않음 (2026-11-16)
         return userService.login(request, http.getRemoteAddr());
     }
 

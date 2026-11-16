@@ -44,7 +44,8 @@ services:
       # "다시 생성" AI 서버 (ai 프로필을 안 켜면 그 버튼만 503, 다른 화면은 그대로)
       AI_SERVER_URL: ${AI_SERVER_URL_IN_DOCKER:-http://ai-api:8000}
     ports:
-      - "8080:8080"
+      # 이 PC 에서만 (같은 와이파이의 다른 기기가 8080 에 바로 붙어 X-Forwarded-For 를 꾸미지 못하게, 2026-11-16). 화면은 5173(nginx) 으로
+      - "127.0.0.1:8080:8080"
     volumes:
       # KIS 접근 토큰 보관 (backend/data/kis, Git 제외). 다시 켜도 토큰을 재사용 → KIS 발급 1분 1회·알림톡 아낌
       - ./backend/data:/app/data
