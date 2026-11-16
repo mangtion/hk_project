@@ -2,7 +2,7 @@
 // 응답은 백엔드 모양 그대로 돌려줌. 화면 모양으로 바꾸는 일은 adapters.js
 // 모든 함수의 마지막 인자 options 에 { signal } 을 넣으면 요청을 취소할 수 있음 (검색어가 바뀔 때 등)
 
-import { apiDelete, apiGet, apiPost, apiUrl, tokenStore } from './client';
+import { ApiError, apiDelete, apiGet, apiPost, apiUrl, tokenStore } from './client';
 
 export { ApiError, tokenStore } from './client';
 
@@ -108,19 +108,30 @@ async function retryIfBusy(call, signal) {
   }
 }
 
+// 시세가 꺼진 서버(503 QUOTE_DISABLED)라고 한 번 들으면 그 뒤로는 묻지 않음 (새로고침 전까지). 전에는 글을 열 때마다 503 (2026-11-16)
+let quotesOff = false;
+export const quotesDisabled = () => quotesOff;
+const quoteCall = (call, signal) =>
+  quotesOff
+    ? Promise.reject(new ApiError(503, 'QUOTE_DISABLED', '시세 기능이 꺼져 있습니다.'))
+    : retryIfBusy(call, signal).catch((err) => {
+      if (err?.code === 'QUOTE_DISABLED') quotesOff = true;
+      throw err;
+    });
+
 /** 시세 (서버에서 KIS_ENABLED=true 일 때만, 아니면 503 QUOTE_DISABLED → "시세 준비 중") */
 export const quoteApi = {
   get: (stockCode, options) =>
-    retryIfBusy(() => apiGet(`/api/quotes/${stockCode}`, undefined, options), options?.signal),
-  /** 최대 10종목 */
+    quoteCall(() => apiGet(`/api/quotes/${stockCode}`, undefined, options), options?.signal),
+  /** 최대 10종목 → { items: [현재가] } (없는·실패한 종목은 빠짐) */
   many: (codes, options) =>
-    retryIfBusy(() => apiGet('/api/quotes', { codes: codes.join(',') }, options), options?.signal),
+    quoteCall(() => apiGet('/api/quotes', { codes: codes.join(',') }, options), options?.signal),
   /**
    * 봉 차트. unit: 1m | 5m | 10m | 30m | day | week | month | year → { unit, date, items: [{ time, open, high, low, close, volume }] }
    * date: 분봉의 그날 (없으면 오늘). to: 일·주·월봉을 그 날짜(포함)까지 거꾸로 100개 (과거 이어 받기)
    */
   chart: (stockCode, unit = 'day', { date, to } = {}, options) =>
-    retryIfBusy(() => apiGet(`/api/quotes/${stockCode}/chart`, { unit, date, to }, options), options?.signal),
+    quoteCall(() => apiGet(`/api/quotes/${stockCode}/chart`, { unit, date, to }, options), options?.signal),
   /** 실시간 방송(SSE) 주소. 최대 5종목 (docs/api.md 시세). 듣는 쪽은 hooks/useQuoteStream.js */
   streamUrl: (codes) => apiUrl(`/api/quotes/stream?codes=${encodeURIComponent(codes.join(','))}`),
 };

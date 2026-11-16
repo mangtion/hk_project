@@ -2,6 +2,9 @@
 import { SENTIMENT_NONE_LABEL } from '../../api/adapters';
 import { COMMENT_TAGS, COMMENT_TAG_PATTERN, PERIOD_PARAM, SENTIMENT_KEYS } from './constants';
 
+/** 원문 링크는 http(s) 주소만 (javascript: 같은 주소가 DB 에 들어와도 링크로 걸지 않음, 2026-11-16) */
+export const safeUrl = (url) => (/^https?:\/\//i.test(url || '') ? url : undefined);
+
 export const sentimentKeyOf = (sentiment) => {
   const norm = sentiment ? String(sentiment).toUpperCase().trim() : '';
   return SENTIMENT_KEYS.includes(norm) ? norm : 'NONE';

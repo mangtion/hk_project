@@ -1,4 +1,4 @@
-"""1단계 (15번): 언론사 12곳의 RSS 16개에서 기사 목록 받기. 실행: python -m hk_llm.steps.step1_rss (ai 폴더에서) → 피드별 건수와 예시 출력
+"""1단계 (15번): 언론사 11곳의 RSS 16개에서 기사 목록 받기. 실행: python -m hk_llm.steps.step1_rss (ai 폴더에서) → 피드별 건수와 예시 출력
 
 돌려주는 값: Article 목록 (models.py)
 중복 제거(16번)·DB 저장(18번)은 여기서 하지 않는다.

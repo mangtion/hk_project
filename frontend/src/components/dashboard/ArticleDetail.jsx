@@ -1,7 +1,7 @@
 // V7 대시보드에서 나눈 파일 (2026-11-11). 동작은 나누기 전과 같음
 import { useState, useMemo, useEffect } from 'react';
 import { useQuoteStream } from '../../hooks/useQuoteStream';
-import { sourceLabelOf, quoteBasisText } from './utils';
+import { sourceLabelOf, quoteBasisText, safeUrl } from './utils';
 import { CONTEXT_TIP } from './constants';
 import { QuotePrice, QuoteRate, JudgeBadge, missingSummaryText, AiNote, ArticleInfoBadges, RoleBadge } from './Badges';
 import { StockComments } from './StockComments';
@@ -115,7 +115,7 @@ export function ArticleDetail({
           )}
         </div>
         <a
-          href={article.url}
+          href={safeUrl(article.url)}
           target="_blank"
           rel="noreferrer"
           className="btn-outline"

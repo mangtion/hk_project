@@ -20,17 +20,28 @@ export const ARTICLES = Array.from({ length: 23 }, (_, k) => article(k + 1, k % 
 const OLD_ARTICLE = { ...article(101, 0, 1), title: '삼성전자 오래된 단독 기사' };
 const STOCK_ONLY_ARTICLE = { ...article(102, 0, 1), title: '삼성전자 종목 화면 전용 기사', publishedAt: '2026-11-11T09:50:00+09:00' };
 const list = (items) => ({ items, totalCount: items.length });
-/** 시험에서 바꾸는 값: failArticles = 글 목록 API 를 500 으로 */
-export const fakeState = { failArticles: false };
+// 종목 검색(/api/stocks?q=)에서만 나오는 종목 (홈 이슈 순위에 없음 → 화면이 처음 보는 종목)
+const SEARCH_ONLY = { stockCode: '207940', stockName: '삼성바이오로직스', market: 'KOSPI', sector: '의약품' };
+/** 시험에서 바꾸는 값: failArticles = 글 목록 API 를 500 으로, lastSuccessAt = 마지막 수집 성공 시각 (없으면 지금) */
+export const fakeState = { failArticles: false, lastSuccessAt: null };
 
 function answer(method, url) {
   const p = url.pathname;
   let m;
   if (p.startsWith('/api/quotes')) return [503, { code: 'QUOTE_DISABLED', message: '시세 꺼짐' }];
-  if (p === '/api/status') return [200, { lastNewsCollectedAt: T, lastSnsCollectedAt: null, lastSummarizedAt: T, runs: [] }];
+  // docs/api.md 와 같은 이름 (2026-11-16: 전에는 옛 이름이라 "수집 멈춤" 경고·마지막 수집 시각을 시험하지 못했음)
+  if (p === '/api/status') {
+    const last = fakeState.lastSuccessAt || new Date().toISOString();
+    return [200, { newsCollectedAt: last, snsCollectedAt: null, summaryGeneratedAt: T, lastSuccessAt: last,
+      lastRun: { status: 'SUCCESS', startedAt: last, finishedAt: last, collectedCount: 3, summarizedCount: 2 } }];
+  }
   if (p === '/api/stocks/issues')
-    return [200, list(STOCKS.map((_, i) => ({ ...st(i), rank: i + 1, articleCount: 9 - i, eventCount: 5 - i, disclosureCount: i, lastMatchedAt: T })))];
-  if (p === '/api/stocks') return [200, list(STOCKS.map((_, i) => st(i)))];
+    return [200, { date: new Date().toISOString().slice(0, 10),
+      ...list(STOCKS.map((_, i) => ({ ...st(i), rank: i + 1, articleCount: 9 - i, eventCount: 5 - i, disclosureCount: i, avgRelevance: null, lastPublishedAt: T }))) }];
+  if (p === '/api/stocks') {
+    const q = url.searchParams.get('q') || '';
+    return [200, list([...STOCKS.map((_, i) => st(i)), SEARCH_ONLY].filter((s) => s.stockName.includes(q) || s.stockCode.includes(q)))];
+  }
   if ((m = p.match(/^\/api\/stocks\/(\w+)\/summary$/)))
     return [200, { stockCode: m[1], newsSummary: `${m[1]} 오늘 요약 문장이다.`, snsSummary: null, generatedAt: T,
       sentiment: { articleCount: 10, positive: 50, neutral: 30, negative: 20 }, sentimentByEvent: null }];
@@ -52,6 +63,7 @@ function answer(method, url) {
   if (/^\/api\/articles\/\d+\/stocks\/\w+\/feedback$/.test(p) && method === 'POST') return [204, null];
   if (p === '/api/auth/login' && method === 'POST') return [200, { accessToken: 'tok', tokenType: 'Bearer', expiresIn: 3600 }];
   if (p === '/api/auth/me') return [200, { userId: 1, loginId: 'tester', role: 'USER' }];
+  if (p === '/api/watchlist' && method === 'POST') return [201, { stockCode: 'added' }];
   if (p === '/api/watchlist') return [200, list([0, 2].map((i) => ({ ...st(i), addedAt: T, todayArticleCount: 3, lastMatchedAt: T })))];
   if (p === '/api/watchlist/articles') return [200, list(ARTICLES.filter((a) => ['005930', '035420'].includes(a.stocks[0].stockCode)))];
   return [404, { code: 'NOT_FOUND', message: '없음' }];

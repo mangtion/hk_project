@@ -3,7 +3,7 @@
 사용자 대시보드
 
 - 역할: 주가 차트 위 뉴스 표시, 실시간 갱신 화면
-- 기술: React 19, Vite, CSS, axios (차트는 라이브러리 없이 SVG 로 직접 그림)
+- 기술: React 19, Vite, CSS, `fetch`(`src/api/client.js`) (차트는 라이브러리 없이 SVG 로 직접 그림)
 
 ---
 

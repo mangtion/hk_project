@@ -38,7 +38,7 @@ export function WatchModal({ count, query, setQuery, candidates, isInWatchlist, 
                   {s.sector} · 오늘 매칭 {s.todayMatchedCount}건
                 </div>
               </div>
-              <button type="button" className={`more-link2 ${added ? '' : 'active'}`} onClick={() => onToggle(s.code)}>
+              <button type="button" className={`more-link2 ${added ? '' : 'active'}`} onClick={() => onToggle(s.code, s)}>
                 {added ? '★ 등록됨 (해제)' : '+ 관심종목 추가'}
               </button>
             </div>

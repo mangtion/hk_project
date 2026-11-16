@@ -186,7 +186,7 @@ export function WatchlistView(props) {
         </aside>
 
         {/* [V7] B1: 우측 관심 종목 피드 (홈과 동일한 통합 필터 적용) */}
-        <main className="watchlist-right-feed" aria-label="관심 종목 뉴스 및 공시 피드">
+        <section className="watchlist-right-feed" aria-label="관심 종목 뉴스 및 공시 피드">
           <div className="content-card" ref={watchlistFeedRef}>
             <div className="card-header">
               <div className="card-title">
@@ -355,7 +355,7 @@ export function WatchlistView(props) {
               />
             </div>
           )}
-        </main>
+        </section>
       </div>
     </div>
   );

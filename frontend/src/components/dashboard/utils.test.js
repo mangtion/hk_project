@@ -1,6 +1,14 @@
 // 화면 계산 함수 시험: 감성 세기·정렬·숫자 표기·토론 태그
 import { describe, expect, it, vi } from 'vitest';
-import { countSentiments, fetchNewsPages, serverChannel, serverSentiment, formatRate, isMainFor, niceScale, parseComment, rateTone, sortArticles, sourceLabelOf } from './utils';
+import { countSentiments, fetchNewsPages, serverChannel, serverSentiment, formatRate, isMainFor, niceScale, parseComment, rateTone, safeUrl, sortArticles, sourceLabelOf } from './utils';
+
+describe('원문 링크', () => {
+  it('http(s) 만 링크로', () => {
+    expect(safeUrl('https://www.hankyung.com/a')).toBe('https://www.hankyung.com/a');
+    expect(safeUrl('javascript:alert(1)')).toBeUndefined();
+    expect(safeUrl(null)).toBeUndefined();
+  });
+});
 
 const art = (id, publishedAt, sentiment, roles = {}) => ({
   id, publishedAt, sentiment, relatedStocks: Object.entries(roles).map(([code, role]) => ({ code, role })),

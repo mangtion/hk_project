@@ -220,7 +220,9 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
     [homeBaseArticles, sentimentFilter]
   );
   // 감성 칩을 누르면 홈은 그 감성 글만 서버에서 받으므로, 다른 칩 숫자가 0 이 되지 않게 "전체"일 때 센 숫자를 기억해 둠 (2026-11-12)
+  // 기억은 그때의 다른 조건(뉴스/공시·기간·관심 종목만·검색어)과 같이. 조건이 바뀌면 옛 숫자를 쓰지 않음 (2026-11-16)
   const homeCountsRef = useRef(null);
+  const countsKey = [channelFilter, articlePeriod, onlyWatchlistArticles, homeQuery].join('|');
   const homeSentimentCounts = useMemo(() => {
     const counts = {
       ...countSentiments(homeBaseArticles),
@@ -228,11 +230,11 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
       disclosure: homeBaseArticles.filter((a) => a.isDisclosure).length,
     };
     if (sentimentFilter === 'ALL') {
-      if (counts.total > 0) homeCountsRef.current = counts; // 받기 전 빈 숫자는 기억하지 않음
+      if (counts.total > 0) homeCountsRef.current = { key: countsKey, counts }; // 받기 전 빈 숫자는 기억하지 않음
       return counts;
     }
-    return homeCountsRef.current ?? counts;
-  }, [homeBaseArticles, sentimentFilter]);
+    return homeCountsRef.current?.key === countsKey ? homeCountsRef.current.counts : counts;
+  }, [homeBaseArticles, sentimentFilter, countsKey]);
 
   // ---- 종목: "이 종목이 주인공인 글만", 정렬은 최신순 / 주인공 먼저 ----
   const stockBaseArticles = useMemo(

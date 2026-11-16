@@ -176,7 +176,7 @@ export function StockPriceChart({ stockCode, stockName }) {
                     y1={y}
                     x2={width - right}
                     y2={y}
-                    stroke="var(--border-color, #e5e7eb)"
+                    stroke="var(--line-soft)"
                     strokeDasharray="4 4"
                   />
                   <text
@@ -214,7 +214,7 @@ export function StockPriceChart({ stockCode, stockName }) {
             <polyline
               points={points}
               fill="none"
-              stroke="var(--accent-color, #4f63ed)"
+              stroke="#4f63ed"
               strokeWidth="2.5"
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -260,7 +260,7 @@ export function StockPriceChart({ stockCode, stockName }) {
                   cx={xAt(hoveredIndex)}
                   cy={yAt(selected.close)}
                   r="5"
-                  fill="var(--accent-color, #4f63ed)"
+                  fill="#4f63ed"
                   stroke="var(--card-bg, #ffffff)"
                   strokeWidth="2"
                 />

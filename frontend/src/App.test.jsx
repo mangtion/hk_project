@@ -105,6 +105,43 @@ describe('대시보드 화면', () => {
     expect(reactErrors()).toEqual([]);
   });
 
+  it('수집이 15분 넘게 멈추면 화면 위에 경고 (2026-11-16 가짜 API 를 실제 이름으로)', async () => {
+    fakeState.lastSuccessAt = new Date(Date.now() - 40 * 60000).toISOString();
+    render(<App />);
+    expect(await screen.findByText(/수집이 40분째 멈춰 있습니다/)).toBeTruthy();
+    fakeState.lastSuccessAt = null;
+  });
+
+  it('시세가 꺼진 서버면 한 번 503 을 들은 뒤로는 시세를 묻지 않음', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByText('SK하이닉스 테스트 기사 17'));
+    await screen.findByText(/근거 문장 17이다/);
+    const before = calls.filter((c) => c.includes('/api/quotes')).length;
+    const other = [...document.querySelectorAll('.article-title')].find((el) => !el.textContent.includes('기사 17'));
+    const id = other.textContent.match(/기사 (\d+)/)[1];
+    fireEvent.click(other);
+    await screen.findByText(new RegExp(`근거 문장 ${id}이다`));
+    expect(calls.filter((c) => c.includes('/api/quotes')).length).toBe(before);
+  });
+
+  it('관심 종목 관리 창: 검색으로 처음 본 종목도 추가됨 (2026-11-16 버그)', async () => {
+    render(<App />);
+    await screen.findByText('SK하이닉스 테스트 기사 17');
+    fireEvent.click(screen.getAllByText('로그인', { exact: true })[0]);
+    const pw = await waitFor(() => document.querySelector('input[type=password]'));
+    fireEvent.change([...pw.form.querySelectorAll('input')].find((i) => i.type !== 'password'), { target: { value: 'tester' } });
+    fireEvent.change(pw, { target: { value: 'password1' } });
+    fireEvent.submit(pw.form);
+    await waitFor(() => expect(calls).toContain('GET /api/watchlist'));
+    fireEvent.click(nav('종목'));
+    fireEvent.click(await screen.findByLabelText('관심종목 관리 열기'));
+    fireEvent.change(screen.getByLabelText('모달 내 관심종목 검색'), { target: { value: '삼성바이오' } });
+    const row = (await screen.findByText('삼성바이오로직스')).closest('.watch-modal-row');
+    fireEvent.click(within(row).getByText('+ 관심종목 추가'));
+    await waitFor(() => expect(calls).toContain('POST /api/watchlist'));
+    expect(await screen.findByText(/삼성바이오로직스\(207940\) 관심종목에 추가했습니다/)).toBeTruthy();
+  });
+
   it('연결이 틀렸어요: 로그인 전이면 로그인 창, 로그인하면 서버로 보냄 (2026-11-13)', async () => {
     render(<App />);
     fireEvent.click(await screen.findByText('SK하이닉스 테스트 기사 17'));

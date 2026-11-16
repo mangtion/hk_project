@@ -22,7 +22,7 @@
 - 끝: RSS 수집(15) → 중복 제거(16) → DB 저장(18) → 본문(20~22) → LLM 요약(27~34) → 종목 매칭(23·25), 공시 수집·요약, 종목별 하루 요약(32), 자동 실행 코드(35), AI 서버 ([docs/개발순서.md](docs/개발순서.md))
 - SNS: 네이버 카페·블로그 최소 구현 ([docs/조사/SNS_조사.md](docs/조사/SNS_조사.md), PR #53) → **1차에서 뺌 (2026-11-09), `SNS_ENABLED=false` 기본**. 측정: 카페는 작성 날짜가 오지 않고 거르면 3%, 블로그는 42% 가 같은 소식을 뉴스보다 8시간 늦게 다시 쓴 글·감성의 주가 일치율도 뉴스와 같음, 기사 댓글·커뮤니티는 robots.txt 가 막음. 코드는 남아 있지만 **버리기로 함** (2026-11-10, 정리는 [docs/할일.md](docs/할일.md))
 - 다음: [docs/할일.md](docs/할일.md) (2026-11-10 다시 시작: 버그 수정·근거 요약 다시 쓰기, 화면까지 E2E(36)). 남은 한계는 [docs/한계와_실험.md](docs/한계와_실험.md)
-- 뉴스: **언론사 7곳 RSS 11개** (한경·연합·서경·파이낸셜·전자신문·연합인포맥스·비즈워치, 하루 최대 약 1,600건 추정). 주기 5분, **자동 실행은 켜야 돎** (`python -m hk_llm.loop`)
+- 뉴스: **언론사 11곳 RSS 16개** (본문 요약: 한경·파이낸셜·전자신문·비즈워치·블로터·시사저널e·인사이트코리아·헤럴드경제 / 제목만: 연합·서경·연합인포맥스. 방침은 `hk_llm/core/press_policy.py`, 2026-11-16 기준). 주기 5분, **자동 실행은 켜야 돎** (`python -m hk_llm.loop`)
 - 흐름: RSS 목록 → 중복 제거 → (AI 활용 금지 언론사 3곳은 본문·LLM 없이 제목만으로 종목 연결) → 원문 본문 → LLM 요약 → 요약에서 종목 연결 + 주제 확인 → 공시 요약 → 기사 묶기, 1시간마다 하루 요약 (SNS 는 꺼 둠)
 - 단계끼리는 `article.status` 로 넘김: `LISTED` → `FETCHED` → `SUMMARIZED` → `DONE` / `NO_STOCK`
 - 백엔드와는 **DB 로** 주고받음 (AI 가 쓰고 백엔드가 읽음), "다시 생성" 만 API. 테이블은 백엔드 Flyway V5·V7·V12~V15 (레포 `docs/db/schema.md`)
@@ -49,7 +49,7 @@ ai/
 │   ├── api.py               AI 서버: "다시 생성" (FastAPI)
 │   ├── export_data.py       본문 뺀 수집 결과를 팀 공유용 Flyway 파일로 내보내기 (백엔드1)
 │   ├── steps/               단계별 코드. 번호 순서가 흐름 순서
-│   │   ├── step1_rss.py     1. 언론사 RSS 11개 기사 목록 받기 (15번)
+│   │   ├── step1_rss.py     1. 언론사 11곳 RSS 16개 기사 목록 받기 (15번)
 │   │   ├── step2_dedup.py   2. 주소 기준 중복 제거 (16번)
 │   │   ├── step3_save.py    3. article 에 LISTED 로 저장 (18번)
 │   │   ├── step4_body.py    4. 원문 본문 가져와 FETCHED, 7일 지난 본문 삭제 (20~22번)
@@ -106,7 +106,7 @@ pip install -r requirements.txt
 | 규칙 시험 전체 (LLM 비용 없음, DB·인터넷 필요) | `python -m tests` |
 | DB·인터넷이 필요한 시험을 빼고 (CI 와 같음) | `python -m tests offline` |
 | 자동 실행 + AI 서버를 Docker 로 (레포 최상위에서, OpenAI 비용) | `docker compose --profile ai up -d --build` |
-| 오늘까지 쓴 LLM 추정 비용 보기 | Docker: `docker compose exec ai cat hk_llm/logs/llm_usage.json`, 직접 실행: `hk_llm/logs/llm_usage.json` (둘은 따로 셈) |
+| 오늘까지 쓴 LLM 추정 비용 보기 | DB `llm_usage_daily` (수집기·직접 실행이 같이 셈, 11/13 V16). 실행 로그 끝의 "오늘 LLM 추정 비용 $…". DB 가 안 될 때만 `hk_llm/logs/llm_usage.json` 에 예비 기록 |
 | 실제 공시 수집 (비용 없음, DB 저장, `DART_API_KEY` 필요) | `python -m hk_llm.steps.dart` |
 | 오늘 종목별 요약 (2건 이상인 종목만 비용) | `python -m hk_llm.steps.step8_daily --run` |
 | 1~3단계 시험 | `python -m hk_llm.run --check` |

@@ -1,7 +1,7 @@
 // V7 대시보드에서 나눈 화면 (2026-11-11): 종목별 조회: 요약·차트·뉴스·토론. 동작은 나누기 전과 같음
 // 상태와 처리 함수는 DashboardPageV8(과 hooks/)이 갖고, 이 화면은 받은 값으로 그리기만 함
 import { STOCK_TABS, TREND_PERIODS, ARTICLE_PERIODS, COMMENT_TAGS } from './constants';
-import { sentimentChips, formatDateTime, parseComment } from './utils';
+import { sentimentChips, formatDateTime, parseComment, safeUrl } from './utils';
 import { QuotePrice, QuoteRate, AiNote, SentimentBar, TITLE_ONLY_TIP } from './Badges';
 import { MentionTrendChart } from './MentionTrendChart';
 import { Pagination } from './Pagination';
@@ -356,7 +356,7 @@ export function StockView(props) {
                   <ul>
                     {todayTitleOnly.map((art) => (
                       <li key={art.id}>
-                        <a href={art.url} target="_blank" rel="noopener noreferrer">
+                        <a href={safeUrl(art.url)} target="_blank" rel="noopener noreferrer">
                           {art.title}
                         </a>
                         <span className="stock-meta num">

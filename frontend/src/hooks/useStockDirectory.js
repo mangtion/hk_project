@@ -12,12 +12,17 @@ export const basicInfo = (item) => ({
   sector: item.sector,
 });
 
-/** 현재가 여러 개 → { 종목코드: 시세 }. 시세가 꺼진 서버면 503 → 그 종목은 빠짐 */
+/** 현재가 여러 개 → { 종목코드: 시세 }. 10개씩 한 번에 (/api/quotes?codes=). 시세가 꺼진 서버면 503 → 비어 있음 */
 export async function loadQuotes(codes) {
-  const results = await Promise.allSettled(codes.map((code) => quoteApi.get(code)));
+  const chunks = [];
+  for (let i = 0; i < codes.length; i += 10) chunks.push(codes.slice(i, i + 10));
+  const results = await Promise.allSettled(chunks.map((chunk) => quoteApi.many(chunk)));
   const quotes = {};
-  results.forEach((r, i) => {
-    if (r.status === 'fulfilled' && r.value?.price != null) quotes[codes[i]] = r.value;
+  results.forEach((r) => {
+    if (r.status !== 'fulfilled') return;
+    (r.value?.items || []).forEach((q) => {
+      if (q?.stockCode && q.price != null) quotes[q.stockCode] = q;
+    });
   });
   return quotes;
 }

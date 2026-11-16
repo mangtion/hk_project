@@ -7,7 +7,7 @@
 // 시세가 꺼진 서버(KIS_ENABLED=false, 팀원 PC)는 503 → 브라우저가 연결을 실패로 닫고 다시 시도하지 않음(EventSource 규칙).
 // 네트워크 끊김은 브라우저가 알아서 다시 연결하지만, 연속 MAX_ERRORS 번이면 멈춤 (백엔드가 꺼진 채로 계속 두드리지 않게)
 import { useEffect, useRef } from 'react';
-import { quoteApi } from '../api';
+import { quoteApi, quotesDisabled } from '../api';
 
 export const MAX_STREAM_CODES = 5; // 백엔드 QuoteController.MAX_STREAM_CODES 와 같게
 const MAX_ERRORS = 3;
@@ -23,7 +23,7 @@ export function useQuoteStream(codes, onQuote) {
   const key = [...new Set((codes || []).filter(Boolean))].slice(0, MAX_STREAM_CODES).join(',');
 
   useEffect(() => {
-    if (!key || typeof EventSource === 'undefined') return undefined;
+    if (!key || typeof EventSource === 'undefined' || quotesDisabled()) return undefined;
     const source = new EventSource(quoteApi.streamUrl(key.split(',')));
     let errors = 0;
 

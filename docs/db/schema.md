@@ -550,5 +550,5 @@ KIS 시세는 재배포 금지라 이 표의 데이터는 Git·외부에 내보�
 | 2026-11-09 | V13 | article_stock.group_article_id + IDX `idx_article_stock_group`: 같은 소식 묶음 (그동안 칸이 없어 AI 묶기 결과가 저장되지 않았음) |
 | 2026-11-10 | V14 | article_stock.fact_type + CHECK: 근거 문장의 사실 종류 (FACT/PLAN/FORECAST/RUMOR) |
 | 2026-11-10 | V15 | 공시 연결(`channel` DART)의 article_stock.relevance 를 NULL 로 (데이터만, 구조 변경 없음). 관련도는 기사용 점수라 공시는 비움 |
-| 2026-11-13 | V17 | link_feedback: 사용자가 알려 준 틀린 연결 ("연결이 틀렸어요" 버튼, AI 정답지 후보·규칙 점검용) |
 | 2026-11-13 | V16 | llm_usage_daily: LLM 하루 비용을 DB 에서 셈 (전에는 수집기·내 PC 가 각자 파일에 적어 $2 상한이 따로 걸림) |
+| 2026-11-13 | V17 | link_feedback: 사용자가 알려 준 틀린 연결 ("연결이 틀렸어요" 버튼, AI 정답지 후보·규칙 점검용) |
