@@ -413,6 +413,10 @@ def test_api_rules():
         assert client.post(url, headers={"X-Internal-Token": "wrong"}).status_code == 401
         assert client.post("/summaries/5930", headers=head).status_code == 422
         make.assert_not_called()
+    with mock.patch.dict(os.environ, {"AI_INTERNAL_TOKEN": "   "}), mock.patch.object(api, "regenerate") as make:
+        assert client.post(url, headers={"X-Internal-Token": "   "}).status_code == 401, "공백 토큰은 설정 안 된 것"
+        make.assert_not_called()
+    with mock.patch.dict(os.environ, {"AI_INTERNAL_TOKEN": "secret"}), mock.patch.object(api, "get_engine"),             mock.patch.object(api, "regenerate", return_value="새 요약") as make, mock.patch.object(api, "stored") as stored:
 
         stored.return_value = ("옛 요약", now - timedelta(minutes=1))
         got = client.post(url, headers=head).json()
