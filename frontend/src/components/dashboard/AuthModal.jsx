@@ -62,7 +62,7 @@ export function AuthModal({ mode, setMode, error, setError, onClose, onLoggedIn 
   return (
     <Modal
       titleId="auth-modal-title"
-      title={mode === 'signup' ? '✨ 회원가입' : '🔐 로그인'}
+      title={mode === 'signup' ? '회원가입' : '로그인'}
       closeLabel="인증 모달 닫기"
       onClose={onClose}
     >

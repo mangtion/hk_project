@@ -114,7 +114,7 @@ export function StockPriceChart({ stockCode, stockName }) {
     <div className="content-card stock-chart-card">
       <div className="card-header chart-card-header">
         <div className="card-title">
-          📈 {stockName} 주식 가격 차트
+          {stockName} 주식 가격 차트
         </div>
 
         <div className="header-btn-group chart-controls-group">
@@ -150,7 +150,7 @@ export function StockPriceChart({ stockCode, stockName }) {
         <div className="chart-empty-box num">차트 불러오는 중...</div>
       ) : error ? (
         <div className="chart-empty-box num">
-          주가 차트 API 조회에 실패했습니다. (KIS 대기)
+          주가 차트를 불러오지 못했습니다. 시세 연결(KIS)이 켜져 있는지 확인한 뒤 새로고침해 주세요.
         </div>
       ) : visibleData.length === 0 ? (
         <div className="chart-empty-box num">

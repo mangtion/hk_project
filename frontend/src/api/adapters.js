@@ -181,6 +181,10 @@ export function toUiArticle(item) {
     // 제목이 주가가 이미 움직인 뒤 쓴 기사인가 (특징주·급등 …). 칸이 없는 서버면 false → 표시 안 함
     priceMoveTitle: item.priceMoveTitle === true,
     press: item.press || '',
+    // 상세 API 에만 있음 (목록은 빈 값): 기자명, 요약한 AI 모델, 요약 시각
+    reporter: item.reporter && item.reporter !== item.press ? item.reporter : '',  // 기자명 칸에 언론사 이름만 든 기사가 있음
+    model: item.model || '',
+    summarizedAt: item.summarizedAt ? toDisplayTime(item.summarizedAt) : '',
     title: item.title || '',
     // DART 는 날짜만 줌 → 늦게 받은 공시는 00:00 으로 저장됨 (AI dart.py published). 지어낸 시각 대신 날짜만 (2026-11-12)
     publishedAt: isDisclosure && toClock(item.publishedAt) === '00:00'

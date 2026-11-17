@@ -42,7 +42,7 @@ describe('대시보드 화면', () => {
     await waitFor(() => expect(document.querySelector('.stock-tabs')).toBeTruthy());
     fireEvent.click(within(document.querySelector('.stock-tabs')).getByText(/뉴스·공시/));
     expect(await screen.findAllByText('삼성전자 종목 화면 전용 기사')).toBeTruthy();
-    fireEvent.click(nav('홈'));
+    fireEvent.click(nav('오늘의 소식'));
     await screen.findByText('SK하이닉스 테스트 기사 17');
     expect(screen.queryByText('삼성전자 종목 화면 전용 기사')).toBeNull();
   });

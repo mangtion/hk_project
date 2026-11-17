@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:"Noto Sans KR",sans-serif;background:#f4f5f7;color:#0f1115;display:grid;grid-template-rows:56px 1fr}
+header{background:#0f1115;color:#fff;display:flex;align-items:center;gap:28px;padding:0 24px;font-size:15px}
+header b{font-size:19px;font-weight:900;margin-right:20px}
+header .on{border-bottom:3px solid #ffb000;padding:16px 0}
+.wrap{display:grid;grid-template-columns:1fr 420px}
+.board{padding:18px 24px;overflow:hidden}
+.bar{display:flex;gap:8px;margin-bottom:12px;align-items:center}
+.f{height:32px;padding:0 12px;border:1px solid #c5c9d0;background:#fff;border-radius:3px;font-size:13px;display:flex;align-items:center}
+.f.on{background:#0f1115;color:#fff}
+.newc{margin-left:auto;font-size:13px;font-weight:700;background:#ffb000;padding:6px 10px;border-radius:3px}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}
+th{background:#0f1115;color:#fff;text-align:left;font-size:12px;padding:9px 10px;font-weight:500}
+td{padding:11px 10px;border-bottom:1px solid #e3e5e8}
+tr.new td:first-child{box-shadow:inset 5px 0 #ffb000}
+tr.new td{background:#fffaeb}
+.tm{font-variant-numeric:tabular-nums;font-weight:900;font-size:16px;width:70px}
+.t{font-weight:700}
+.st{font-weight:700;font-size:13px}
+.pos{color:#0f7b52}.neg{color:#c2410c}.hold{color:#5b616b}
+.pass{background:#fff;border-left:1px solid #d5d8dd;padding:20px}
+.seg{border:1px solid #0f1115;border-radius:6px;margin-bottom:12px}
+.seg div{padding:12px 14px;border-bottom:1px dashed #9aa0a8}
+.seg div:last-child{border-bottom:0}
+.lbl{font-size:11px;color:#5b616b;font-weight:700}
+.big{font-size:22px;font-weight:900;margin-top:2px}
+.up{color:#d6213a}
+li{margin:6px 0 0 18px;font-size:14px;line-height:1.5}
+</style></head><body>
+<header><b>StockNews</b><span class="on">오늘의 소식</span><span>종목</span><span>관심 종목</span><span>분석 방법</span></header>
+<div class="wrap"><div class="board">
+<div class="bar"><div class="f on">전체 200</div><div class="f">긍정 48</div><div class="f">부정 23</div><div class="f">중립 60</div><div class="f">판단 보류 69</div><div class="newc">새 글 3건</div></div>
+<table><tr><th>시각</th><th>주인공</th><th>소식</th><th>출처</th><th>기사 내용</th></tr>
+<tr class="new"><td class="tm">15:25</td><td>대한전선</td><td class="t">싱가포르서 2천7백억 규모 초고압 전력망 사업 수주</td><td>연합뉴스</td><td class="st pos">긍정</td></tr>
+<tr class="new"><td class="tm">15:25</td><td>카카오뱅크</td><td class="t">카뱅 카드 애플 지갑에 등록해 아이폰으로 결제한다</td><td>헤럴드경제</td><td class="st pos">긍정</td></tr>
+<tr class="new"><td class="tm">15:25</td><td>오뚜기</td><td class="t">3분기 영업이익 363억원…작년 동기 대비 34.5% 감소</td><td>연합뉴스</td><td class="st neg">부정</td></tr>
+<tr><td class="tm">15:25</td><td>동아지질</td><td class="t">주요사항보고서(자기주식취득신탁계약체결결정)</td><td>전자공시</td><td class="st hold">판단 보류</td></tr>
+<tr><td class="tm">15:20</td><td>미래에셋증권</td><td class="t">기업 실무자 대상 퇴직연금 세미나 개최</td><td>연합뉴스</td><td class="st hold">중립</td></tr>
+</table></div>
+<div class="pass"><div class="seg">
+<div><div class="lbl">주인공 종목</div><div class="big">대한전선 <span class="up" style="font-size:16px">+3.80%</span></div></div>
+<div><div class="lbl">소식</div><div style="font-weight:700;margin-top:4px">싱가포르서 2천7백억 규모 초고압 전력망 사업 수주</div></div>
+<div><div class="lbl">AI 요약 (예시)</div><ul><li>싱가포르 초고압 전력망 사업을 수주했다.</li><li>계약 규모는 약 2천7백억 원이다.</li></ul></div>
+<div><div class="lbl">발표 시각 · 출처</div><div style="margin-top:4px">15:25 장중 · 연합뉴스 · 같은 소식 3건</div></div>
+</div><p style="font-size:12px;color:#5b616b">AI가 기사 내용으로 판단 · 주가 예측 아님 · 시세는 예시 값</p></div></div>
+</body></html>

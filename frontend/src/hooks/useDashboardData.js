@@ -1,7 +1,7 @@
 // V7 대시보드에서 따로 떼어 낸 상태 묶음 (2026-11-13, 보완점 "상태 52개"). 동작은 떼어 내기 전과 같음
 // 다른 상태와 얽히지 않은 것만: 화면 설정(다크 모드·메뉴 접기), 알림, 로그인 사용자, 종목별 언급량·요약·토론
 import { useCallback, useEffect, useState } from 'react';
-import { authApi, boardApi, stockApi, tokenStore } from '../api';
+import { authApi, boardApi, stockApi, tokenStore, AUTH_EXPIRED_EVENT } from '../api';
 import { toUiBoardComment, toUiSummary } from '../api/adapters';
 
 // localStorage 에 남기는 켜기/끄기 값. 저장소를 못 쓰면(사생활 보호 창 등) 기본값으로 계속 동작
@@ -70,6 +70,12 @@ export function useLoginUser() {
     return () => {
       cancelled = true;
     };
+  }, []);
+  // 다른 요청에서 401 로 토큰이 지워지면 헤더도 로그아웃 상태로 (2026-11-16)
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, []);
   return [user, setUser];
 }
@@ -185,13 +191,18 @@ export function useBoardActions({ user, setCommentsByStock, loadComments, trigge
       .write(code, content, content)
       .then(() => {
         loadComments(code);
-        triggerToast('💬 종목토론 의견이 등록되었습니다.');
+        triggerToast('종목토론 의견이 등록되었습니다.');
+        return true;
       })
-      .catch((err) => fail(err, '의견을 등록'));
+      // 실패하면 false → 작성 중이던 글을 지우지 않음 (2026-11-16)
+      .catch((err) => {
+        fail(err, '의견을 등록');
+        return false;
+      });
 
   const toggleLike = (code, commentId) => {
     if (!user) {
-      requireLogin('🔒 의견 공감은 로그인이 필요합니다.');
+      requireLogin('의견 공감은 로그인이 필요합니다.');
       return;
     }
     boardApi
@@ -210,7 +221,7 @@ export function useBoardActions({ user, setCommentsByStock, loadComments, trigge
       .removePost(commentId)
       .then(() => {
         setCommentsByStock((prev) => ({ ...prev, [code]: (prev[code] || []).filter((c) => !sameId(c, commentId)) }));
-        triggerToast('🗑️ 의견이 삭제되었습니다.');
+        triggerToast('의견이 삭제되었습니다.');
       })
       .catch((err) => fail(err, '의견을 삭제'));
 

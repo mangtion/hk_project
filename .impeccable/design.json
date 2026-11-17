@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-17T00:00:00+09:00",
+  "title": "Design System: StockNews",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "primary", "displayName": "먹색 (Ink)", "canonical": "#14171c", "darkMode": "#eef0f2", "tonalRamp": ["#0b0d10", "#14171c", "#2b3038", "#474c55", "#5b616b", "#9aa1ab", "#c9ced6", "#eef0f2"] },
+      "signal-yellow": { "role": "primary", "displayName": "안내 노랑 (Signal Yellow)", "canonical": "#f5b800", "tonalRamp": ["#4a3700", "#7a5b00", "#b38500", "#f5b800", "#ffcb3d", "#ffdc7a", "#ffeaa8", "#fff4cc"] },
+      "price-up": { "role": "secondary", "displayName": "상승 빨강", "canonical": "#d6213a", "darkMode": "#ff6b7d", "tonalRamp": ["#4a0b14", "#7d1221", "#ab192d", "#d6213a", "#ff6b7d", "#f7a3ae", "#fbcdd3", "#fde8eb"] },
+      "price-down": { "role": "secondary", "displayName": "하락 파랑", "canonical": "#1e5bd8", "darkMode": "#6c9bff", "tonalRamp": ["#0a1f4a", "#12357d", "#1848ab", "#1e5bd8", "#6c9bff", "#a3c0fb", "#cddcfd", "#e3ecfd"] },
+      "sentiment-pos": { "role": "tertiary", "displayName": "긍정 초록", "canonical": "#0f7b52", "darkMode": "#34d399", "tonalRamp": ["#05291b", "#0a4a31", "#0c6242", "#0f7b52", "#34d399", "#8fe3c0", "#c4efdc", "#e2f3ea"] },
+      "sentiment-neg": { "role": "tertiary", "displayName": "부정 주황", "canonical": "#c2410c", "darkMode": "#fb923c", "tonalRamp": ["#421604", "#6e2507", "#98330a", "#c2410c", "#fb923c", "#fbbd8c", "#fcd9bf", "#fdebdf"] },
+      "paper": { "role": "neutral", "displayName": "흰 종이", "canonical": "#ffffff", "darkMode": "#16191e" },
+      "surface-sub": { "role": "neutral", "displayName": "옅은 면", "canonical": "#f7f8f9", "darkMode": "#1b1f25" },
+      "line-strong": { "role": "neutral", "displayName": "진한 괘선 / 노선 막대", "canonical": "#b9bec6", "darkMode": "#4a5059" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "종목 상세의 종목명·현재가." },
+      "title": { "displayName": "Title", "purpose": "판·구역 제목, 아래 2px 먹색 선." },
+      "article-title": { "displayName": "Article title", "purpose": "글 목록 기사 제목." },
+      "body": { "displayName": "Body", "purpose": "요약·설명 본문." },
+      "label": { "displayName": "Label", "purpose": "노선 구간·시각 눈금, 감성 글자, 표 머리, 메타." },
+      "fontSource": "Pretendard Variable v1.3.9 self-hosted at /fonts/PretendardVariable.woff2, weight 45-920, font-display swap, SIL OFL 1.1 (frontend/public/fonts/Pretendard-OFL.txt)."
+    },
+    "shadows": [
+      { "name": "popover", "value": "0 8px 24px rgba(20, 23, 28, 0.16)", "purpose": "떠 있는 층(자동완성 목록)에만. 다크: 0 10px 28px rgba(0,0,0,0.6)." }
+    ],
+    "motion": [
+      { "name": "state-quick", "value": "0.15s ease", "purpose": "버튼·메뉴 hover 색 전환." },
+      { "name": "day-line", "value": "0.18s ease-out", "purpose": "노선 구간 선택 전환. prefers-reduced-motion에서 끔." }
+    ],
+    "breakpoints": [
+      { "name": "mobile", "value": "640px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "누를 수 있는 기본 동작. 먹색 하나.",
+      "html": "<button class=\"ds-btn-primary\">관심 종목 추가</button>",
+      "css": ".ds-btn-primary { background: var(--primary-color, #14171c); color: var(--card-bg, #fff); border: 1px solid var(--primary-color, #14171c); border-radius: 4px; padding: 7px 14px; font-weight: 700; font-size: 13.5px; cursor: pointer; transition: background-color 0.15s ease; } .ds-btn-primary:hover { background: var(--primary-hover, #2b3038); } .ds-btn-primary:focus-visible { outline: 2px solid var(--sel-color, #f5b800); outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "보조 동작. 진한 괘선 테두리, hover에서 먹색 테두리.",
+      "html": "<button class=\"ds-btn-outline\">초기화</button>",
+      "css": ".ds-btn-outline { background: transparent; color: var(--text-main, #14171c); border: 1px solid var(--line-strong, #b9bec6); border-radius: 4px; padding: 7px 14px; font-weight: 700; font-size: 13.5px; cursor: pointer; } .ds-btn-outline:hover { border-color: var(--ink, #14171c); } .ds-btn-outline:focus-visible { outline: 2px solid var(--sel-color, #f5b800); outline-offset: 2px; }"
+    },
+    {
+      "name": "Sentiment Filter Chips",
+      "kind": "chip",
+      "refersTo": "segment-active",
+      "description": "감성 거르기. 사각 칸 + 점, 고른 칸은 먹색. 판단 보류는 점선 점.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip on\">전체</button><button class=\"ds-chip\"><i class=\"ds-dot\" style=\"color:#0f7b52\"></i>긍정</button><button class=\"ds-chip\"><i class=\"ds-dot\" style=\"color:#c2410c\"></i>부정</button><button class=\"ds-chip\"><i class=\"ds-dot hold\"></i>판단 보류</button></div>",
+      "css": ".ds-chips { display: flex; gap: 6px; } .ds-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line-soft, #dfe2e6); background: transparent; color: var(--text-sub, #474c55); border-radius: 4px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; } .ds-chip:hover { border-color: var(--ink, #14171c); } .ds-chip.on { background: var(--ink, #14171c); color: var(--card-bg, #fff); border-color: var(--ink, #14171c); } .ds-chip:focus-visible { outline: 2px solid var(--sel-color, #f5b800); outline-offset: 2px; } .ds-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; } .ds-dot.hold { background: transparent; border: 1.5px dashed #5b616b; width: 7px; height: 7px; }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "흰 바탕 진한 괘선, 초점에서 먹색 테두리.",
+      "html": "<input class=\"ds-input\" placeholder=\"종목명 또는 코드\" />",
+      "css": ".ds-input { background: var(--card-bg, #fff); border: 1px solid var(--line-strong, #b9bec6); border-radius: 4px; padding: 8px 12px; font-size: 13.5px; color: var(--text-main, #14171c); width: 260px; } .ds-input:focus { border-color: var(--ink, #14171c); outline: none; box-shadow: none; }"
+    },
+    {
+      "name": "Navigation Rail",
+      "kind": "nav",
+      "refersTo": "nav-rail",
+      "description": "먹색 메뉴 띠, 메뉴는 노선 번호 원. 활성은 번호 원이 노랑.",
+      "html": "<nav class=\"ds-nav\"><button class=\"ds-nav-item on\"><span class=\"ds-nav-num\">1</span>홈</button><button class=\"ds-nav-item\"><span class=\"ds-nav-num\">2</span>종목</button><button class=\"ds-nav-item\"><span class=\"ds-nav-num\">3</span>관심 종목</button></nav>",
+      "css": ".ds-nav { width: 200px; background: #14171c; padding: 14px 12px; display: flex; flex-direction: column; gap: 2px; } .ds-nav-item { display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: #c9ced6; padding: 11px 12px; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; } .ds-nav-item:hover { background: rgba(255,255,255,0.06); color: #fff; } .ds-nav-item.on { background: rgba(255,255,255,0.08); color: #fff; } .ds-nav-item:focus-visible { outline: 2px solid #f5b800; outline-offset: -2px; } .ds-nav-num { width: 24px; height: 24px; border-radius: 50%; border: 2px solid currentColor; display: inline-grid; place-items: center; font-size: 12px; font-weight: 900; line-height: 1; } .ds-nav-item.on .ds-nav-num { background: #f5b800; border-color: #f5b800; color: #14171c; }"
+    },
+    {
+      "name": "Article Route List",
+      "kind": "card",
+      "refersTo": "article-row",
+      "description": "글 목록 = 세로 노선. 괘선 행, 글마다 기사 내용 색 역 원, 고른 글은 노랑.",
+      "html": "<div class=\"ds-route\"><div class=\"ds-row pos\"><b>삼성전자, 2분기 영업이익 예상치 상회</b><small>한경 · 10:24 · <span style=\"color:#0f7b52\">긍정</span></small></div><div class=\"ds-row selected neg\"><b>SK하이닉스 공장 가동 일시 중단</b><small>연합 · 11:02 · <span style=\"color:#c2410c\">부정</span></small></div><div class=\"ds-row\"><b>현대차 주주총회 소집 공고</b><small>공시 · 13:40 · 중립</small></div></div>",
+      "css": ".ds-route { position: relative; width: 460px; } .ds-route::before { content: ''; position: absolute; left: 11px; top: 0; bottom: 0; width: 4px; background: var(--line-strong, #b9bec6); border-radius: 2px; } .ds-row { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 12px 8px 12px 36px; border-bottom: 1px solid var(--line-light, #eceef1); cursor: pointer; } .ds-row b { font-size: 15.5px; font-weight: 700; color: var(--text-main, #14171c); } .ds-row small { font-size: 12px; color: var(--text-muted, #5b616b); } .ds-row::before { content: ''; position: absolute; left: 6px; top: 16px; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid #14171c; box-sizing: border-box; } .ds-row.pos::before { border-color: #0f7b52; } .ds-row.neg::before { border-color: #c2410c; } .ds-row:hover { background: var(--surface-sub, #f7f8f9); } .ds-row.selected { background: var(--sel-soft, #fff4cc); } .ds-row.selected::before { background: #f5b800; border-color: #14171c; }"
+    },
+    {
+      "name": "오늘 장 노선 (DayLine)",
+      "kind": "custom",
+      "refersTo": "day-line-segment-on",
+      "description": "시그니처. 장전·정규장·장후 노선 = 시간 필터. 역 크기는 글 수, 테두리는 기사 내용, 노랑 점은 지금.",
+      "html": "<div class=\"ds-day\"><div class=\"ds-bar\"></div><button class=\"ds-seg\" style=\"left:0;width:18%\">장 시작 전</button><button class=\"ds-seg open on\" style=\"left:18%;width:64%\">정규장 09:00–15:30</button><button class=\"ds-seg\" style=\"left:82%;width:18%\">장 마감 후</button><span class=\"ds-st neg\" style=\"left:10%;--r:14px\"></span><span class=\"ds-st pos\" style=\"left:30%;--r:22px\"></span><span class=\"ds-st\" style=\"left:52%;--r:16px\"></span><span class=\"ds-st hold\" style=\"left:90%;--r:12px\"></span><span class=\"ds-now\" style=\"left:60%\"></span></div>",
+      "css": ".ds-day { position: relative; height: 78px; width: 560px; } .ds-bar { position: absolute; left: 0; right: 0; top: 34px; height: 8px; background: var(--line-strong, #b9bec6); border-radius: 4px; } .ds-seg { position: absolute; top: 0; height: 56px; border: 0; background: transparent; cursor: pointer; text-align: left; padding: 2px 6px; color: var(--text-muted, #5b616b); font-size: 12px; font-weight: 700; border-radius: 4px; transition: background-color 0.18s ease-out; } .ds-seg::after { content: ''; position: absolute; left: 0; right: 0; top: 34px; height: 8px; border-radius: 4px; background: transparent; } .ds-seg.open { color: var(--text-main, #14171c); } .ds-seg.open::after { background: var(--ink, #14171c); } .ds-seg:hover { background: var(--surface-sub, #f7f8f9); } .ds-seg.on { background: var(--sel-soft, #fff4cc); color: #14171c; } .ds-seg.on::after { background: var(--sel-color, #f5b800); } .ds-seg:focus-visible { outline: 2px solid #f5b800; outline-offset: 2px; } .ds-st { position: absolute; top: 38px; width: var(--r); height: var(--r); transform: translate(-50%,-50%); border-radius: 50%; background: #fff; border: 4px solid #14171c; z-index: 2; box-sizing: border-box; } .ds-st.pos { border-color: #0f7b52; } .ds-st.neg { border-color: #c2410c; } .ds-st.hold { border-style: dashed; border-color: #5b616b; } .ds-now { position: absolute; top: 38px; width: 16px; height: 16px; transform: translate(-50%,-50%); border-radius: 50%; background: #f5b800; border: 3px solid #14171c; z-index: 3; box-sizing: border-box; } @media (prefers-reduced-motion: reduce) { .ds-seg { transition: none; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "지하철 안내 사인",
+    "overview": "장 하루를 노선 한 줄로 읽는 소식판이다. 흰 바탕에 먹색 굵은 고딕, 먹색 사이드 메뉴, 굵은 노선 막대와 테두리 원(역)이 화면의 뼈대다. 정보는 상자와 그림자가 아니라 괘선과 표로 나눈다. 소식이 몰린 시간대는 노선 위 역의 크기로 보이고, 노선 구간을 누르면 그 시간대 글만 남는다.\n\n색은 뜻이 하나씩 정해진 신호다. 노랑은 '지금 고른 것'과 '지금 시각'에만, 빨강·파랑은 주가 등락에만, 초록·주황은 기사 내용(감성)에만 쓴다. 모르는 것(판단 보류, 시세 연동 전)은 점선으로 보인다. 금융 서비스답게 진지하고, 장식보다 주인공 종목과 원문이 먼저다.\n\n밀도는 높다. 장중에 짧게 여러 번 들어와 훑는 화면이므로 행 간격이 촘촘하고 본문은 13.5px다. 다크 모드는 같은 토큰 이름을 뒤집어 쓴다(먹색이 밝은 글자 색이 됨).",
+    "keyCharacteristics": [
+      "흰 바탕 + 먹색(#14171c) 굵은 고딕, 먹색 메뉴 띠",
+      "카드·그림자·알약 대신 괘선, 굵은 먹색 머리 선, 표",
+      "노선 막대와 4px 테두리 역 원이 시그니처",
+      "한 색 한 뜻: 노랑=선택·지금, 빨강/파랑=주가, 초록/주황=기사 내용, 점선=모름",
+      "모서리는 거의 직각(2~4px), 둥근 것은 역·점·번호 원뿐"
+    ],
+    "rules": [
+      { "name": "한 색 한 뜻 규칙", "body": "같은 화면에서 같은 색은 같은 뜻이다. 노랑은 선택·지금, 빨강/파랑은 주가, 초록/주황은 기사 내용. 셋을 서로 빌려 쓰지 않는다.", "section": "colors" },
+      { "name": "노랑은 지금 규칙", "body": "노랑이 장식·강조·브랜드 색으로 쓰이면 '지금 고른 것'의 뜻이 무너진다. 고른 것이 없으면 화면에 노랑도 없다.", "section": "colors" },
+      { "name": "점선은 모름 규칙", "body": "판단 보류 기사, 시세 연동 전 값, 모두 판단 보류인 역은 점선 테두리로 그린다. 색을 칠해 아는 척하지 않는다.", "section": "colors" },
+      { "name": "무게로 말하기 규칙", "body": "위계는 굵기(400/700/900)와 크기로만 만든다. 색 글자나 대문자 장식으로 위계를 만들지 않는다.", "section": "typography" },
+      { "name": "괘선이 깊이 규칙", "body": "구역은 그림자나 상자가 아니라 선으로 나눈다. 판 머리는 2px 먹색 선, 행 사이는 1px 옅은 선.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do 노랑(#f5b800)은 선택한 것과 지금 시각에만 쓴다.",
+      "Do 주가 등락은 빨강 상승 / 파랑 하락, 기사 내용은 초록 긍정 / 주황 부정으로 따로 쓴다.",
+      "Do 판단 보류·시세 연동 전처럼 모르는 것은 점선으로 그린다.",
+      "Do 구역은 2px 먹색 머리 선과 1px 괘선으로 나눈다.",
+      "Do 아이콘은 24px 격자 2px 선의 직접 그린 SVG 한 벌에서 가져온다.",
+      "Do 숫자는 tabular-nums로 자릿수를 맞춘다."
+    ],
+    "donts": [
+      "Don't 이모지 아이콘, 알약 배지, 카드 상자, 그림자 남발을 쓰지 않는다 (PRODUCT.md 확인 사항).",
+      "Don't 감성 색으로 주가를, 주가 색으로 감성을 칠하지 않는다.",
+      "Don't 노랑을 장식·강조·브랜드 색으로 쓰지 않는다.",
+      "Don't 팝오버가 아닌 곳에 그림자를 쓰지 않는다.",
+      "Don't 장난스러운 은유·게임 요소를 넣지 않는다. 노선은 시간 필터이지 놀이가 아니다."
+    ]
+  }
+}

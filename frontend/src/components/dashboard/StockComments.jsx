@@ -21,6 +21,7 @@ export function StockComments({
   const [selectedTag, setSelectedTag] = useState(resolvedDefaultTag);
   const [filterMode, setFilterMode] = useState('all');
   const [sortMode, setSortMode] = useState('latest');
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     setSelectedTag(resolvedDefaultTag);
@@ -47,16 +48,22 @@ export function StockComments({
     });
   }, [parsedComments, filterMode, sortMode]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (sending) return;
     if (!user) {
-      onRequireLogin('🔒 종목토론 의견 작성은 로그인이 필요합니다.');
+      onRequireLogin('종목토론 의견 작성은 로그인이 필요합니다.');
       return;
     }
     const text = draft.trim();
     if (!text) return;
-    onAdd(`${prefix}${text}`);
-    setDraft('');
+    // 등록이 끝난 뒤에만 입력칸을 비움 (실패하면 쓰던 글을 남김), 등록 중에는 두 번 못 누름
+    setSending(true);
+    try {
+      if ((await onAdd(`${prefix}${text}`)) !== false) setDraft('');
+    } finally {
+      setSending(false);
+    }
   };
 
   if (!stock) return null;
@@ -66,7 +73,7 @@ export function StockComments({
       <div className="card-header comments-header">
         <div className="comments-title-group">
           <div className="card-title">
-            💬 {stock.name} 실시간 종목토론{' '}
+            {stock.name} 종목 토론{' '}
             <span className="count-badge num">
               {visibleComments.length}
               {filterMode !== 'all' && ` / ${parsedComments.length}`}
@@ -149,8 +156,8 @@ export function StockComments({
               {draft.length + prefix.length}/{COMMENT_MAX_LENGTH}
             </span>
           </div>
-          <button type="submit" className="btn-primary">
-            {user ? '의견 등록' : '로그인 후 작성'}
+          <button type="submit" className="btn-primary" disabled={sending}>
+            {!user ? '로그인 후 작성' : sending ? '등록 중…' : '의견 등록'}
           </button>
         </div>
       </form>
@@ -183,7 +190,7 @@ export function StockComments({
                       onClick={() => onToggleLike(cid)}
                       aria-label={`댓글 공감 ${c.likes || 0}개`}
                     >
-                      👍 공감 {c.likes || 0}
+                      공감 {c.likes || 0}
                     </button>
                     {user?.username === c.author && (
                       <button

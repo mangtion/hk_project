@@ -5,7 +5,7 @@ import { toDisplayTime, toUiStock } from '../api/adapters';
 import { useApi } from './useApi';
 import { hasNewSince, useSeenStocks } from './useDashboardData';
 
-export const LOGIN_EXPIRED = '🔒 로그인이 만료되었습니다. 다시 로그인해 주세요.';
+export const LOGIN_EXPIRED = '로그인이 만료되었습니다. 다시 로그인해 주세요.';
 
 export function useWatchlist({ user, nav, rememberStocks, stockByCode, issueItems, triggerToast, requireLogin }) {
   const [watchlistCodes, setWatchlistCodes] = useState([]);
@@ -75,7 +75,7 @@ export function useWatchlist({ user, nav, rememberStocks, stockByCode, issueItem
       await watchlistApi.add(code);
       rememberStocks([stock], { onlyNew: true });
       setWatchlistCodes((prev) => (prev.includes(code) ? prev : [code, ...prev]));
-      triggerToast(`★ ${stock.name}(${code}) 관심종목에 추가했습니다.`);
+      triggerToast(`${stock.name}(${code}) 관심종목에 추가했습니다.`);
       return true;
     } catch (error) {
       console.error('관심종목 등록 실패:', error);
@@ -94,7 +94,7 @@ export function useWatchlist({ user, nav, rememberStocks, stockByCode, issueItem
     try {
       await watchlistApi.remove(code);
       setWatchlistCodes((prev) => prev.filter((c) => c !== code));
-      triggerToast(`☆ ${stock?.name ?? code} 관심종목에서 삭제했습니다.`);
+      triggerToast(`${stock?.name ?? code} 관심종목에서 삭제했습니다.`);
     } catch (error) {
       console.error('관심종목 삭제 실패:', error);
       if (error?.status === 401) requireLogin(LOGIN_EXPIRED);

@@ -1,12 +1,15 @@
 // V7 대시보드에서 나눈 화면 (2026-11-11): 홈: 글 목록·오늘의 이슈 종목. 동작은 나누기 전과 같음
 // 상태와 처리 함수는 DashboardPageV8(과 hooks/)이 갖고, 이 화면은 받은 값으로 그리기만 함
 import { SENTIMENT_NONE_LABEL } from '../../api/adapters';
-import { ARTICLE_PERIODS, CHANNEL_FILTERS } from './constants';
+import { ARTICLE_PERIODS, CHANNEL_FILTERS, ARTICLE_PAGE_SIZE } from './constants';
 import { sentimentChips } from './utils';
 import { QuotePrice, QuoteRate, AiNote } from './Badges';
 import { Pagination } from './Pagination';
 import { ArticleList } from './ArticleList';
 import { ArticleDetail } from './ArticleDetail';
+import { Icon } from './Icon';
+import { DayLine } from './DayLine';
+import { useState } from 'react';
 
 export function HomeView(props) {
   const {
@@ -55,6 +58,8 @@ export function HomeView(props) {
     watchAddQuery,
     watchlistStocks,
   } = props;
+  // 오늘 장 노선에서 고른 시간대 (PRE·OPEN·AFTER, 안 골랐으면 null)
+  const [daySession, setDaySession] = useState(null);
 
   const homeChannelCounts = { news: homeSentimentCounts.news, disclosure: homeSentimentCounts.disclosure };
 
@@ -62,7 +67,7 @@ export function HomeView(props) {
   if (articlePeriod !== 'ALL') homeActiveSubFilterCount += 1;
   if (onlyWatchlistArticles) homeActiveSubFilterCount += 1;
 
-  const filteredHomeArticles = (() => {
+  const queryHomeArticles = (() => {
     const q = feedLocalQuery.trim().toLowerCase();
     if (!q) return homeFeedArticles;
     return homeFeedArticles.filter((art) => {
@@ -81,7 +86,11 @@ export function HomeView(props) {
     });
   })();
 
-  const PAGE_SIZE = 5;
+  const filteredHomeArticles = daySession
+    ? queryHomeArticles.filter((art) => art.daysAgo === 0 && art.marketSession === daySession)
+    : queryHomeArticles;
+
+  const PAGE_SIZE = ARTICLE_PAGE_SIZE;
   const homeTotalPages = Math.max(1, Math.ceil(filteredHomeArticles.length / PAGE_SIZE));
   const currentHomeArticles = filteredHomeArticles.slice(
     (homePage - 1) * PAGE_SIZE,
@@ -101,18 +110,27 @@ export function HomeView(props) {
         <div className="content-card" ref={homeFeedRef}>
           {/* [V7] A5: 목록 카드 상단에 얇은 한 줄 N-05 안내 배너 유지 (문구 축소/삭제 금지) */}
           <div className="llm-notice feed-top-banner">
-            🤖 안내: AI 요약·기사 내용 판단은 투자 권유나 주가 예측이 아니며 틀릴 수 있습니다. 원문과 공시를 꼭 확인해 주세요.
+            AI 요약·기사 내용 판단은 투자 권유나 주가 예측이 아니며 틀릴 수 있습니다. 원문과 공시를 꼭 확인해 주세요.
           </div>
 
           <div className="card-header">
             <div className="card-title">
-              📰 실시간 뉴스·공시 × 종목 AI 매칭 소식{' '}
+              오늘의 뉴스·공시{' '}
               <span className="count-badge num">{filteredHomeArticles.length}</span>
             </div>
             <span className="card-caption">
-              글 클릭 시 우측 상세 분석 · #종목칩 클릭 시 종목 상세 화면 이동
+              글을 누르면 상세가 열립니다
             </span>
           </div>
+
+          <DayLine
+            articles={queryHomeArticles}
+            session={daySession}
+            onSession={(next) => {
+              setDaySession(next);
+              setHomePage(1);
+            }}
+          />
 
           {/* [V7] A1: 순서 1 [목록 검색창] */}
           <div className="feed-local-search-bar">
@@ -137,7 +155,7 @@ export function HomeView(props) {
                   setHomePage(1);
                 }}
               >
-                ✕
+                <Icon name="close" />
               </button>
             )}
           </div>
@@ -166,7 +184,7 @@ export function HomeView(props) {
               <div className="sentiment-filter-chips" role="group" aria-label="기사 내용 필터 칩">
                 {sentimentChips(homeSentimentCounts).map((chip) => {
                   const isActive = sentimentFilter === chip.key;
-                  const isZero = chip.count === 0 && chip.key !== 'ALL';
+                  const isZero = chip.count === 0 && chip.key !== 'ALL'; // null(숫자 모름)은 잠그지 않음
                   return (
                     <button
                       key={chip.key}
@@ -179,7 +197,7 @@ export function HomeView(props) {
                       aria-pressed={isActive}
                     >
                       <span className="chip-dot-icon">●</span>
-                      <span>{chip.label} {chip.count}</span>
+                      <span>{chip.label}{chip.count != null && ` ${chip.count}`}</span>
                     </button>
                   );
                 })}
@@ -196,11 +214,11 @@ export function HomeView(props) {
                 aria-expanded={isFilterExpanded}
                 aria-label="상세 필터 접기/펼치기"
               >
-                <span>⚙️ 상세 필터</span>
+                <span>상세 필터</span>
                 {homeActiveSubFilterCount > 0 && (
                   <span className="filter-count-badge num">{homeActiveSubFilterCount}</span>
                 )}
-                <span>{isFilterExpanded ? '▲' : '▼'}</span>
+                <Icon name={isFilterExpanded ? 'chevronUp' : 'chevronDown'} />
               </button>
             </div>
           </div>
@@ -234,7 +252,7 @@ export function HomeView(props) {
                     setHomePage(1);
                   }}
                 >
-                  ★ 관심종목 글만
+                  관심 종목 글만
                 </button>
               </div>
 
@@ -256,7 +274,6 @@ export function HomeView(props) {
 
           {filteredHomeArticles.length === 0 && feedLocalQuery && !homeSearchPending && !feedErrors.home ? (
             <div className="empty-state">
-              <div className="empty-icon">🔍</div>
               <div className="empty-title">검색 결과가 없어요</div>
               <div className="empty-sub">
                 ‘{feedLocalQuery}’에 해당하는 뉴스·공시를 찾을 수 없습니다.
@@ -270,7 +287,7 @@ export function HomeView(props) {
                   setHomePage(1);
                 }}
               >
-                검색어 지우기 ✕
+                검색어 지우기
               </button>
             </div>
           ) : (
@@ -311,7 +328,7 @@ export function HomeView(props) {
             <div className="side-stack">
               <div className="content-card">
                 <div className="card-header">
-                  <div className="card-title">🔥 {issueDay === '오늘' ? '오늘의' : `${issueDay} 기준`} 이슈 종목 TOP 7</div>
+                  <div className="card-title">{issueDay === '오늘' ? '오늘' : `${issueDay} 기준`} 많이 나온 종목</div>
                   <div className="header-btn-group">
                     <button
                       type="button"
@@ -398,7 +415,7 @@ export function HomeView(props) {
                       setStockViewMode('list');
                     }}
                   >
-                    전체 종목 시세·순위 탐색 &gt;
+                    전체 종목 시세·순위 <Icon name="arrowRight" />
                   </button>
                 </div>
               </div>
@@ -406,8 +423,8 @@ export function HomeView(props) {
               {/* [V7] A4: '오늘의 이슈 종목 TOP 7' 아래에 '오늘의 소식 요약' 카드 추가 */}
               <div className="content-card today-summary-card">
                 <div className="card-header">
-                  <div className="card-title">📊 오늘의 소식 요약</div>
-                  <span className="count-badge num">총 {homeSentimentCounts.total}건</span>
+                  <div className="card-title">오늘의 소식 요약</div>
+                  <span className="count-badge num">총 {homeSentimentCounts.total ?? '-'}건</span>
                 </div>
                 <div className="today-summary-body">
                   <div className="summary-stat-row">
@@ -421,13 +438,13 @@ export function HomeView(props) {
                   <div className="summary-stat-row">
                     <span className="summary-stat-label">기사 내용</span>
                     <div className="summary-stat-values num">
-                      <span className="sent-pos">긍정 <strong>{homeSentimentCounts.pos}</strong></span>
+                      <span className="sent-pos">긍정 <strong>{homeSentimentCounts.pos ?? '-'}</strong></span>
                       <span className="stat-dot">·</span>
-                      <span className="sent-neg">부정 <strong>{homeSentimentCounts.neg}</strong></span>
+                      <span className="sent-neg">부정 <strong>{homeSentimentCounts.neg ?? '-'}</strong></span>
                       <span className="stat-dot">·</span>
-                      <span className="sent-neu">중립 <strong>{homeSentimentCounts.neu}</strong></span>
+                      <span className="sent-neu">중립 <strong>{homeSentimentCounts.neu ?? '-'}</strong></span>
                       <span className="stat-dot">·</span>
-                      <span className="sent-neu">{SENTIMENT_NONE_LABEL} <strong>{homeSentimentCounts.none}</strong></span>
+                      <span className="sent-neu">{SENTIMENT_NONE_LABEL} <strong>{homeSentimentCounts.none ?? '-'}</strong></span>
                     </div>
                   </div>
                   <AiNote />
@@ -437,7 +454,6 @@ export function HomeView(props) {
               {!user ? (
                 <div className="watchlist-compact-banner">
                   <div className="compact-banner-left">
-                    <span className="compact-banner-icon">⭐</span>
                     <div>
                       <div className="compact-banner-text">관심 종목 모아보기</div>
                       <div className="compact-banner-sub">로그인하고 관심 종목을 등록해 보세요</div>
@@ -459,14 +475,14 @@ export function HomeView(props) {
                 <div className="content-card">
                   <div className="card-header">
                     <div className="card-title">
-                      ⭐ 나의 관심 종목 <span className="count-badge num">0</span>
+                      나의 관심 종목 <span className="count-badge num">0</span>
                     </div>
                     <button
                       type="button"
                       className="more-link"
                       onClick={() => handleSwitchNav('watchlist')}
                     >
-                      관심종목 피드 &gt;
+                      관심 종목 글 <Icon name="arrowRight" />
                     </button>
                   </div>
                   <form className="watch-add-inline" onSubmit={handleWatchAddSubmit}>
@@ -486,7 +502,7 @@ export function HomeView(props) {
                           aria-label="관심종목 검색어 지우기"
                           onClick={() => setWatchAddQuery('')}
                         >
-                          ✕
+                          <Icon name="close" />
                         </button>
                       )}
                     </div>
@@ -496,7 +512,6 @@ export function HomeView(props) {
                   </form>
                   <div className="watchlist-compact-banner" style={{ marginTop: '8px' }}>
                     <div className="compact-banner-left">
-                      <span className="compact-banner-icon">💡</span>
                       <span className="compact-banner-text">등록된 관심 종목이 없습니다. 위에서 검색해 추가하세요.</span>
                     </div>
                   </div>
@@ -505,14 +520,14 @@ export function HomeView(props) {
                 <div className="content-card">
                   <div className="card-header">
                     <div className="card-title">
-                      ⭐ 나의 관심 종목 <span className="count-badge num">{watchlistStocks.length}</span>
+                      나의 관심 종목 <span className="count-badge num">{watchlistStocks.length}</span>
                     </div>
                     <button
                       type="button"
                       className="more-link"
                       onClick={() => handleSwitchNav('watchlist')}
                     >
-                      관심종목 뉴스·공시 모아보기 &gt;
+                      관심 종목 뉴스·공시 <Icon name="arrowRight" />
                     </button>
                   </div>
 
@@ -533,7 +548,7 @@ export function HomeView(props) {
                           aria-label="관심종목 검색어 지우기"
                           onClick={() => setWatchAddQuery('')}
                         >
-                          ✕
+                          <Icon name="close" />
                         </button>
                       )}
                     </div>
@@ -584,7 +599,7 @@ export function HomeView(props) {
                                 handleRemoveWatchlist(st.code);
                               }}
                             >
-                              ✕
+                              <Icon name="close" />
                             </button>
                           </td>
                         </tr>

@@ -1,11 +1,12 @@
 // V7 대시보드에서 나눈 화면 (2026-11-11): 관심 종목. 동작은 나누기 전과 같음
 // 상태와 처리 함수는 DashboardPageV8(과 hooks/)이 갖고, 이 화면은 받은 값으로 그리기만 함
-import { ARTICLE_PERIODS, CHANNEL_FILTERS } from './constants';
+import { ARTICLE_PERIODS, CHANNEL_FILTERS, ARTICLE_PAGE_SIZE } from './constants';
 import { sentimentChips } from './utils';
 import { QuotePrice, QuoteRate } from './Badges';
 import { Pagination } from './Pagination';
 import { ArticleList } from './ArticleList';
 import { ArticleDetail } from './ArticleDetail';
+import { Icon } from './Icon';
 
 // [V7] B1, B2: 2컬럼 레이아웃 (좌측 280px 패널 + 우측 피드), 비로그인/빈 상태 정리
 export function WatchlistView(props) {
@@ -52,7 +53,6 @@ export function WatchlistView(props) {
       <div className="wrapper">
         <div className="content-card watchlist-guest-card">
           <div className="empty-state">
-            <div className="empty-icon">⭐</div>
             <div className="empty-title">로그인하고 관심 종목을 등록하세요</div>
             <div className="empty-sub">
               관심 종목을 등록하면 맞춤형 뉴스·공시 모아보기와 시세를 확인할 수 있습니다.
@@ -95,7 +95,7 @@ export function WatchlistView(props) {
           <div className="content-card">
             <div className="card-header">
               <div className="card-title">
-                ⭐ 관심 종목 <span className="count-badge num">{watchlistStocks.length}</span>
+                관심 종목 <span className="count-badge num">{watchlistStocks.length}</span>
               </div>
               <button
                 type="button"
@@ -124,7 +124,7 @@ export function WatchlistView(props) {
                     aria-label="검색어 지우기"
                     onClick={() => setWatchAddQuery('')}
                   >
-                    ✕
+                    <Icon name="close" />
                   </button>
                 )}
               </div>
@@ -135,7 +135,6 @@ export function WatchlistView(props) {
 
             {watchlistStocks.length === 0 ? (
               <div className="empty-state" style={{ padding: '24px 12px' }}>
-                <div className="empty-icon">📌</div>
                 <div className="empty-title" style={{ fontSize: '14px' }}>종목을 추가하세요</div>
                 <div className="empty-sub" style={{ fontSize: '12px' }}>
                   위 입력창에서 종목명 또는 코드를 입력해 추가하세요.
@@ -175,7 +174,7 @@ export function WatchlistView(props) {
                           handleRemoveWatchlist(st.code);
                         }}
                       >
-                        ✕
+                        <Icon name="close" />
                       </button>
                     </div>
                   </div>
@@ -190,7 +189,7 @@ export function WatchlistView(props) {
           <div className="content-card" ref={watchlistFeedRef}>
             <div className="card-header">
               <div className="card-title">
-                📰 관심 종목 뉴스·공시 모아보기{' '}
+                관심 종목 뉴스·공시{' '}
                 <span className="count-badge num">{watchlistFeedArticles.length}</span>
               </div>
             </div>
@@ -217,7 +216,7 @@ export function WatchlistView(props) {
                 <div className="sentiment-filter-chips" role="group" aria-label="기사 내용 필터 칩">
                   {sentimentChips(watchSentimentCounts).map((chip) => {
                     const isActive = sentimentFilter === chip.key;
-                    const isZero = chip.count === 0 && chip.key !== 'ALL';
+                    const isZero = chip.count === 0 && chip.key !== 'ALL'; // null(숫자 모름)은 잠그지 않음
                     return (
                       <button
                         key={chip.key}
@@ -230,7 +229,7 @@ export function WatchlistView(props) {
                         aria-pressed={isActive}
                       >
                         <span className="chip-dot-icon">●</span>
-                        <span>{chip.label} {chip.count}</span>
+                        <span>{chip.label}{chip.count != null && ` ${chip.count}`}</span>
                       </button>
                     );
                   })}
@@ -263,11 +262,11 @@ export function WatchlistView(props) {
                   aria-expanded={isFilterExpanded}
                   aria-label="상세 필터 접기/펼치기"
                 >
-                  <span>⚙️ 상세 필터</span>
+                  <span>상세 필터</span>
                   {watchActiveSubCount > 0 && (
                     <span className="filter-count-badge num">{watchActiveSubCount}</span>
                   )}
-                  <span>{isFilterExpanded ? '▲' : '▼'}</span>
+                  <Icon name={isFilterExpanded ? 'chevronUp' : 'chevronDown'} />
                 </button>
               </div>
             </div>
@@ -324,8 +323,8 @@ export function WatchlistView(props) {
 
             <ArticleList
               articles={watchlistFeedArticles.slice(
-                (watchlistArticlesPage - 1) * 5,
-                watchlistArticlesPage * 5
+                (watchlistArticlesPage - 1) * ARTICLE_PAGE_SIZE,
+                watchlistArticlesPage * ARTICLE_PAGE_SIZE
               )}
               selectedId={activeWatchArticle?.id}
               onSelect={(artId) =>
@@ -338,7 +337,7 @@ export function WatchlistView(props) {
             />
             <Pagination
               currentPage={watchlistArticlesPage}
-              totalPages={Math.max(1, Math.ceil(watchlistFeedArticles.length / 5))}
+              totalPages={Math.max(1, Math.ceil(watchlistFeedArticles.length / ARTICLE_PAGE_SIZE))}
               totalItems={watchlistFeedArticles.length}
               onPageChange={handleWatchlistPageChange}
             />
@@ -351,7 +350,7 @@ export function WatchlistView(props) {
                 article={activeWatchArticle}
                 onSelectStock={(code) => navigateToStockDetail(code, 'summary')}
                 onClose={() => setSelectedArticleId(null)}
-                closeLabel="✕ 상세 닫기"
+                closeLabel="상세 닫기"
               />
             </div>
           )}

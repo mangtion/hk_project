@@ -1,14 +1,15 @@
 // V7 대시보드에서 나눈 화면 (2026-11-11): 종목별 조회: 요약·차트·뉴스·토론. 동작은 나누기 전과 같음
 // 상태와 처리 함수는 DashboardPageV8(과 hooks/)이 갖고, 이 화면은 받은 값으로 그리기만 함
-import { STOCK_TABS, TREND_PERIODS, ARTICLE_PERIODS, COMMENT_TAGS } from './constants';
+import { STOCK_TABS, TREND_PERIODS, ARTICLE_PERIODS, COMMENT_TAGS, ARTICLE_PAGE_SIZE } from './constants';
 import { sentimentChips, formatDateTime, parseComment, safeUrl } from './utils';
-import { QuotePrice, QuoteRate, AiNote, SentimentBar, TITLE_ONLY_TIP } from './Badges';
+import { QuotePrice, QuoteRate, AiNote, SentimentBar, TopSentimentBadge, TITLE_ONLY_TIP } from './Badges';
 import { MentionTrendChart } from './MentionTrendChart';
 import { Pagination } from './Pagination';
 import { ArticleList } from './ArticleList';
 import { StockComments } from './StockComments';
 import { ArticleDetail } from './ArticleDetail';
 import { StockPriceChart } from './StockPriceChart';
+import { Icon } from './Icon';
 
 export function StockView(props) {
   const {
@@ -74,7 +75,7 @@ export function StockView(props) {
         <div className="content-card">
           <div className="card-header">
             <div className="card-title">
-              📊 전체 종목 탐색 & 이슈 시세 순위{' '}
+              전체 종목{' '}
               <span className="count-badge num">{filteredStockList.length}</span>
             </div>
             <div className="header-btn-group">
@@ -123,7 +124,7 @@ export function StockView(props) {
                   aria-label="종목 검색어 지우기"
                   onClick={() => setStockListQuery('')}
                 >
-                  ✕
+                  <Icon name="close" />
                 </button>
               )}
             </div>
@@ -189,9 +190,7 @@ export function StockView(props) {
                     </td>
                     <td className="num-col">
                       {summariesByStock[st.code]?.sentimentCount > 0 ? (
-                        <span className="trend-badge trend-up num">
-                          긍정 {summariesByStock[st.code].sentimentRatio.positive}%
-                        </span>
+                        <TopSentimentBadge ratio={summariesByStock[st.code].sentimentRatio} />
                       ) : (
                         <span className="num" title="종목을 누르면 오늘 기사 내용 비율을 볼 수 있어요">-</span>
                       )}
@@ -206,7 +205,7 @@ export function StockView(props) {
                           handleToggleWatchlist(st.code);
                         }}
                       >
-                        {isInWatchlist(st.code) ? '★' : '☆'}
+                        <Icon name="star" filled={isInWatchlist(st.code)} />
                       </button>
                     </td>
                   </tr>
@@ -244,7 +243,7 @@ export function StockView(props) {
               className="more-link2 back-to-list-btn"
               onClick={() => setStockViewMode('list')}
             >
-              ← 종목 찾기
+              <Icon name="arrowLeft" /> 종목 찾기
             </button>
             <h2 className="stock-head-name">{selectedStock.name}</h2>
             <span className="stock-code num">{selectedStock.code}</span>
@@ -260,7 +259,7 @@ export function StockView(props) {
               className={`more-link2 watch-toggle-btn ${isInWatchlist(selectedStock.code) ? 'active' : ''}`}
               onClick={() => handleToggleWatchlist(selectedStock.code)}
             >
-              {isInWatchlist(selectedStock.code) ? '★ 관심종목 등록됨' : '☆ 관심종목 추가'}
+              <Icon name="star" filled={isInWatchlist(selectedStock.code)} /> {isInWatchlist(selectedStock.code) ? '관심 종목 등록됨' : '관심 종목 추가'}
             </button>
           </div>
         </div>
@@ -311,7 +310,7 @@ export function StockView(props) {
                 setSelectedArticleId(null);
               }}
             >
-              <span>{t.icon}</span>
+              {t.icon && <span>{t.icon}</span>}
               <span>{t.label}</span>
               {t.key === 'board' && (
                 <span className="count-badge num">{currentComments.length}</span>
@@ -327,7 +326,7 @@ export function StockView(props) {
           <div className="content-card">
             <div className="card-header">
               <div className="card-title">
-                🤖 {selectedStock.name} {currentSummary.dayLabel === '오늘' ? '오늘의' : `${currentSummary.dayLabel} 기준`} AI 종합 요약 & 기사 내용 비율
+                {currentSummary.dayLabel === '오늘' ? '오늘' : `${currentSummary.dayLabel} 기준`} 요약과 기사 내용 비율
               </div>
               <div className="header-btn-group">
                 <span className="stock-meta num">생성 시각 {currentSummary.updatedAt}</span>
@@ -337,7 +336,7 @@ export function StockView(props) {
                   onClick={handleRegenerateSummary}
                   disabled={regenerating}
                 >
-                  {regenerating ? '⏳ 재생성 중...' : '🔄 요약 재생성'}
+                  {regenerating ? '다시 만드는 중…' : '요약 다시 만들기'}
                 </button>
               </div>
             </div>
@@ -394,7 +393,7 @@ export function StockView(props) {
           <div className="dashboard-grid">
             <div className="content-card">
               <div className="card-header">
-                <div className="card-title">📈 시간대별 언급량 추이 요약</div>
+                <div className="card-title">시간대별 언급량</div>
                 <div className="header-btn-group">
                   {TREND_PERIODS.map((p) => (
                     <button
@@ -411,7 +410,7 @@ export function StockView(props) {
                     className="more-link"
                     onClick={() => setStockTab('mention')}
                   >
-                    언급량 상세 수치표 &gt;
+                    언급량 상세 수치표 <Icon name="arrowRight" />
                   </button>
                 </div>
               </div>
@@ -421,7 +420,7 @@ export function StockView(props) {
             <div className="content-card">
               <div className="card-header">
                 <div className="card-title">
-                  🗣️ 최근 실시간 종목 토론{' '}
+                  최근 종목 토론{' '}
                   <span className="count-badge num">{currentComments.length}</span>
                 </div>
                 <button
@@ -429,7 +428,7 @@ export function StockView(props) {
                   className="more-link"
                   onClick={() => setStockTab('board')}
                 >
-                  전체 보기 / 의견 작성 &gt;
+                  전체 보기 / 의견 작성 <Icon name="arrowRight" />
                 </button>
               </div>
 
@@ -470,7 +469,7 @@ export function StockView(props) {
             <div className="content-card" ref={stockFeedRef}>
               <div className="card-header">
                 <div className="card-title">
-                  {`📰 ${selectedStock.name} 매칭 뉴스·공시 모아보기`}{' '}
+                  {`${selectedStock.name} 뉴스·공시`}{' '}
                   <span className="count-badge num">{stockFeedArticles.length}</span>
                 </div>
               </div>
@@ -481,7 +480,7 @@ export function StockView(props) {
                   <div className="sentiment-filter-chips" role="group" aria-label="기사 내용 필터 칩">
                     {sentimentChips(stockSentimentCounts).map((chip) => {
                       const isActive = sentimentFilter === chip.key;
-                      const isZero = chip.count === 0 && chip.key !== 'ALL';
+                      const isZero = chip.count === 0 && chip.key !== 'ALL'; // null(숫자 모름)은 잠그지 않음
                       return (
                         <button
                           key={chip.key}
@@ -494,7 +493,7 @@ export function StockView(props) {
                           aria-pressed={isActive}
                         >
                           <span className="chip-dot-icon">●</span>
-                          <span>{chip.label} {chip.count}</span>
+                          <span>{chip.label}{chip.count != null && ` ${chip.count}`}</span>
                         </button>
                       );
                     })}
@@ -527,11 +526,11 @@ export function StockView(props) {
                     aria-expanded={isFilterExpanded}
                     aria-label="상세 필터 접기/펼치기"
                   >
-                    <span>⚙️ 상세 필터</span>
+                    <span>상세 필터</span>
                     {stockActiveSubCount > 0 && (
                       <span className="filter-count-badge num">{stockActiveSubCount}</span>
                     )}
-                    <span>{isFilterExpanded ? '▲' : '▼'}</span>
+                    <Icon name={isFilterExpanded ? 'chevronUp' : 'chevronDown'} />
                   </button>
                 </div>
               </div>
@@ -587,7 +586,7 @@ export function StockView(props) {
               )}
 
               <ArticleList
-                articles={stockFeedArticles.slice((stockNewsPage - 1) * 5, stockNewsPage * 5)}
+                articles={stockFeedArticles.slice((stockNewsPage - 1) * ARTICLE_PAGE_SIZE, stockNewsPage * ARTICLE_PAGE_SIZE)}
                 selectedId={activeStockArticle?.id}
                 onSelect={setSelectedArticleId}
                 onSelectStock={(code) => navigateToStockDetail(code, stockTab)}
@@ -597,7 +596,7 @@ export function StockView(props) {
               />
               <Pagination
                 currentPage={stockNewsPage}
-                totalPages={Math.max(1, Math.ceil(stockFeedArticles.length / 5))}
+                totalPages={Math.max(1, Math.ceil(stockFeedArticles.length / ARTICLE_PAGE_SIZE))}
                 totalItems={stockFeedArticles.length}
                 onPageChange={handleStockNewsPageChange}
               />
@@ -619,7 +618,7 @@ export function StockView(props) {
           <div className="content-card">
             <div className="card-header">
               <div className="card-title">
-                📈 {selectedStock.name} ({selectedStock.code}) 뉴스·공시 언급량 추이 차트
+                {selectedStock.name} ({selectedStock.code}) 뉴스·공시 언급량 추이 차트
               </div>
               <div className="header-btn-group" role="group" aria-label="언급량 주기 선택">
                 {TREND_PERIODS.map((p) => (

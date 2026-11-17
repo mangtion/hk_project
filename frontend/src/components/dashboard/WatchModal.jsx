@@ -5,7 +5,7 @@ export function WatchModal({ count, query, setQuery, candidates, isInWatchlist, 
   return (
     <Modal
       titleId="watch-modal-title"
-      title={`⭐ 나의 관심 종목 관리 (${count})`}
+      title={`나의 관심 종목 관리 (${count})`}
       closeLabel="관심종목 관리 모달 닫기"
       onClose={onClose}
       className="modal-wide"
@@ -39,7 +39,7 @@ export function WatchModal({ count, query, setQuery, candidates, isInWatchlist, 
                 </div>
               </div>
               <button type="button" className={`more-link2 ${added ? '' : 'active'}`} onClick={() => onToggle(s.code, s)}>
-                {added ? '★ 등록됨 (해제)' : '+ 관심종목 추가'}
+                {added ? '등록됨 (해제)' : '+ 관심종목 추가'}
               </button>
             </div>
           );

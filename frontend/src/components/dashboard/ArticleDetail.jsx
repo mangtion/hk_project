@@ -6,6 +6,7 @@ import { CONTEXT_TIP } from './constants';
 import { QuotePrice, QuoteRate, JudgeBadge, missingSummaryText, AiNote, ArticleInfoBadges, RoleBadge } from './Badges';
 import { StockComments } from './StockComments';
 import { LinkFeedback } from './LinkFeedback';
+import { Icon } from './Icon';
 
 // 우측 글 상세 패널
 export function ArticleDetail({
@@ -14,7 +15,7 @@ export function ArticleDetail({
   liveQuotes,
   onSelectStock,
   onClose,
-  closeLabel = '← 우측 관심·이슈 종목 요약으로 돌아가기',
+  closeLabel = '관심·이슈 종목 요약으로 돌아가기',
   regenerating = false,
   onRegenerateSummary,
   showComments = true,
@@ -106,12 +107,12 @@ export function ArticleDetail({
             </span>
             <ArticleInfoBadges article={article} />
             <span className="stock-meta num">
-              {article.press} · {article.publishedAt}
+              {article.press}{article.reporter && ` ${article.reporter}`} · {article.publishedAt}
             </span>
           </div>
           <h3>{article.title}</h3>
           {article.contextDependent && (
-            <div className="context-note">ℹ️ 목적·방식에 따라 해석이 달라지는 공시입니다 — {CONTEXT_TIP}</div>
+            <div className="context-note">목적·방식에 따라 해석이 달라지는 공시입니다 — {CONTEXT_TIP}</div>
           )}
         </div>
         <a
@@ -121,13 +122,13 @@ export function ArticleDetail({
           className="btn-outline"
           aria-label="원문 보러가기 외부 링크"
         >
-          원문 ↗
+          원문 <Icon name="external" />
         </a>
       </div>
 
       {isSns && (
         <div className="sns-warning-inline" role="alert">
-          ⚠️ <strong>참고용 · 확인되지 않은 정보:</strong> SNS(블로그·카페·커뮤니티) 게시글은 사실 여부가 검증되지 않았습니다. 원문과 공시를 반드시 확인해 주세요.
+          <strong>참고용 · 확인되지 않은 정보:</strong> SNS(블로그·카페·커뮤니티) 게시글은 사실 여부가 검증되지 않았습니다. 원문과 공시를 반드시 확인해 주세요.
         </div>
       )}
 
@@ -143,7 +144,7 @@ export function ArticleDetail({
 
       <div className="ai-card">
         <div className="ai-card-header">
-          <span className="ai-card-badge">🤖 AI 3줄 요약 · 기사 내용 판단</span>
+          <span className="ai-card-badge">AI 3줄 요약</span>
           <div className="header-btn-group">
             <JudgeBadge article={article} />
             {onRegenerateSummary && (
@@ -154,7 +155,7 @@ export function ArticleDetail({
                 disabled={regenerating}
                 title="이 종목의 오늘 종합 요약을 다시 만듭니다"
               >
-                {regenerating ? '⏳ 재생성 중...' : '🔄 종목 요약 재생성'}
+                {regenerating ? '다시 만드는 중…' : '종목 요약 다시 만들기'}
               </button>
             )}
           </div>
@@ -169,6 +170,11 @@ export function ArticleDetail({
           </ul>
         )}
         <AiNote />
+        {article.hasSummary !== false && article.model && (
+          <div className="ai-note num">
+            요약: {article.model}{article.summarizedAt && ` · ${article.summarizedAt}`}
+          </div>
+        )}
       </div>
 
       <div className="detail-section-block">
@@ -181,7 +187,7 @@ export function ArticleDetail({
           </div>
         )}
         <div className="sub-title">
-          📌 연결 종목과 근거 (주인공 {mainRelated.length}
+          연결 종목과 근거 (주인공 {mainRelated.length}
           {mentionedRelated.length > 0 && ` · 함께 언급 ${mentionedRelated.length}`})
         </div>
         {sortedRelatedStocks.length === 0 ? (
@@ -229,7 +235,7 @@ export function ArticleDetail({
             </table>
             {quoteBasis && (
               <div className="context-note quote-basis-note">
-                🕒 {quoteBasis} · 어제 종가 대비 이 종목의 현재 값입니다. 기사 때문에 움직였다는 뜻이 아닙니다.
+                {quoteBasis} · 어제 종가 대비 이 종목의 현재 값입니다. 기사 때문에 움직였다는 뜻이 아닙니다.
               </div>
             )}
 
@@ -241,8 +247,8 @@ export function ArticleDetail({
                 onClick={() => setShowMentioned((prev) => !prev)}
               >
                 {showMentioned
-                  ? '함께 언급 종목 접기 ▲'
-                  : `+${mentionedRelated.length} 함께 언급 종목 보기 ▼`}
+                  ? '함께 언급 종목 접기'
+                  : `+${mentionedRelated.length} 함께 언급 종목 보기`}
               </button>
             )}
 
@@ -259,7 +265,7 @@ export function ArticleDetail({
                       onClick={() => onSelectStock(rel.code)}
                       title={`${rel.name} 종목 상세 대시보드로 이동`}
                     >
-                      📊 {rel.name} <span className="stock-code num">({rel.code})</span> 상세 이동 →
+                      {rel.name} <span className="stock-code num">({rel.code})</span> 상세 <Icon name="arrowRight" />
                     </button>
                     <span className="evidence-role">
                       <RoleBadge role={rel.role} />

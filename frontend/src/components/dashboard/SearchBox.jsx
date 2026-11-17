@@ -5,6 +5,7 @@ import { toUiArticle, toUiStock } from '../../api/adapters';
 import { basicInfo, useQuoteFetch } from '../../hooks/useStockDirectory';
 import { ARTICLE_PERIODS, PERIOD_PARAM } from './constants';
 import { formatRate, rateTone, sourceLabelOf } from './utils';
+import { Icon } from './Icon';
 
 const matchStockByQuery = (stock, q) =>
   stock.name.toLowerCase().includes(q) ||
@@ -108,7 +109,7 @@ export function SearchBox({ allStocks, liveQuotes, addQuotes, rememberStocks, is
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setQuery('')}
         >
-          ✕
+          <Icon name="close" />
         </button>
       )}
       {open && query.trim() && (
@@ -134,7 +135,7 @@ export function SearchBox({ allStocks, liveQuotes, addQuotes, rememberStocks, is
             </div>
           </div>
 
-          <div className="auto-section-label">📈 매칭 종목 (클릭 시 종목 상세 이동)</div>
+          <div className="auto-section-label">종목</div>
           {matchedStocks.length === 0 ? (
             <div className="auto-empty">일치하는 종목이 없습니다.</div>
           ) : (
@@ -174,13 +175,13 @@ export function SearchBox({ allStocks, liveQuotes, addQuotes, rememberStocks, is
                   aria-label={`${s.name} ${isInWatchlist(s.code) ? '관심종목 해제' : '관심종목 추가'}`}
                   onClick={() => onToggleWatchlist(s.code)}
                 >
-                  {isInWatchlist(s.code) ? '★' : '☆'}
+                  <Icon name="star" filled={isInWatchlist(s.code)} />
                 </button>
               </div>
             ))
           )}
 
-          <div className="auto-section-label">📰 매칭 뉴스·공시 (제목·3줄요약·키워드)</div>
+          <div className="auto-section-label">뉴스·공시</div>
           {matchedArticles.length === 0 ? (
             <div className="auto-empty">조건에 일치하는 뉴스·공시가 없습니다.</div>
           ) : (

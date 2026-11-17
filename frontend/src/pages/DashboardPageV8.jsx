@@ -31,6 +31,7 @@ import { WatchlistView } from '../components/dashboard/WatchlistView';
 import { WatchModal } from '../components/dashboard/WatchModal';
 import { nowTimeShort } from '../components/dashboard/utils';
 import '../styles/dashboard.css';
+import { Icon } from '../components/dashboard/Icon';
 
 // 서버 요약 → 화면 칸. 받기 전이거나 오늘 요약이 없으면 그대로 알림 (요약을 지어내지 않음). SNS 요약은 1차 화면에서 뺌(#93)
 function summaryView(loaded, failed, name) {
@@ -262,7 +263,7 @@ export default function DashboardPageV8() {
     setStockTab(initialTab);
     setSelectedArticleId(null);
     toTop();
-    if (showFeedback && st) triggerToast(`📊 ${st.name}(${st.code}) 종목 상세 화면으로 이동했습니다.`);
+    if (showFeedback && st) triggerToast(`${st.name}(${st.code}) 종목 상세 화면으로 이동했습니다.`);
   };
 
   // 검색에서 글을 고르면 주인공 종목 화면의 뉴스·공시 탭으로 (relatedStocks 는 주인공 먼저)
@@ -272,7 +273,7 @@ export default function DashboardPageV8() {
     setStockViewMode('detail');
     setStockTab('news');
     setSelectedArticleId(article.id);
-    triggerToast(`📰 선택한 ${article.isDisclosure ? '공시' : '뉴스'} 상세 분석으로 이동했습니다.`);
+    triggerToast(`선택한 ${article.isDisclosure ? '공시' : '뉴스'} 상세 분석으로 이동했습니다.`);
   };
 
   // 새로고침: 데이터 상태·이슈 순위·글 목록을 서버에서 다시 받음 (시각을 화면이 지어내지 않음)
@@ -280,14 +281,14 @@ export default function DashboardPageV8() {
     status.reload();
     issues.reload();
     feeds.reloadFeeds();
-    triggerToast(`🔄 최신 데이터를 다시 불러왔습니다 (${nowTimeShort()})`);
+    triggerToast(`최신 데이터를 다시 불러왔습니다 (${nowTimeShort()})`);
   };
 
   // 종합 요약 다시 생성 (로그인 필요). AI 서버가 같은 종목은 10분에 1번만 새로 만들고, 그 사이엔 저장본을 돌려줌
   const handleRegenerateSummary = async () => {
     if (regenerating) return;
     if (!user) {
-      requireLogin('🔒 AI 요약 다시 생성은 로그인이 필요합니다.');
+      requireLogin('AI 요약 다시 생성은 로그인이 필요합니다.');
       return;
     }
     const code = selectedStockCode;
@@ -295,7 +296,7 @@ export default function DashboardPageV8() {
     try {
       const res = await stockApi.regenerate(code);
       setSummariesByStock((prev) => ({ ...prev, [code]: toUiSummary(res.summary) }));
-      triggerToast(res.regenerated ? '🤖 AI 요약을 새로 만들었습니다.' : 'ℹ️ 최근 10분 안에 만든 요약이 있어 그대로 보여 드립니다.');
+      triggerToast(res.regenerated ? 'AI 요약을 새로 만들었습니다.' : '최근 10분 안에 만든 요약이 있어 그대로 보여 드립니다.');
     } catch (error) {
       console.error('요약 다시 생성 실패:', error);
       if (error?.status === 401) requireLogin(LOGIN_EXPIRED); // 게시판과 같은 안내 (2026-11-12)
@@ -314,7 +315,7 @@ export default function DashboardPageV8() {
     setUser({ username: id });
     setShowAuthModal(false);
     setAuthError('');
-    triggerToast(`👋 환영합니다, ${id}님!`);
+    triggerToast(`${id}님, 로그인했습니다.`);
   };
   const handleLogout = () => {
     authApi.logout();
@@ -388,7 +389,7 @@ export default function DashboardPageV8() {
                 if (e.key === 'Enter' || e.key === ' ') handleSwitchNav('home');
               }}
             >
-              StockNews AI
+              StockNews
             </div>
 
             <SearchBox
@@ -406,20 +407,20 @@ export default function DashboardPageV8() {
               <button
                 type="button"
                 className="live-sync-badge"
-                title="AI 실시간 매칭 동기화 중 · 클릭 시 새로고침"
-                aria-label="AI 실시간 매칭 동기화 상태 및 새로고침"
+                title="마지막 수집 시각 · 누르면 새로 불러옴"
+                aria-label="새로 불러오기"
                 onClick={handleRefreshData}
               >
                 <span className="live-dot" aria-hidden="true" />
-                <span className="live-sync-text">AI 실시간 매칭</span>
+                <span className="live-sync-text">수집</span>
                 <span className="live-sync-sep">·</span>
                 <span className="live-sync-time num">{lastCollected}</span>
-                <span className="live-sync-icon" aria-hidden="true">🔄</span>
+                <Icon name="refresh" className="live-sync-icon" />
               </button>
 
               {user ? (
                 <>
-                  <span className="user-name">👤 {user.username}님</span>
+                  <span className="user-name">{user.username}님</span>
                   <button type="button" className="btn-outline" onClick={handleLogout}>
                     로그아웃
                   </button>
@@ -441,7 +442,7 @@ export default function DashboardPageV8() {
         <main className="main-content" ref={mainRef}>
           {staleMin > 0 && (
             <div className="collect-stale-banner" role="alert">
-              ⚠️ 뉴스·공시 수집이 {staleMin >= 120 ? `${Math.floor(staleMin / 60)}시간` : `${staleMin}분`}째 멈춰 있습니다
+              뉴스·공시 수집이 {staleMin >= 120 ? `${Math.floor(staleMin / 60)}시간` : `${staleMin}분`}째 멈춰 있습니다
               (마지막 수집 {lastCollected}). 지금 보이는 글과 요약은 그때까지의 내용입니다.
             </div>
           )}

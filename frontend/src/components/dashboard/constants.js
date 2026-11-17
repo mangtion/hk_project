@@ -2,17 +2,17 @@
 
 // 1계층: 왼쪽 사이드바 네비게이션 메뉴 (장소 이동 전용)
 export const NAV_ITEMS = [
-  { key: 'home', icon: '🏠', label: '홈', title: '시장 종합 & 실시간 뉴스·공시 매칭' },
-  { key: 'stock', icon: '📊', label: '종목', title: '종목 탐색 & 개별 종목 대시보드' },
-  { key: 'watchlist', icon: '⭐', label: '관심 종목', title: '내 관심 종목 & 뉴스·공시 모아보기' },
+  { key: 'home', icon: '1', label: '오늘의 소식', title: '오늘의 뉴스·공시' },
+  { key: 'stock', icon: '2', label: '종목', title: '종목 찾기와 종목 상세' },
+  { key: 'watchlist', icon: '3', label: '관심 종목', title: '내 관심 종목 뉴스·공시' },
 ];
 
 // 2계층: 개별 종목 상세 내부 가로 탭 (.stock-tabs)
 export const STOCK_TABS = [
-  { key: 'summary', icon: '📑', label: '요약·감성' },
-  { key: 'news', icon: '📰', label: '뉴스·공시' },
-  { key: 'mention', icon: '📈', label: '언급량 추이' },
-  { key: 'board', icon: '🗣️', label: '종목 토론' },
+  { key: 'summary', icon: '', label: '요약·감성' },
+  { key: 'news', icon: '', label: '뉴스·공시' },
+  { key: 'mention', icon: '', label: '언급량 추이' },
+  { key: 'board', icon: '', label: '종목 토론' },
 ];
 
 export const TREND_PERIODS = [
@@ -31,8 +31,8 @@ export const ARTICLE_PERIODS = [
 // 출처 탭: SNS는 1차에서 수집하지 않음(#93) → 뉴스와 공시(DART)만
 export const CHANNEL_FILTERS = [
   { key: 'ALL', label: '전체' },
-  { key: 'NEWS', label: '📰 뉴스' },
-  { key: 'DISCLOSURE', label: '📑 공시' },
+  { key: 'NEWS', label: '뉴스' },
+  { key: 'DISCLOSURE', label: '공시' },
 ];
 
 // 기사 내용 감성 (주가 판단 낱말은 쓰지 않음). NONE = 판단 보류 (AI가 판단하지 않은 글, 제목만 연결한 기사 등)
@@ -70,3 +70,6 @@ export const COMMENT_MAX_LENGTH = 200;
 export const ISSUE_LIMIT = 50;
 
 export const PERIOD_PARAM = { 0: 'today', 7: '7d', 30: '30d' };
+
+// 글 목록 한 쪽에 보이는 글 수 (홈·종목·관심 종목 같이, 2026-11-16)
+export const ARTICLE_PAGE_SIZE = 10;

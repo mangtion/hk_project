@@ -1,8 +1,9 @@
 // 왼쪽 메뉴: 홈·종목·관심 종목, 접기, 다크 모드, 마지막 수집 시각 (2026-11-16 V8 에서 화면 파일 밖으로 뗌)
 import { NAV_ITEMS } from './constants';
+import { Icon } from './Icon';
 
 export function SideNav({ activeNav, onSwitch, collapsed, onToggleCollapse, isDarkMode, onToggleTheme, lastUpdated }) {
-  const themeLabel = isDarkMode ? '☀️ 라이트 모드로 전환' : '🌙 다크 모드로 전환';
+  const themeLabel = isDarkMode ? '라이트 모드로 전환' : '다크 모드로 전환';
   return (
     <nav className={`left-nav-menu ${collapsed ? 'collapsed' : 'expanded'}`} aria-label="메인 장소 네비게이션">
       <div className="nav-top-row">
@@ -13,7 +14,7 @@ export function SideNav({ activeNav, onSwitch, collapsed, onToggleCollapse, isDa
           aria-label="뉴스×종목 매칭 대시보드 홈으로 이동"
           onClick={() => onSwitch('home')}
         >
-          <span className="nav-logo">N×S</span>
+          <span className="nav-logo" aria-hidden="true">S</span>
           {!collapsed && <span className="nav-brand-text">StockNews</span>}
         </button>
         <button
@@ -23,7 +24,7 @@ export function SideNav({ activeNav, onSwitch, collapsed, onToggleCollapse, isDa
           aria-label={collapsed ? '사이드바 펼치기' : '사이드바 접기'}
           title={collapsed ? '사이드바 펼치기' : '사이드바 접기'}
         >
-          ☰
+          <Icon name="menu" />
         </button>
       </div>
 
@@ -51,7 +52,7 @@ export function SideNav({ activeNav, onSwitch, collapsed, onToggleCollapse, isDa
           title={themeLabel}
           aria-label={themeLabel}
         >
-          <span className="theme-toggle-icon">{isDarkMode ? '☀️' : '🌙'}</span>
+          <Icon name={isDarkMode ? 'sun' : 'moon'} className="theme-toggle-icon" />
           {!collapsed && <span className="theme-toggle-text">{isDarkMode ? '라이트 모드' : '다크 모드'}</span>}
         </button>
         {!collapsed && (

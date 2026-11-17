@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/challenger-gate.html"
+        ],
+        "createdAt": "2026-11-17T00:12:33.576Z",
+        "reason": "Claude: unchosen decision-round sketch of the airport gate-board challenger, not shipping UI"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/model-pick.html"
+        ],
+        "createdAt": "2026-11-17T00:15:03.585Z",
+        "reason": "Claude: unchosen decision-round sketch (newspaper direction) uses its own serif; not shipping UI"
+      }
+    ]
+  }
+}

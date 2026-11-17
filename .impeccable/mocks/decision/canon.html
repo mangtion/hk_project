@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:"Noto Sans KR",sans-serif;background:#f2f4f6;color:#191f28;display:grid;grid-template-columns:220px 1fr 360px;gap:20px;padding:20px}
+nav{background:#fff;border-radius:16px;padding:20px}
+.logo{font-weight:700;font-size:20px;margin-bottom:20px}
+nav a{display:block;padding:11px 12px;border-radius:10px;font-size:15px;color:#4e5968}
+nav a.on{background:#e8f3ff;color:#1b64da;font-weight:700}
+main{display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.card{background:#fff;border-radius:16px;padding:18px 20px}
+h1{font-size:22px;font-weight:700}
+.chips{display:flex;gap:8px;margin-top:12px}
+.c{padding:7px 14px;border-radius:999px;background:#f2f4f6;font-size:13px;color:#4e5968}
+.c.on{background:#1b64da;color:#fff}
+.t{font-size:16px;font-weight:700;margin-top:6px}
+.m{font-size:13px;color:#4e5968}
+.pos{color:#0f7b52;font-weight:700}.neg{color:#c2410c;font-weight:700}
+.row{display:flex;justify-content:space-between;padding:10px 0;font-size:15px}
+.up{color:#d6213a;font-weight:700}.dn{color:#1e5bd8;font-weight:700}
+</style></head><body>
+<nav><div class="logo">StockNews</div><a class="on">오늘의 소식</a><a>종목</a><a>관심 종목</a><a>분석 방법</a></nav>
+<main><div class="card"><h1>오늘의 소식</h1><div class="chips"><span class="c on">전체 200</span><span class="c">긍정 48</span><span class="c">부정 23</span><span class="c">중립 60</span><span class="c">판단 보류 69</span></div></div>
+<div class="card"><div class="m">연합뉴스 · 15:25 · <span class="pos">긍정</span></div><div class="t">대한전선, 싱가포르서 2천7백억 규모 초고압 전력망 사업 수주</div></div>
+<div class="card"><div class="m">헤럴드경제 · 15:25 · <span class="pos">긍정</span></div><div class="t">카뱅 카드 애플 지갑에 등록해 아이폰으로 결제한다</div></div>
+<div class="card"><div class="m">연합뉴스 · 15:25 · <span class="neg">부정</span></div><div class="t">오뚜기, 3분기 영업이익 363억원…작년 동기 대비 34.5% 감소</div></div>
+<div class="card"><div class="m">전자공시 · 15:25 · 판단 보류</div><div class="t">동아지질 주요사항보고서(자기주식취득신탁계약체결결정)</div></div></main>
+<aside><div class="card"><div style="font-weight:700;margin-bottom:6px">많이 나온 종목 (시세 예시)</div>
+<div class="row"><span>삼성전자</span><span class="up">+1.24%</span></div><div class="row"><span>대한전선</span><span class="up">+3.80%</span></div><div class="row"><span>오뚜기</span><span class="dn">−2.15%</span></div><div class="row"><span>카카오뱅크</span><span class="up">+0.62%</span></div></div></aside>
+</body></html>

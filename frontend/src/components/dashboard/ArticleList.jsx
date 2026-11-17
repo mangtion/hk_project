@@ -1,7 +1,7 @@
 // V7 대시보드에서 나눈 파일 (2026-11-11). 동작은 나누기 전과 같음
 import { useState } from 'react';
 import { sentimentKeyOf, sourceLabelOf } from './utils';
-import { JudgeBadge, ArticleInfoBadges } from './Badges';
+import { JudgeBadge, ArticleInfoBadges, articleMetaText } from './Badges';
 
 // [V7] A3, D3: 감성 배지를 메타 맨 앞(출처 옆)으로 배치, 첫 로딩 중 스켈레톤 3개
 // 종목 칩은 주인공 먼저, 함께 언급 종목은 "+N 함께 언급"으로 접어 둠 (관련도 % 대신 역할)
@@ -32,7 +32,6 @@ export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loa
   if (error && articles.length === 0) {
     return (
       <div className="empty-state" role="alert">
-        <div className="empty-icon">⚠️</div>
         <div className="empty-title">글 목록을 불러오지 못했습니다</div>
         <div className="empty-sub">서버 연결을 확인한 뒤 다시 시도해 주세요.</div>
         <button type="button" className="more-link2 reset-btn" style={{ marginTop: '10px' }} onClick={onRetry}>
@@ -45,7 +44,6 @@ export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loa
   if (articles.length === 0) {
     return (
       <div className="empty-state">
-        <div className="empty-icon">📰</div>
         <div className="empty-title">조건에 맞는 분석 완료 글이 없습니다</div>
         <div className="empty-sub">상단 필터 조건을 변경하거나 검색어를 초기화해 보세요.</div>
       </div>
@@ -109,9 +107,9 @@ export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loa
                   {sourceLabelOf(art)}
                 </span>
                 <JudgeBadge article={art} short />
-                <ArticleInfoBadges article={art} />
+                <ArticleInfoBadges article={art} compact />
                 <span className="article-press-time num">
-                  {art.press} · {art.publishedAt}
+                  {[art.press, art.publishedAt, articleMetaText(art)].filter(Boolean).join(' · ')}
                 </span>
               </div>
             </div>
@@ -136,7 +134,7 @@ export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loa
                   </button>
                 </>
               )}
-              {isSns && <span className="sns-mini-tag">⚠️ 참고용 · 확인되지 않은 정보</span>}
+              {isSns && <span className="sns-mini-tag">참고용 · 확인되지 않은 정보</span>}
             </div>
           </article>
         );

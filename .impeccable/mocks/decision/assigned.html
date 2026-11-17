@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:"Noto Sans KR",sans-serif;background:#fff;color:#14171c;display:grid;grid-template-columns:208px 1fr 360px}
+nav{background:#14171c;color:#fff;padding:20px 0}
+.logo{font-weight:900;font-size:20px;padding:0 20px 24px;letter-spacing:-.5px}
+.nav a{display:flex;align-items:center;gap:10px;padding:12px 20px;font-size:15px;color:#c9ced6;text-decoration:none;font-weight:500}
+.nav a.on{color:#fff;box-shadow:inset 4px 0 #f5b800;background:#22262d}
+.num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid currentColor;font-size:11px;font-weight:900}
+main{padding:20px 28px;overflow:hidden;border-right:1px solid #e3e5e8}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+h1{font-size:22px;font-weight:900;letter-spacing:-.5px}
+.search{width:340px;height:38px;border:2px solid #14171c;border-radius:4px;padding:0 12px;font-size:14px;color:#5b616b;display:flex;align-items:center}
+.line{position:relative;height:96px;margin:4px 0 18px}
+.bar{position:absolute;top:40px;left:0;right:0;height:10px;background:#3a3f47;border-radius:5px}
+.seg{position:absolute;top:40px;height:10px;background:#14171c;border-radius:5px}
+.st{position:absolute;top:35px;width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid #14171c;transform:translateX(-50%)}
+.st.pos{border-color:#0f7b52}.st.neg{border-color:#c2410c}.st.hold{border-style:dashed;border-color:#8a8f98}
+.now{position:absolute;top:30px;width:30px;height:30px;border-radius:50%;background:#f5b800;border:4px solid #14171c;transform:translateX(-50%)}
+.tick{position:absolute;top:66px;font-size:12px;font-weight:700;transform:translateX(-50%)}
+.zone{position:absolute;top:8px;font-size:12px;color:#5b616b;font-weight:700}
+.filters{display:flex;gap:6px;margin-bottom:10px}
+.f{height:32px;padding:0 12px;border:1px solid #c9ced6;border-radius:4px;font-size:13px;display:flex;align-items:center;font-weight:500}
+.f.on{background:#14171c;color:#fff;border-color:#14171c}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:#5b616b;font-weight:700;padding:8px 6px;border-bottom:2px solid #14171c}
+td{padding:11px 6px;border-bottom:1px solid #e3e5e8;vertical-align:top}
+tr.sel td{background:#fff8dc}
+.t{font-weight:700;font-size:15px}
+.meta{font-size:12px;color:#5b616b;margin-top:3px}
+.d{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.time{font-variant-numeric:tabular-nums;font-weight:700;width:64px}
+aside{padding:20px 22px;background:#f1f2f4}
+h2{font-size:15px;font-weight:900;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #dcdfe3;font-size:14px}
+.up{color:#d6213a;font-weight:700}.dn{color:#1e5bd8;font-weight:700}
+.rk{display:inline-grid;place-items:center;width:20px;height:20px;background:#14171c;color:#fff;font-size:11px;font-weight:900;border-radius:3px;margin-right:8px}
+</style></head><body>
+<nav><div class="logo">StockNews</div><div class="nav">
+<a class="on"><span class="num">1</span>오늘의 소식</a><a><span class="num">2</span>종목</a><a><span class="num">3</span>관심 종목</a><a><span class="num">4</span>분석 방법</a></div></nav>
+<main>
+<div class="top"><h1>11월 16일 (월) 장중 소식</h1><div class="search">종목명·코드·뉴스 검색</div></div>
+<div class="line">
+<div class="zone" style="left:0">장 시작 전</div><div class="zone" style="left:16%">정규장 09:00 – 15:30</div><div class="zone" style="left:88%">장 마감 후</div>
+<div class="bar"></div><div class="seg" style="left:14%;width:72%"></div>
+<div class="st pos" style="left:20%"></div><div class="st" style="left:28%"></div><div class="st neg" style="left:34%"></div><div class="st pos" style="left:41%"></div><div class="st hold" style="left:47%"></div><div class="st" style="left:55%"></div><div class="st neg" style="left:63%"></div><div class="st pos" style="left:70%"></div><div class="st hold" style="left:76%"></div>
+<div class="now" style="left:82%"></div>
+<div class="tick" style="left:14%">09:00</div><div class="tick" style="left:38%">11:00</div><div class="tick" style="left:62%">13:00</div><div class="tick" style="left:82%">15:25 지금</div>
+</div>
+<div class="filters"><div class="f on">전체 200</div><div class="f"><span class="d" style="background:#0f7b52"></span>긍정 48</div><div class="f"><span class="d" style="background:#c2410c"></span>부정 23</div><div class="f">중립 60</div><div class="f">판단 보류 69</div><div class="f" style="margin-left:auto">뉴스·공시</div></div>
+<table><tr><th>시각</th><th>소식</th><th>주인공 종목</th><th>기사 내용</th></tr>
+<tr class="sel"><td class="time">15:25</td><td><div class="t">대한전선, 싱가포르서 2천7백억 규모 초고압 전력망 사업 수주</div><div class="meta">연합뉴스 · 장중 · 같은 소식 3건</div></td><td>대한전선</td><td><span class="d" style="background:#0f7b52"></span>긍정</td></tr>
+<tr><td class="time">15:25</td><td><div class="t">카뱅 카드 애플 지갑에 등록해 아이폰으로 결제한다</div><div class="meta">헤럴드경제 · 장중 · 같은 소식 4건</div></td><td>카카오뱅크</td><td><span class="d" style="background:#0f7b52"></span>긍정</td></tr>
+<tr><td class="time">15:25</td><td><div class="t">오뚜기, 3분기 영업이익 363억원…작년 동기 대비 34.5% 감소</div><div class="meta">연합뉴스 · 장중 · 같은 소식 2건</div></td><td>오뚜기</td><td><span class="d" style="background:#c2410c"></span>부정</td></tr>
+<tr><td class="time">15:25</td><td><div class="t">동아지질 주요사항보고서(자기주식취득신탁계약체결결정)</div><div class="meta">전자공시 · 의무 공시 · 원문 확인 전</div></td><td>동아지질</td><td><span class="d" style="border:2px dashed #8a8f98"></span>판단 보류</td></tr>
+<tr><td class="time">15:20</td><td><div class="t">미래에셋증권, 기업 실무자 대상 퇴직연금 세미나 개최</div><div class="meta">연합뉴스 · 장중 · 같은 소식 2건</div></td><td>미래에셋증권</td><td>중립</td></tr>
+</table>
+</main>
+<aside><h2>오늘 많이 나온 종목</h2>
+<div class="row"><span><span class="rk">1</span>삼성전자</span><span class="up">+1.24%</span></div>
+<div class="row"><span><span class="rk">2</span>대한전선</span><span class="up">+3.80%</span></div>
+<div class="row"><span><span class="rk">3</span>오뚜기</span><span class="dn">−2.15%</span></div>
+<div class="row"><span><span class="rk">4</span>카카오뱅크</span><span class="up">+0.62%</span></div>
+<div class="row"><span><span class="rk">5</span>SK하이닉스</span><span class="dn">−0.48%</span></div>
+<h2 style="margin-top:24px">오늘의 소식 요약</h2>
+<div class="row"><span>뉴스 · 공시</span><span>176 · 24건</span></div>
+<div class="row"><span>긍정 · 부정 · 중립</span><span>48 · 23 · 60</span></div>
+<div class="row"><span>판단 보류</span><span>69</span></div>
+<p style="font-size:12px;color:#5b616b;margin-top:14px">AI가 기사 내용으로 판단 · 주가 예측 아님 · 틀릴 수 있음</p>
+</aside></body></html>

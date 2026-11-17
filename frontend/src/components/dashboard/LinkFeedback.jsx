@@ -14,7 +14,7 @@ export function LinkFeedback({ articleId, rel, user, onRequireLogin }) {
 
   const send = (kind) => {
     if (!user) {
-      onRequireLogin?.('🔒 로그인하면 틀린 연결을 알려 주실 수 있어요.');
+      onRequireLogin?.('로그인하면 틀린 연결을 알려 주실 수 있어요.');
       return;
     }
     setState('sending');
@@ -24,7 +24,7 @@ export function LinkFeedback({ articleId, rel, user, onRequireLogin }) {
       .catch((err) => {
         if (err?.status === 401) {
           setState(null);
-          onRequireLogin?.('🔒 로그인이 만료되었습니다. 다시 로그인해 주세요.');
+          onRequireLogin?.('로그인이 만료되었습니다. 다시 로그인해 주세요.');
           return;
         }
         setState(err?.message ? `보내지 못했습니다: ${err.message}` : '보내지 못했습니다.');

@@ -37,7 +37,7 @@ export function MentionTrendChart({ series, plotHeight }) {
                 <div key={pt.label} className={`trend-col ${isPeak ? 'peak' : ''}`}>
                   {isPeak && (
                     <span className="peak-badge" style={{ bottom: `calc(${topPct}% + 6px)` }}>
-                      🔥 피크 {total}
+                      최고 {total}
                     </span>
                   )}
                   <div className="trend-bar news" style={{ height: `${newsPct}%` }} />

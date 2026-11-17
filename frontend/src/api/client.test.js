@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiGet } from './client';
+import { apiGet, AUTH_EXPIRED_EVENT } from './client';
 
 describe('요청 시간 제한 (2026-11-13)', () => {
   const realFetch = globalThis.fetch;
@@ -21,5 +21,24 @@ describe('요청 시간 제한 (2026-11-13)', () => {
     const p = apiGet('/api/x', undefined, { signal: c.signal });
     c.abort();
     await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('로그인 만료 (2026-11-16)', () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    localStorage.clear();
+  });
+
+  it('401 이면 토큰을 지우고 화면에 만료 알림을 보냄', async () => {
+    localStorage.setItem('snm_access_token', 'old');
+    globalThis.fetch = vi.fn(async () => new Response('{}', { status: 401 }));
+    const heard = vi.fn();
+    window.addEventListener(AUTH_EXPIRED_EVENT, heard);
+    await expect(apiGet('/api/x')).rejects.toMatchObject({ status: 401 });
+    window.removeEventListener(AUTH_EXPIRED_EVENT, heard);
+    expect(localStorage.getItem('snm_access_token')).toBeNull();
+    expect(heard).toHaveBeenCalledTimes(1);
   });
 });

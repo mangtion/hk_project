@@ -4,7 +4,7 @@
 
 import { ApiError, apiDelete, apiGet, apiPost, apiUrl, tokenStore } from './client';
 
-export { ApiError, tokenStore } from './client';
+export { ApiError, tokenStore, AUTH_EXPIRED_EVENT } from './client';
 
 /** 종목 */
 export const stockApi = {

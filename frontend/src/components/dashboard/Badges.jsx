@@ -85,11 +85,18 @@ export function AiNote({ className = '' }) {
 }
 
 // 글의 정보 표시 (판단 없이 제목·출처에서 읽은 사실만): 주가 움직임 뒤 기사, 해석이 갈리는 공시
-export function ArticleInfoBadges({ article, withNote = false }) {
+// 목록 카드용 메타 글자: 장중/장외·같은 소식 N건 (카드에 배지가 너무 많아 글자로 내림, 2026-11-16)
+export function articleMetaText(article) {
+  const parts = [MARKET_SESSION_LABEL[article.marketSession]];
+  if (article.sameNewsCount >= 2) parts.push(`같은 소식 ${article.sameNewsCount}건${article.firstReport ? ' · 첫 보도' : ''}`);
+  return parts.filter(Boolean).join(' · ');
+}
+
+export function ArticleInfoBadges({ article, withNote = false, compact = false }) {
   if (!article) return null;
   return (
     <>
-      {MARKET_SESSION_LABEL[article.marketSession] && (
+      {!compact && MARKET_SESSION_LABEL[article.marketSession] && (
         <span className="info-badge" title={SESSION_TIP} aria-label={SESSION_TIP}>
           {MARKET_SESSION_LABEL[article.marketSession]}
         </span>
@@ -104,7 +111,7 @@ export function ArticleInfoBadges({ article, withNote = false }) {
           정정 공시
         </span>
       )}
-      {article.sameNewsCount >= 2 && (
+      {!compact && article.sameNewsCount >= 2 && (
         <span className="info-badge" title={SAME_NEWS_TIP} aria-label={SAME_NEWS_TIP}>
           {article.firstReport
             ? `첫 보도 · 같은 소식 ${article.sameNewsCount}건`
@@ -124,6 +131,18 @@ export function RoleBadge({ role }) {
   return (
     <span className={`role-badge ${role === 'MAIN' ? 'main' : 'mentioned'}`}>
       {role === 'MAIN' ? '주인공' : '함께 언급'}
+    </span>
+  );
+}
+
+// 종목 목록 '기사 내용' 칸: 가장 많은 쪽 감성과 그 비율 (예전엔 긍정 0%도 긍정 배지로 떴음, 2026-11-16)
+export function TopSentimentBadge({ ratio }) {
+  const [key, pct] = [['POSITIVE', ratio?.positive], ['NEUTRAL', ratio?.neutral], ['NEGATIVE', ratio?.negative]]
+    .map(([k, v]) => [k, Number(v ?? 0)])
+    .reduce((best, cur) => (cur[1] > best[1] ? cur : best));
+  return (
+    <span className={`trend-badge ${SENTIMENT_BADGE_CLASS[key]} num`}>
+      {SENTIMENT_LABEL[key]} {pct}%
     </span>
   );
 }

@@ -35,7 +35,7 @@ export function Methodology({ onClose, lastCollected, staleMin }) {
   return (
     <Modal
       titleId="method-title"
-      title="📐 이 서비스는 이렇게 판단합니다"
+      title="이 서비스는 이렇게 판단합니다"
       closeLabel="판단 방법 닫기"
       onClose={onClose}
       className="modal-wide method-card"

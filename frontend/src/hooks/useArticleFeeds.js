@@ -59,6 +59,20 @@ export function useFeedPages(filters, selectedStockCode, stockTab, watchCount) {
 const notSns = (art) => art.sourceType !== 'SNS'; // SNS 글은 1차 화면에서 뺌(#93)
 const inPeriod = (period) => (art) => period === 'ALL' || art.daysAgo <= Number(period);
 
+// 감성 칩을 고르면 그 감성 글만 받으므로, 다른 칩 숫자는 "전체"일 때 센 숫자를 기억해 씀 (2026-11-12)
+// 기억은 그때의 다른 조건(key)과 같이. 조건이 바뀌어 모르는 숫자는 0 대신 null (0 이면 칩이 잠김, 2026-11-16)
+const COUNT_FIELD = { POSITIVE: 'pos', NEGATIVE: 'neg', NEUTRAL: 'neu', NONE: 'none' };
+function useStickyCounts(counts, sentimentFilter, key) {
+  const ref = useRef(null);
+  if (sentimentFilter === 'ALL') {
+    if (counts.total > 0) ref.current = { key, counts }; // 받기 전 빈 숫자는 기억하지 않음
+    return counts;
+  }
+  if (ref.current?.key === key) return ref.current.counts;
+  const field = COUNT_FIELD[sentimentFilter];
+  return { ...counts, total: null, pos: null, neg: null, neu: null, none: null, [field]: counts[field] };
+}
+
 export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberStocks }) {
   const { activeNav, stockViewMode, stockTab, selectedStockCode } = nav;
   const { sentimentFilter, channelFilter, articlePeriod, onlyMainRole, articleSort, onlyWatchlistArticles, feedLocalQuery } = filters;
@@ -219,22 +233,13 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
     () => sortArticles(homeBaseArticles.filter((art) => matchesSentiment(art, sentimentFilter)), 'latest', []),
     [homeBaseArticles, sentimentFilter]
   );
-  // 감성 칩을 누르면 홈은 그 감성 글만 서버에서 받으므로, 다른 칩 숫자가 0 이 되지 않게 "전체"일 때 센 숫자를 기억해 둠 (2026-11-12)
-  // 기억은 그때의 다른 조건(뉴스/공시·기간·관심 종목만·검색어)과 같이. 조건이 바뀌면 옛 숫자를 쓰지 않음 (2026-11-16)
-  const homeCountsRef = useRef(null);
-  const countsKey = [channelFilter, articlePeriod, onlyWatchlistArticles, homeQuery].join('|');
-  const homeSentimentCounts = useMemo(() => {
-    const counts = {
-      ...countSentiments(homeBaseArticles),
-      news: homeBaseArticles.filter((a) => !a.isDisclosure).length,
-      disclosure: homeBaseArticles.filter((a) => a.isDisclosure).length,
-    };
-    if (sentimentFilter === 'ALL') {
-      if (counts.total > 0) homeCountsRef.current = { key: countsKey, counts }; // 받기 전 빈 숫자는 기억하지 않음
-      return counts;
-    }
-    return homeCountsRef.current?.key === countsKey ? homeCountsRef.current.counts : counts;
-  }, [homeBaseArticles, sentimentFilter, countsKey]);
+  const homeCounts = useMemo(() => ({
+    ...countSentiments(homeBaseArticles),
+    news: homeBaseArticles.filter((a) => !a.isDisclosure).length,
+    disclosure: homeBaseArticles.filter((a) => a.isDisclosure).length,
+  }), [homeBaseArticles]);
+  const homeSentimentCounts = useStickyCounts(homeCounts, sentimentFilter,
+    ['home', channelFilter, articlePeriod, onlyWatchlistArticles, homeQuery].join('|'));
 
   // ---- 종목: "이 종목이 주인공인 글만", 정렬은 최신순 / 주인공 먼저 ----
   const stockBaseArticles = useMemo(
@@ -250,7 +255,9 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
     () => sortArticles(stockBaseArticles.filter((art) => matchesSentiment(art, sentimentFilter)), articleSort, [selectedStockCode]),
     [stockBaseArticles, sentimentFilter, articleSort, selectedStockCode]
   );
-  const stockSentimentCounts = useMemo(() => countSentiments(stockBaseArticles), [stockBaseArticles]);
+  const stockCounts = useMemo(() => countSentiments(stockBaseArticles), [stockBaseArticles]);
+  const stockSentimentCounts = useStickyCounts(stockCounts, sentimentFilter,
+    ['stock', selectedStockCode, articlePeriod, onlyMainRole].join('|'));
 
   // ---- 관심 종목: "관심 종목이 주인공인 글만" (공용 목록에서 거름) ----
   const watchlistBaseArticles = useMemo(
@@ -267,7 +274,9 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
     () => sortArticles(watchlistBaseArticles.filter((art) => matchesSentiment(art, sentimentFilter)), articleSort, watchlistCodes),
     [watchlistBaseArticles, sentimentFilter, articleSort, watchlistCodes]
   );
-  const watchSentimentCounts = useMemo(() => countSentiments(watchlistBaseArticles), [watchlistBaseArticles]);
+  const watchCounts = useMemo(() => countSentiments(watchlistBaseArticles), [watchlistBaseArticles]);
+  const watchSentimentCounts = useStickyCounts(watchCounts, sentimentFilter,
+    ['watch', watchlistCodes.join(','), channelFilter, articlePeriod, onlyMainRole].join('|'));
 
   return {
     allArticles, feedBooted, feedErrors, reloadFeeds,

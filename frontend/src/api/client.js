@@ -7,6 +7,8 @@
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const TOKEN_KEY = 'snm_access_token';
+/** 토큰이 만료돼 지웠을 때 window 에 보내는 알림 → 화면의 로그인 상태도 같이 풂 (useLoginUser) */
+export const AUTH_EXPIRED_EVENT = 'snm:auth-expired';
 
 /** 전체 주소 (fetch 가 아닌 EventSource 처럼 주소만 필요한 곳) */
 export function apiUrl(path) {
@@ -87,7 +89,10 @@ async function request(method, path, { params, body, signal, timeoutMs = TIMEOUT
   }
 
   // 만료·위조 토큰이면 로그인이 필요 없는 API도 401 → 토큰을 지우고 알림 (docs/api.md 2절)
-  if (res.status === 401) tokenStore.clear();
+  if (res.status === 401 && token) {
+    tokenStore.clear();
+    window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+  }
 
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);

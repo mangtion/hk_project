@@ -1,4 +1,5 @@
 // V7 대시보드에서 나눈 파일 (2026-11-11). 동작은 나누기 전과 같음
+import { Icon } from './Icon';
 
 // [V7] A6: "총 N건 · n / N 페이지"와 번호 버튼을 한 묶음으로 가운데 정렬
 export function Pagination({ currentPage, totalPages, totalItems, onPageChange }) {
@@ -55,7 +56,7 @@ export function Pagination({ currentPage, totalPages, totalItems, onPageChange }
             onClick={() => onPageChange(currentPage - 1)}
             aria-label="이전 페이지로 이동"
           >
-            &lt; 이전
+            <Icon name="arrowLeft" /> 이전
           </button>
 
           <div className="page-number-group">
@@ -90,7 +91,7 @@ export function Pagination({ currentPage, totalPages, totalItems, onPageChange }
             onClick={() => onPageChange(currentPage + 1)}
             aria-label="다음 페이지로 이동"
           >
-            다음 &gt;
+            다음 <Icon name="arrowRight" />
           </button>
         </div>
       </div>
