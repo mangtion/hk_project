@@ -26,6 +26,9 @@ def test_step5_check():
     except ValueError:
         pass
     check(ArticleSummary(summary="2027년 말까지 공급한다", sentiment="NEUTRAL", keywords=[], companies=[]), "제목", "2027년 말까지")
+    # LLM 은 관련종목 줄을 뺀 앞 3,000자를 봄 → 그 범위 안 숫자는 원문 3,000자 밖이어도 통과 (11/17)
+    tag = "관련종목 삼성전자(005930)\n" * 200
+    check(ArticleSummary(summary="매출 4,321억원", sentiment="NEUTRAL", keywords=[], companies=[]), "제목", tag + "매출 4,321억원")
 
 
 def test_step5_answer_checks():

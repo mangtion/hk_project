@@ -270,8 +270,10 @@ def price_only(reason):
 def check(s, title, body):
     """LLM 답 검사: 기사에 없는 연도·숫자면 거부(재시도), 기사에 실제로 나온 회사만 남기고 개수·길이를 자름,
     감성 이유가 주가 움직임뿐이면 NEUTRAL, 그 원인이 우려·전망뿐이면 UNCERTAIN (라벨 기준 v2.1 규칙 5·2)"""
+    from hk_llm.steps.step6_match import article_text
     from hk_llm.steps.step8_daily import unknown_numbers  # 하루 요약과 같은 숫자 규칙 (단위를 풀어 값으로 비교)
-    text_ = title + "\n" + body[:MAX_CHARS]
+    # LLM 이 본 글(numbered: 관련종목 줄을 뺀 뒤 앞 3,000자)과 같은 범위로 검사. 전엔 원문 앞 3,000자라 범위가 어긋났음 (11/17 외부 리뷰)
+    text_ = title + "\n" + article_text(body)[:MAX_CHARS]
     answer = s.summary + " ".join(c.reason for c in s.companies)
     wrong = [y for y in re.findall(r"(?<!\d)((?:19|20)\d\d)년", answer) if y not in text_]
     if wrong:
