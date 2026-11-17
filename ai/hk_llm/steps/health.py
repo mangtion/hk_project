@@ -47,12 +47,18 @@ def gap_issue(last_success, now):
     return None
 
 
+def _failed_feeds_part(error):
+    """error 칸(run.py 가 " / " 로 이음)에서 '실패한 피드: ...' 부분만. 점검 경고('점검: 피드 N번 연속 실패: <url>')도
+    같은 칸에 기록되므로 칸 전체에서 주소를 찾으면 피드가 살아나도 경고가 스스로 다시 울렸음 (2026-11-17)"""
+    return next((p for p in (error or "").split(" / ") if p.startswith("실패한 피드:")), "")
+
+
 def feed_issues(recent_errors, feeds):
     """recent_errors: 최근 실행의 error 칸 (새 것부터). 최근 FEED_STREAK 번 모두에서 실패한 피드"""
-    window = recent_errors[:FEED_STREAK]
+    window = [_failed_feeds_part(e) for e in recent_errors[:FEED_STREAK]]
     if len(window) < FEED_STREAK:
         return []
-    return [f"피드 {FEED_STREAK}번 연속 실패: {url}" for url in feeds if all(url in (e or "") for e in window)]
+    return [f"피드 {FEED_STREAK}번 연속 실패: {url}" for url in feeds if all(url in e for e in window)]
 
 
 def weekday_window(now):

@@ -5,16 +5,23 @@ export function QuickSwitch({ selectedStock, watchlistStocks, isInWatchlist, onS
   const extraStock = isInWatchlist(selectedStock.code) ? null : selectedStock;
   return (
     <nav className="quick-switch" aria-label="관심종목 빠른 전환">
+      {/* 관심 종목이 아닌 종목을 보고 있으면 따로 표시 (관심 종목처럼 보이던 문제, 2026-11-17) */}
+      {extraStock && (
+        <>
+          <span className="quick-label">보고 있는 종목</span>
+          <div className="quick-chips">
+            <button type="button" className="quick-chip active" onClick={() => onSelect(extraStock.code, false)}>
+              <span>{extraStock.name}</span>
+              {extraStock.changeRate !== null && (
+                <span className={`quick-chip-rate num ${rateTone(extraStock.changeRate)}`}>{formatRate(extraStock.changeRate)}</span>
+              )}
+            </button>
+          </div>
+        </>
+      )}
       <span className="quick-label">관심 종목</span>
       <div className="quick-chips">
-        {extraStock && (
-          <button type="button" className="quick-chip active" onClick={() => onSelect(extraStock.code, false)}>
-            <span>{extraStock.name}</span>
-            {extraStock.changeRate !== null && (
-              <span className={`quick-chip-rate num ${rateTone(extraStock.changeRate)}`}>{formatRate(extraStock.changeRate)}</span>
-            )}
-          </button>
-        )}
+        {watchlistStocks.length === 0 && <span className="quick-empty">아직 없습니다</span>}
         {watchlistStocks.map((st) => (
           <button
             key={st.code}

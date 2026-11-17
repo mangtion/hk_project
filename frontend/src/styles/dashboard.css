@@ -2211,19 +2211,7 @@ textarea:focus-visible,
    에디토리얼 피드 (시안 A) 전용 스타일 오버라이드 및 확장 (dashboardV2.css)
    ========================================================================== */
 
-/* 1. 디자인 토큰 강화 (에디토리얼 피드) */
-:root {
-    --bg-color: #f8fafc;
-    --text-main: #0f172a;
-    --text-sub: #475569;
-    --text-muted: #94a3b8;
-    --line-soft: #e2e8f0;
-    --line-light: #f1f5f9;
-    --font-num: 24px;
-    --font-title: 16px;
-    --font-body: 13.5px;
-    --font-meta: 12px;
-}
+/* 1. 디자인 토큰: 맨 위 :root 하나만 씀 (여기 있던 옛 시안 토큰이 지하철 방향 토큰을 덮어써 글자가 흐려졌음, 2026-11-17 삭제) */
 
 /* 2. 상단 헤더 검색창 상시 최적화 */
 .header-search-compact {

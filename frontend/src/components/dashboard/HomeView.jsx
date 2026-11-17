@@ -337,20 +337,25 @@ export function HomeView(props) {
                     >
                       이슈급증
                     </button>
-                    <button
-                      type="button"
-                      className={`more-link2 ${homeRankFilter === 'up' ? 'active' : ''}`}
-                      onClick={() => setHomeRankFilter('up')}
-                    >
-                      급상승
-                    </button>
-                    <button
-                      type="button"
-                      className={`more-link2 ${homeRankFilter === 'down' ? 'active' : ''}`}
-                      onClick={() => setHomeRankFilter('down')}
-                    >
-                      급하락
-                    </button>
+                    {/* 시세가 하나도 없으면(시세 연동 전) 등락률 정렬은 뜻이 없어 숨김 (2026-11-17) */}
+                    {homeRankedStocks.some((s) => s.changeRate != null) && (
+                      <>
+                        <button
+                          type="button"
+                          className={`more-link2 ${homeRankFilter === 'up' ? 'active' : ''}`}
+                          onClick={() => setHomeRankFilter('up')}
+                        >
+                          급상승
+                        </button>
+                        <button
+                          type="button"
+                          className={`more-link2 ${homeRankFilter === 'down' ? 'active' : ''}`}
+                          onClick={() => setHomeRankFilter('down')}
+                        >
+                          급하락
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 

@@ -7,7 +7,8 @@ export function StockPriceChart({ stockCode, stockName }) {
   const [unit, setUnit] = useState('day');
   const [candles, setCandles] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
+  // 실패 종류: null(없음) · 'off'(서버 시세 기능 꺼짐 = 장애 아님) · 'error'(그 밖의 실패)
+  const [error, setError] = useState(null);
   const [hoveredIndex, setHoveredIndex] = useState(null);
 
   const periods = [
@@ -29,7 +30,7 @@ export function StockPriceChart({ stockCode, stockName }) {
     const controller = new AbortController();
 
     setLoading(true);
-    setError(false);
+    setError(null);
     setHoveredIndex(null);
     setCandles([]);
 
@@ -43,8 +44,12 @@ export function StockPriceChart({ stockCode, stockName }) {
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
-          console.error('차트 조회 실패:', err);
-          setError(true);
+          if (err?.code === 'QUOTE_DISABLED') {
+            setError('off');
+          } else {
+            console.error('차트 조회 실패:', err);
+            setError('error');
+          }
         }
       })
       .finally(() => {
@@ -124,6 +129,7 @@ export function StockPriceChart({ stockCode, stockName }) {
                 key={p.key}
                 type="button"
                 className={`more-link2 ${period === p.key ? 'active' : ''}`}
+                disabled={error === 'off'}
                 onClick={() => changePeriod(p.key)}
               >
                 {p.label}
@@ -137,6 +143,7 @@ export function StockPriceChart({ stockCode, stockName }) {
                 key={u.key}
                 type="button"
                 className={`more-link2 ${unit === u.key ? 'active' : ''}`}
+                disabled={error === 'off'}
                 onClick={() => setUnit(u.key)}
               >
                 {u.label}
@@ -148,13 +155,15 @@ export function StockPriceChart({ stockCode, stockName }) {
 
       {loading ? (
         <div className="chart-empty-box num">차트 불러오는 중...</div>
+      ) : error === 'off' ? (
+        <div className="chart-empty-box num">실시간 시세 연동 전입니다. 시세가 연결되면 이곳에 주가 차트가 표시됩니다.</div>
       ) : error ? (
         <div className="chart-empty-box num">
-          주가 차트를 불러오지 못했습니다. 시세 연결(KIS)이 켜져 있는지 확인한 뒤 새로고침해 주세요.
+          주가 차트를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.
         </div>
       ) : visibleData.length === 0 ? (
         <div className="chart-empty-box num">
-          표시할 주가 데이터가 없습니다. (KIS 연동 전)
+          표시할 주가 데이터가 없습니다.
         </div>
       ) : (
         <>
@@ -184,7 +193,7 @@ export function StockPriceChart({ stockCode, stockName }) {
                     y={y + 4}
                     textAnchor="end"
                     fontSize="12"
-                    fill="var(--text-muted, #64748b)"
+                    fill="var(--text-muted)"
                   >
                     {fmt(Math.round(price))}
                   </text>
@@ -204,7 +213,7 @@ export function StockPriceChart({ stockCode, stockName }) {
                   y={height - 20}
                   textAnchor="middle"
                   fontSize="12"
-                  fill="var(--text-muted, #64748b)"
+                  fill="var(--text-muted)"
                 >
                   {dateLabel(visibleData[index].time)}
                 </text>
@@ -214,7 +223,7 @@ export function StockPriceChart({ stockCode, stockName }) {
             <polyline
               points={points}
               fill="none"
-              stroke="#4f63ed"
+              stroke="var(--ink)"
               strokeWidth="2.5"
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -253,15 +262,15 @@ export function StockPriceChart({ stockCode, stockName }) {
                   y1={top}
                   x2={xAt(hoveredIndex)}
                   y2={top + plotHeight}
-                  stroke="var(--text-muted, #94a3b8)"
+                  stroke="var(--text-muted)"
                   strokeDasharray="4 4"
                 />
                 <circle
                   cx={xAt(hoveredIndex)}
                   cy={yAt(selected.close)}
                   r="5"
-                  fill="#4f63ed"
-                  stroke="var(--card-bg, #ffffff)"
+                  fill="var(--sel-color)"
+                  stroke="var(--ink)"
                   strokeWidth="2"
                 />
               </g>
@@ -286,11 +295,11 @@ export function StockPriceChart({ stockCode, stockName }) {
                 <span>거래량 {fmt(selected.volume)}주</span>
               </div>
             ) : (
-              <span style={{ color: '#64748b', fontSize: 13 }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>
                 그래프에 마우스를 올리면 날짜별 상세 시세가 표시됩니다.
               </span>
             )}
-            <div style={{ color: '#64748b', fontSize: 12, marginTop: 8 }}>
+            <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 8 }}>
               조회된 {unit === 'day' ? '일봉' : unit === 'week' ? '주봉' : '월봉'}
               {' '}데이터 기준 · {visibleData.length}개 봉
               {' '}· {String(visibleData[0].time).slice(0, 10)}

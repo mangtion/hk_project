@@ -256,6 +256,10 @@ def test_health_rules():
     assert health.feed_issues(errs, [feed, "https://other"]) == [f"피드 {health.FEED_STREAK}번 연속 실패: {feed}"]
     assert health.feed_issues(errs[:-1] + [None], [feed]) == [], "한 번이라도 성공하면 연속 아님"
     assert health.feed_issues(errs[:3], [feed]) == [], "기록이 모자라면 판단 안 함"
+    warned = [f"점검: 피드 {health.FEED_STREAK}번 연속 실패: {feed}"] * health.FEED_STREAK
+    assert health.feed_issues(warned, [feed]) == [], "점검 경고 문구 속 주소는 실패로 세지 않음 (피드가 살아난 뒤 경고가 계속 울리던 문제)"
+    mixed = [f"실패한 피드: {feed} (x) / 점검: 수집 공백 20분"] * health.FEED_STREAK
+    assert health.feed_issues(mixed, [feed]), "실패한 피드 부분이 있으면 그대로 셈"
     got = health.volume_issues({"전자신문": 0, "한국경제": 50}, {"전자신문": 13, "한국경제": 54, "작은곳": 4})
     assert got == ["수집량 급감 전자신문: 최근 24시간 0건 (지난 7일 하루 평균 13건)"], "평균 절반 아래만, 평균이 작은 곳은 빼고"
     assert broken("ì¤ì\x80ë\x8f" * 3) and not broken("삼성전자가 3분기 영업이익 10조원을 기록했다. Ã 한 글자"), "글자 깨짐 의심"
