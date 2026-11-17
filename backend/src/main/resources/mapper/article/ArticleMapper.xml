@@ -62,7 +62,7 @@
         - likeKeyword: 제목·요약·키워드 중 하나에 검색어가 들어 있는 기사만 (통합 검색 F-13). 본문은 조회하지 않음
         - from: 이 시각 이후 작성된 기사만 (기간 today/7d/30d)
         - sentiment: 이 감성인 기사만. 종목을 골랐으면 그 종목에 대한 감성, 아니면 주인공(is_main) 종목의 감성. NONE = 판단 보류(감성 NULL)
-        - channel: NEWS = 공시가 아닌 글, DISCLOSURE = 공시(DART) (2026-11-11)
+        - channel: NEWS = 공시가 아닌 글, DISCLOSURE = 공시(DART) (2026-11-11), MAJOR = 뉴스 + 주요 공시 (2026-11-17)
           (목록 카드에 보이는 감성과 같은 뜻)
     -->
     <sql id="listCondition">
@@ -111,6 +111,11 @@
             </if>
             <if test="channel == 'NEWS'">
                 AND a.channel &lt;&gt; 'DART'
+            </if>
+            <if test="channel == 'MAJOR'">
+                <!-- 뉴스 + 주요 공시. 낱말은 ai/hk_llm/steps/dart.py TAKE·SKIP 과 같게 (11/17: 공시를 전부 넣으면서 홈 '전체'가 일반 공시에 묻히지 않게) -->
+                <![CDATA[AND (a.channel <> 'DART' OR (a.title REGEXP '영업.잠정.실적|단일판매|공급계약|유상증자|무상증자|감자결정|합병|분할|자기주식|주식소각|최대주주변경|공개매수|타법인주식|투자판단관련|생산중단|영업정지|중대재해|풍문또는보도|조회공시|소송|횡령|배임|상장폐지|관리종목|거래정지|회생|부도|기업가치제고|주요사항보고서'
+                     AND a.title NOT REGEXP '종료보고서|결과보고서|안내공시|설명서|공고|중요공시대상없음'))]]>
             </if>
         </where>
     </sql>

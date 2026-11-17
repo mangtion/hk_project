@@ -64,7 +64,8 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 - 오늘(한국 시간 **0시 ~ 지금**) 작성된 글에 **많이 나온 종목** 순. 글 수가 같으면 평균 관련도가 높은 순
 - `source`: `NEWS` / `SNS` (**없으면 `NEWS`**), `limit`: 1~50 (기본 10). 페이지 없음
   - 기본이 뉴스만인 이유: AI가 SNS를 "최근 뉴스가 많은 종목"만 골라 모으므로, 섞어서 세면 같은 종목을 두 번 세게 됨. SNS 순위는 `source=SNS`로 따로
-- 한 건: `{ rank, stockCode, stockName, articleCount, eventCount, disclosureCount, avgRelevance, lastPublishedAt }`
+- 한 건: `{ rank, stockCode, stockName, articleCount, eventCount, disclosureCount, positiveCount, negativeCount, avgRelevance, lastPublishedAt }`
+  - **2026-11-17:** `positiveCount`·`negativeCount` = 그 종목에 대한 감성이 긍정·부정인 뉴스 수 (홈 이슈 맵 색)
   - **2026-11-10: 순위는 뉴스 기사 수로만.** `articleCount`·`eventCount`·`avgRelevance`·`lastPublishedAt`은 뉴스만 세고, 공시(`channel` `DART`)는 `disclosureCount`(오늘 공시 수)로 따로 줌. 공시만 있는 종목은 순위에 없음. 화면은 "글 n건 · 소식 m건 · 공시 k"처럼 배지로 (근거: `decisions.md` 2026-11-10 이슈 순위와 공시)
   - `articleCount`: 오늘 이 종목이 나온 글 수(보도량, **순위 기준**), `avgRelevance`: 평균 관련도 %(없으면 `null`), `lastPublishedAt`: 가장 최근 글 시각
   - `eventCount` (2026-11-09): **같은 소식 묶음을 1건으로 센 소식 수**. 예: 같은 실적 기사를 3곳이 쓰고 다른 소식이 1건이면 `articleCount` 4, `eventCount` 2. 화면은 "글 4건 · 소식 2건"처럼 정보로 보여 주면 됨. 묶음은 AI가 5분마다 저장(같은 종목 + 24시간 안 + 제목·요약이 비슷함, V13). 묶음이 아직 없으면 `articleCount`와 같음
@@ -125,7 +126,7 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 | `minRelevance` | 0~100 (%). 관련도가 이 값 이상인 종목이 있는 글만. `stockCode`와 같이 쓰면 그 종목 기준 | 관련도 필터 |
 | `q` | 검색어 (50자 이하). 제목·요약·키워드에 들어 있는 글만 | 검색 |
 | `period` | `today` / `7d` / `30d` (없으면 전체). 7d = 오늘 포함 7일 (언급량 그래프와 같은 뜻) | 기간 버튼 |
-| `channel` | `NEWS`(공시 아닌 글) / `DISCLOSURE`(공시) (없으면 둘 다, 2026-11-11) | 뉴스·공시 버튼 |
+| `channel` | `NEWS`(공시 아닌 글) / `DISCLOSURE`(공시) / `MAJOR`(뉴스 + 주요 공시, 2026-11-17) (없으면 둘 다, 2026-11-11) | 뉴스·공시 버튼 |
 | `sentiment` | `POSITIVE` / `NEGATIVE` / `NEUTRAL` / `NONE`(판단 보류, 2026-11-11) (없으면 전체). `stockCode`가 있으면 그 종목에 대한 감성, 없으면 주인공 종목의 감성 (카드에 보이는 감성과 같은 뜻). 관심 종목 글(`/api/watchlist/articles`)도 같음 | 감성 버튼 |
 | `page`, `size` | 1부터, 1~100 (기본 20) | |
 

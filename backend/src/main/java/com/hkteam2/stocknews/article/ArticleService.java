@@ -25,7 +25,7 @@ public class ArticleService {
     private static final Set<String> SOURCE_TYPES = Set.of("NEWS", "SNS");
     private static final Set<String> SORTS = Set.of("latest", "relevance");
     private static final Set<String> SENTIMENTS = Set.of("POSITIVE", "NEGATIVE", "NEUTRAL", "NONE");  // NONE = 판단 보류(감성 NULL)
-    private static final Set<String> CHANNELS = Set.of("NEWS", "DISCLOSURE");  // 뉴스(공시 아님)·공시(DART)
+    private static final Set<String> CHANNELS = Set.of("NEWS", "DISCLOSURE", "MAJOR");  // 뉴스(공시 아님)·공시(DART)·뉴스+주요 공시
     /** 뉴스 상세에 붙일 SNS: 작성 시각 앞뒤 24시간 안에서 최대 5개 (F-11) */
     private static final int NEARBY_SNS_HOURS = 24;
     private static final int NEARBY_SNS_LIMIT = 5;

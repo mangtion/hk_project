@@ -9,6 +9,7 @@ import { ArticleList } from './ArticleList';
 import { ArticleDetail } from './ArticleDetail';
 import { Icon } from './Icon';
 import { DayLine } from './DayLine';
+import { IssueMap } from './IssueMap';
 import { useState } from 'react';
 
 export function HomeView(props) {
@@ -32,6 +33,7 @@ export function HomeView(props) {
     homePage,
     homeRankedStocks,
     issueDay,
+    issueItems,
     homeRankFilter,
     isFilterExpanded,
     navigateToStockDetail,
@@ -105,6 +107,7 @@ export function HomeView(props) {
   return (
     <div className="wrapper">
       {/* [V7] A1: 상단 별도 필터 바를 제거하고 목록 카드 안으로 통합 */}
+      <IssueMap items={issueItems} day={issueDay} onSelect={(code) => navigateToStockDetail(code, 'summary')} />
 
       <div className="split-layout">
         <div className="content-card" ref={homeFeedRef}>

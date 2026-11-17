@@ -103,6 +103,8 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
   // 감성·뉴스/공시·기간은 서버에서 거름 (받아 둔 최근 글 안에서만 거르면 몇 건 안 보임, 2026-11-12). 판단 보류는 서버 조건이 없어 받은 글 안에서만
   const sentimentParam = serverSentiment(sentimentFilter);
   const channelParam = serverChannel(channelFilter);
+  // 홈 '전체' = 뉴스 + 주요 공시 (11/17: 공시를 전부 넣으면서 일반 공시 수백 건이 뉴스를 덮지 않게). 공시 버튼은 전부
+  const homeChannel = channelParam || 'MAJOR';
   const periodParam = serverPeriod(articlePeriod);
 
   // 받은 글을 화면에 넣는 공통 처리
@@ -128,7 +130,7 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
     fetchNewsPages(
       (page, size) =>
         articleApi.list(
-          { source: 'NEWS', page, size, sentiment: sentimentParam, channel: channelParam, period: periodParam },
+          { source: 'NEWS', page, size, sentiment: sentimentParam, channel: homeChannel, period: periodParam },
           { signal: controller.signal }
         ),
       { maxPages: channelParam ? 1 : 3 }
@@ -162,7 +164,7 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
     const timer = setTimeout(() => {
       articleApi
         .list(
-          { source: 'NEWS', page: 1, size: 100, q: homeQuery, sentiment: sentimentParam, channel: channelParam, period: periodParam },
+          { source: 'NEWS', page: 1, size: 100, q: homeQuery, sentiment: sentimentParam, channel: homeChannel, period: periodParam },
           { signal: controller.signal }
         )
         .then((res) => {

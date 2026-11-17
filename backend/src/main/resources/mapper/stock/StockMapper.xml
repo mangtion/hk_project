@@ -134,6 +134,8 @@
             <arg column="article_count" javaType="_long"/>
             <arg column="event_count" javaType="_long"/>
             <arg column="disclosure_count" javaType="_long"/>
+            <arg column="positive_count" javaType="_long"/>
+            <arg column="negative_count" javaType="_long"/>
             <arg column="avg_relevance" javaType="java.math.BigDecimal"/>
             <arg column="last_published_at" javaType="java.time.LocalDateTime"/>
         </constructor>
@@ -157,6 +159,8 @@
                COUNT(DISTINCT CASE WHEN a.channel &lt;&gt; 'DART'
                                    THEN COALESCE(s.group_article_id, s.article_id) END) AS event_count,
                SUM(a.channel = 'DART') AS disclosure_count,
+               SUM(CASE WHEN a.channel &lt;&gt; 'DART' AND s.sentiment = 'POSITIVE' THEN 1 ELSE 0 END) AS positive_count,
+               SUM(CASE WHEN a.channel &lt;&gt; 'DART' AND s.sentiment = 'NEGATIVE' THEN 1 ELSE 0 END) AS negative_count,
                AVG(CASE WHEN a.channel &lt;&gt; 'DART' THEN s.relevance END) AS avg_relevance,
                MAX(CASE WHEN a.channel &lt;&gt; 'DART' THEN a.published_at END) AS last_published_at
         FROM article_stock s

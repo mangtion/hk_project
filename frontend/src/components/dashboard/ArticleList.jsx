@@ -65,7 +65,9 @@ export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loa
             ? 'sent-border-pos'
             : sentKey === 'NEGATIVE'
               ? 'sent-border-neg'
-              : 'sent-border-none';
+              : sentKey === 'NEUTRAL'
+                ? 'sent-border-neu'
+                : 'sent-border-none';
 
         const renderChip = (rel, muted = false) => (
           <button

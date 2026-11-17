@@ -45,7 +45,7 @@ public class ArticleController {
             @Parameter(description = "감성: POSITIVE, NEGATIVE, NEUTRAL, NONE(판단 보류) (없으면 전체). 종목을 골랐으면 그 종목, 아니면 주인공 종목 기준",
                     example = "POSITIVE")
             @RequestParam(required = false) String sentiment,
-            @Parameter(description = "종류: NEWS(뉴스) 또는 DISCLOSURE(공시) (없으면 둘 다)", example = "NEWS")
+            @Parameter(description = "종류: NEWS(뉴스), DISCLOSURE(공시), MAJOR(뉴스+주요 공시) (없으면 둘 다)", example = "NEWS")
             @RequestParam(required = false) String channel,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "" + PageQuery.DEFAULT_SIZE) int size) {

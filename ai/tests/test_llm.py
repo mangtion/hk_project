@@ -149,7 +149,7 @@ def test_dart_unjudged_is_null():
         c.execute(text("CREATE TABLE stock_info (stock_code)"))
         c.execute(text("INSERT INTO stock_info VALUES ('005930')"))
         c.execute(text("""CREATE TABLE article (article_id INTEGER PRIMARY KEY, url_key, url, press, title, description, published_at, status,
-                          summary, sentiment, source_type, channel, collect_mode, model)"""))
+                          summary, sentiment, source_type, channel, collect_mode, model, retry_count, last_error)"""))
         c.execute(text("CREATE TABLE article_stock (article_id, stock_code, is_main, sentiment, reason, match_type, relevance, matched_keywords)"))
     row = {"rcept_no": "20261111000001", "stock_code": "005930", "corp_name": "삼성전자", "report_nm": "주식소각결정", "rcept_dt": "20261111"}
     assert dart.save_disclosures(engine, [row], datetime(2026, 11, 11, 10, tzinfo=KST)) == 1
@@ -167,3 +167,10 @@ def test_dart_unjudged_is_null():
     with engine.connect() as c:
         assert c.execute(text("SELECT sentiment FROM article WHERE article_id > 1 ORDER BY article_id")).scalars().all() == [None, "NEUTRAL", "NEUTRAL"]
         assert c.execute(text("SELECT sentiment FROM article_stock WHERE article_id > 1 ORDER BY article_id")).scalars().all() == [None, "NEUTRAL", "NEUTRAL"]
+
+    # 11/17: 공시는 전부 저장, LLM 요약은 주요 공시만 (일반 공시는 retry_count = MAX_TRIES 로 요약 대상에서 빠짐)
+    routine = dict(row, rcept_no="20261111000002", report_nm="임원ㆍ주요주주특정증권등소유상황보고서")
+    assert dart.save_disclosures(engine, [routine], datetime(2026, 11, 11, 10, tzinfo=KST)) == 1
+    with engine.connect() as c:
+        tries = c.execute(text("SELECT retry_count FROM article ORDER BY article_id")).scalars().all()
+    assert tries == [0, None, None, None, dart.MAX_TRIES], tries

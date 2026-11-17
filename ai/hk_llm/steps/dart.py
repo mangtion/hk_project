@@ -1,10 +1,11 @@
-"""공시 수집: DART 공시 목록에서 주요 공시만 골라 저장 → 바로 DONE, 그다음 원문을 LLM 으로 요약·감성 판단
+"""공시 수집: DART 공시 목록을 전부 저장 → 바로 DONE, 그다음 주요 공시만 원문을 LLM 으로 요약·감성 판단
 
     from hk_llm.steps.dart import collect_disclosures, summarize_disclosures
     n = collect_disclosures()    # 새로 저장한 건수. .env 에 DART_API_KEY 필요
     n = summarize_disclosures()  # 요약 안 된 공시를 요약한 건수 (1건 약 $0.0006)
 
-- 범위: 어제~오늘, 코스피·코스닥, 아래 TAKE 에 걸리는 제목만
+- 범위: 어제~오늘, 코스피·코스닥 전부 (11/17 사용자: 공시를 다 넣기). LLM 요약은 아래 TAKE 에 걸리는 주요 공시만
+  (나머지는 retry_count = MAX_TRIES 로 넣어 요약 대상에서 빠짐 → 비용은 전과 같음, 화면엔 제목만)
 - 저장: article (source_type NEWS, channel DART, 요약 = 제목) + article_stock (DART 가 준 종목코드)
 - 요약 전이나 요약 실패 시: 요약 = 제목, 감성 NULL(판단 안 함, 11/11. 전에는 NEUTRAL 이라 "판단했더니 영향 없음"처럼 보였음).
   model·summarized_at 이 비어 있으면 AI 요약이 아님 (화면은 이것을 '원문 확인 전'으로 보이고, 백엔드도 감성 비율에서 뺌 — 2026-11-12)
@@ -44,6 +45,7 @@ MAX_FILE = 50_000_000  # 압축 푼 공시 문서 상한
 VIEW = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo={}"
 PRESS = "전자공시(DART)"
 REASON = "공시 제목 기준 (내용은 아직 판단하지 않음)"
+ROUTINE = "일반 공시: LLM 요약 대상 아님"  # last_error 에 남겨 요약 실패와 구분
 TAKE = re.compile(r"영업\(잠정\)실적|단일판매|공급계약|유상증자|무상증자|감자결정|합병|분할|자기주식|주식소각|최대주주변경"
                   r"|공개매수|타법인주식|투자판단관련|생산중단|영업정지|중대재해|풍문또는보도|조회공시|소송|횡령|배임"
                   r"|상장폐지|관리종목|거래정지|회생|부도|기업가치제고|주요사항보고서")
@@ -107,7 +109,7 @@ def _get_page(key, cls, begin, end, page):
 
 
 def fetch_disclosures(key, today=None, start=None):
-    """start~today 주요 공시 (start 가 없으면 어제~오늘)"""
+    """start~today 공시 전부 (start 가 없으면 어제~오늘). 주요 여부는 save_disclosures 가 important() 로 봄"""
     today = today or datetime.now(KST).date()
     begin, end = (start or today - timedelta(days=1)).strftime("%Y%m%d"), today.strftime("%Y%m%d")
     rows = []
@@ -117,7 +119,7 @@ def fetch_disclosures(key, today=None, start=None):
             got, pages = _get_page(key, cls, begin, end, page)
             rows += got
             page += 1
-    return [r for r in rows if important(r["report_nm"])]
+    return rows
 
 
 def published(rcept_dt, now):
@@ -164,7 +166,7 @@ def backfill_disclosures(start, end, engine=None, key=None, days=7):
 
 
 def save_disclosures(engine, rows, now, mode="REALTIME"):
-    """주요 공시를 article(DONE) + article_stock 에 저장. 이미 있는 공시·사전에 없는 종목은 건너뜀. 새로 저장한 건수"""
+    """공시를 article(DONE) + article_stock 에 저장. 이미 있는 공시·사전에 없는 종목은 건너뜀. 새로 저장한 건수"""
     if not rows:
         return 0
     for r in rows:
@@ -172,8 +174,9 @@ def save_disclosures(engine, rows, now, mode="REALTIME"):
         r["url_key"] = url_key(r["url"])
     have_sql = text("SELECT url_key FROM article WHERE url_key IN :k").bindparams(bindparam("k", expanding=True))
     insert = text("""INSERT INTO article (url_key, url, press, title, description, published_at, status, summary,
-                                          sentiment, source_type, channel, collect_mode)
-                     VALUES (:url_key, :url, :press, :title, NULL, :at, 'DONE', :title, NULL, 'NEWS', 'DART', :mode)""")
+                                          sentiment, source_type, channel, collect_mode, retry_count, last_error)
+                     VALUES (:url_key, :url, :press, :title, NULL, :at, 'DONE', :title, NULL, 'NEWS', 'DART', :mode,
+                             :tries, :note)""")
     # 관련도는 비움(NULL): 관련도 = "이 기사에서 이 종목이 얼마나 중심인가"인데 공시는 회사가 낸 자기 서류라 잴 것이 없음.
     # 예전엔 1.00 을 넣어서 관련도순 첫 페이지 20건이 전부 공시가 됨 (2026-11-10 지승현 지적, V15 로 기존 값 정리).
     # 백엔드는 NULL 을 "점수 없음"으로 보고 관련도순 맨 뒤·평균에서 뺌 (docs/api.md)
@@ -189,11 +192,13 @@ def save_disclosures(engine, rows, now, mode="REALTIME"):
             if r["url_key"] in have or code not in stocks:  # 사전에 없는 종목은 FK 때문에 못 넣음
                 continue
             title = f"{r['corp_name'].strip()} {' '.join(r['report_nm'].split())}"[:500]
+            big = important(r["report_nm"])
             aid = conn.execute(insert, {"url_key": r["url_key"], "url": r["url"], "press": PRESS, "title": title,
-                                        "at": to_db(published(r["rcept_dt"], now)), "mode": mode}).lastrowid
+                                        "at": to_db(published(r["rcept_dt"], now)), "mode": mode,
+                                        "tries": 0 if big else MAX_TRIES, "note": None if big else ROUTINE}).lastrowid
             conn.execute(link, {"id": aid, "code": code, "reason": REASON, "name": r["corp_name"].strip()[:300]})
             new += 1
-    log.info("공시: 주요 공시 %d건, 새로 저장 %d건", len(rows), new)
+    log.info("공시: 목록 %d건, 새로 저장 %d건", len(rows), new)
     return new
 
 

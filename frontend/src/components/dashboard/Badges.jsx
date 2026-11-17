@@ -53,12 +53,20 @@ export function SentimentBadge({ sentiment, short = false }) {
 
 // 글마다 붙는 '기사 내용' 배지. 제목만 연결한 기사는 판단 보류와 다른 이유라 따로 알려 줌 (2026-11-12)
 export const TITLE_ONLY_TIP = '이 언론사는 기사에 AI 활용 금지를 밝혀서, 본문을 읽지 않고 제목으로만 종목을 연결했어요. 내용은 원문에서 확인해 주세요.';
+const ROUTINE_TIP = '정기보고서·지분 변동 같은 일반 공시는 AI 요약 대상이 아니에요. 제목과 원문으로 확인해 주세요.';
 const DISCLOSURE_PENDING_TIP = '공시 원문을 아직 AI가 읽지 않았어요. 잠시 뒤 요약과 함께 표시돼요.';
 export function JudgeBadge({ article, short = false }) {
   if (article.titleOnly) {
     return (
       <span className="trend-badge trend-hold title-only" title={TITLE_ONLY_TIP} aria-label={TITLE_ONLY_TIP}>
         제목만 확인
+      </span>
+    );
+  }
+  if (article.routineDisclosure) {
+    return (
+      <span className="trend-badge trend-hold" title={ROUTINE_TIP} aria-label={ROUTINE_TIP}>
+        일반 공시
       </span>
     );
   }
@@ -75,6 +83,7 @@ export function JudgeBadge({ article, short = false }) {
 // 요약이 없을 때 이유별 안내 (원문 링크는 상세 화면 아래에 늘 있음)
 export const missingSummaryText = (article) => {
   if (article.titleOnly) return 'AI 활용을 금지한 언론사 기사라 요약하지 않았어요 · 원문 보기로 확인해 주세요';
+  if (article.routineDisclosure) return '일반 공시라 AI 요약 대상이 아니에요 · 원문 보기로 확인해 주세요';
   if (article.disclosurePending) return '공시 원문을 아직 요약하지 않았어요 · 잠시 뒤 다시 보거나 원문 보기로 확인해 주세요';
   return 'AI 요약 없음 · 원문 보기로 확인해 주세요';
 };

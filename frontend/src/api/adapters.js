@@ -200,6 +200,8 @@ export function toUiArticle(item) {
     hasSummary: summaryLines.length > 0 && !disclosurePending,
     titleOnly,
     disclosurePending,
+    // 일반 공시(정기보고서·지분 변동 등): AI 는 주요 공시만 요약하므로 이건 '요약 전'이 아니라 '요약 대상 아님' (11/17 공시 전부 수집)
+    routineDisclosure: disclosurePending && !item.disclosureType,
     keywords: item.keywords || [],
     // 감성이 없으면 null (AI 활용 금지 언론사 기사는 제목만 연결하고 감성을 판단하지 않음. 중립으로 채우면 '중립 판단'과 구별이 안 됨)
     // 종목이 있으면 주인공 종목 감성 (판단 보류면 null). 상세 API 의 글 전체 감성(item.sentiment)은 옛 기준이라 종목이 없을 때만
@@ -261,6 +263,7 @@ export function toUiBoardComment(item, stockCode) {
     createdAt: item.createdAt,
     likes: item.likeCount,
     likedByMe: false,
+    replies: item.commentCount ?? 0, // 댓글 수 (11/17 댓글 화면 연결)
   };
 }
 

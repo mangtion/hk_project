@@ -461,6 +461,7 @@ export default function DashboardPageV8() {
               homePage={pages.homePage}
               homeRankedStocks={homeRankedStocks}
               issueDay={issueDay}
+              issueItems={issueItems}
               homeRankFilter={homeRankFilter}
               setActiveNav={setActiveNav}
               setAuthError={setAuthError}

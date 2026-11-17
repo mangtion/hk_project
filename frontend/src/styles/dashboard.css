@@ -795,7 +795,7 @@ textarea:focus-visible,
 }
 
 .rank-1 {
-    background: #f59e0b;
+    background: var(--ink);
     color: #ffffff;
 }
 
@@ -1574,7 +1574,7 @@ textarea:focus-visible,
     background: none;
     cursor: pointer;
     font-size: 15px;
-    color: #f59e0b;
+    color: var(--sel-color);
     padding: 3px 5px;
     border-radius: 6px;
 }
@@ -3765,7 +3765,7 @@ textarea:focus-visible,
     font-size: 12px;
     font-weight: 600;
     background: rgba(59, 130, 246, 0.1);
-    color: #2563eb;
+    color: var(--text-sub);
 }
 
 .stock-quick-stats {
@@ -4432,21 +4432,21 @@ textarea:focus-visible,
     height: 6px;
     margin-left: 4px;
     border-radius: 50%;
-    background: #2563eb;
+    background: var(--ink);
     vertical-align: middle;
 }
 .new-news-badge {
     margin-left: 6px;
     padding: 1px 6px;
-    border: 1px solid #2563eb;
+    border: 1px solid var(--ink);
     border-radius: 4px;
-    color: #2563eb;
+    color: var(--ink);
     font-size: 10.5px;
     font-weight: 600;
 }
 .app-shell.dark-mode .new-news-badge {
-    border-color: #60a5fa;
-    color: var(--accent-text);
+    border-color: var(--ink);
+    color: var(--ink);
 }
 .app-shell.dark-mode .news-dot {
     background: #60a5fa;
@@ -4531,6 +4531,8 @@ textarea:focus-visible,
 }
 .article-list .article-item.sent-border-pos::before { border-color: var(--pos-color); }
 .article-list .article-item.sent-border-neg::before { border-color: var(--neg-color); }
+/* 점선은 모름 (DESIGN.md): 판단 보류는 점선 회색 원, 중립(판단했음)은 실선 먹색 원 (2026-11-17 외부 리뷰) */
+.article-list .article-item.sent-border-none::before { border-style: dotted; border-color: var(--line-strong); }
 .article-list .article-item.selected::before { background: var(--sel-color); border-color: var(--ink); }
 .skeleton-list::before { display: none; }
 .article-item {
@@ -4713,3 +4715,58 @@ textarea:focus-visible,
     .app-shell .header-content { flex-wrap: wrap; }
     .app-shell .header-search-compact { order: 3; flex-basis: 100%; max-width: none; }
 }
+
+/* ==========================================================================
+   이슈 맵 (2026-11-17): 칸 넓이 = 뉴스 글 수, 색 = 기사 감성 (초록·주황만, 주가 색 아님). 판단 없음 = 점선
+   ========================================================================== */
+.issue-map-card { margin-bottom: 14px; }
+.issue-map-legend {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+    font-size: 12px; color: var(--text-muted);
+}
+.issue-map-legend span { margin: 0 6px 0 2px; }
+.issue-map-legend span:first-child { margin-left: 0; }
+.issue-map-legend i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; }
+.issue-map {
+    position: relative; height: 300px; margin-top: 10px;
+    background: var(--surface-sub);
+}
+.issue-map-empty { padding: 24px; color: var(--text-muted); font-size: 13px; }
+.issue-tile {
+    position: absolute; box-sizing: border-box; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px;
+    padding: 4px; border: 1px solid var(--card-bg); border-radius: 0;
+    font: inherit; text-align: center; cursor: pointer; color: var(--text-main);
+    transition: filter 0.12s ease;
+}
+.issue-tile:hover { filter: brightness(0.93); }
+.issue-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; z-index: 1; }
+.issue-tile strong {
+    font-size: 12px; font-weight: 700; line-height: 1.2; max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.issue-tile strong.big { font-size: 15px; font-weight: 900; }
+.issue-tile span { font-size: 11.5px; opacity: 0.85; }
+.tone-pos-3 { background: var(--pos-color); color: #fff; }
+.tone-pos-2 { background: color-mix(in srgb, var(--pos-color) 62%, var(--card-bg)); color: #fff; }
+.tone-pos-1 { background: color-mix(in srgb, var(--pos-color) 24%, var(--card-bg)); }
+.tone-neg-3 { background: var(--neg-color); color: #fff; }
+.tone-neg-2 { background: color-mix(in srgb, var(--neg-color) 62%, var(--card-bg)); color: #fff; }
+.tone-neg-1 { background: color-mix(in srgb, var(--neg-color) 24%, var(--card-bg)); }
+.tone-mixed { background: var(--surface-muted); }
+.tone-unknown { background: var(--card-bg); border: 1px dashed var(--line-strong); }
+.issue-tile.tone-unknown { border: 1px dashed var(--line-strong); }
+@media (max-width: 640px) {
+    .issue-map { height: 220px; }
+    .issue-map-legend span:first-child { display: none; }
+}
+
+/* 종목 의견 댓글 (2026-11-17) */
+.post-replies { margin-top: 6px; }
+.reply-box { margin-top: 6px; padding: 8px 0 4px 14px; border-left: 2px solid var(--line-soft); }
+.reply-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.reply-list li { padding: 6px 0; border-bottom: 1px solid var(--line-light); }
+.reply-list li:last-child { border-bottom: 0; }
+.reply-form { display: flex; gap: 6px; }
+.reply-form .comment-input { flex: 1; min-height: 0; height: 32px; padding: 4px 8px; }
+.reply-error { color: var(--neg-color); font-size: 12.5px; margin: 0 0 6px; }

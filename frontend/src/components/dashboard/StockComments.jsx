@@ -2,6 +2,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { COMMENT_TAGS, COMMENT_MAX_LENGTH } from './constants';
 import { formatDateTime, parseComment } from './utils';
+import { PostReplies } from './PostReplies';
 
 // 실시간 종목 토론장 컴포넌트
 export function StockComments({
@@ -205,6 +206,7 @@ export function StockComments({
                   </div>
                 </div>
                 <p className="comment-content">{c.text}</p>
+                <PostReplies postId={cid} count={c.replies} user={user} onRequireLogin={onRequireLogin} />
               </li>
             );
           })}
