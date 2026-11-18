@@ -4,7 +4,8 @@ import { useApi } from '../../hooks/useApi';
 
 /**
  * 시장 지도 (2026-11-17): 시총 상위 종목을 업종별로 묶은 판. 칸 넓이 = 시가총액, 칸 색 = 오늘 등락률
- * (빨강 오름 · 파랑 내림, DESIGN.md: 빨강·파랑은 주가 등락에만). 데이터는 KIS 시가총액 순위 (/api/quotes/market-map, 1분마다)
+ * (빨강 오름 · 파랑 내림, DESIGN.md: 빨강·파랑은 주가 등락에만). 데이터는 /api/quotes/market-map (코스피·코스닥 시총 상위 각 30개,
+ * 업종은 거래소 업종, marketCap 억 원 — 11/18 팀 API 로 맞춤), 1분마다
  * 배치: squarified treemap (Bruls 외 2000)를 두 번 — 업종 판을 먼저 나누고, 업종 안에서 종목을 다시 나눔
  */
 export function squarify(values, x, y, w, h) {
@@ -93,7 +94,8 @@ export function MarketMap({ onSelect, fallback = null }) {
   }, []);
 
   const map = useApi((signal) => quoteApi.marketMap({ signal }), [], { refreshMs: 60_000 });
-  const all = map.data?.items || [];
+  // 코스피 30 + 코스닥 30 이 시장별로 오므로 시총 큰 순으로 다시 세움 (폰에서 앞 15개만 쓸 때 코스닥 대형주가 빠지지 않게)
+  const all = [...(map.data?.items || [])].sort((a, b) => b.marketCap - a.marketCap);
   const items = size.w > 0 && size.w < 560 ? all.slice(0, NARROW_LIMIT) : all;
   const groups = groupBySector(items);
   const groupRects = squarify(groups.map((g) => g.total), 0, 0, size.w, size.h);
@@ -115,7 +117,7 @@ export function MarketMap({ onSelect, fallback = null }) {
           시장 지도 <span className="count-badge num">{items.length}</span>
         </div>
         <div className="issue-map-legend" aria-hidden="true">
-          <span>시총 상위 · 업종별 · 넓이 = 시가총액</span>
+          <span>코스피·코스닥 시총 상위 · 업종별 · 넓이 = 시가총액</span>
           <i className="chg-down-3" />
           <i className="chg-down-1" />
           <i className="chg-flat" />
@@ -144,14 +146,16 @@ export function MarketMap({ onSelect, fallback = null }) {
                   if (!r || r.w < 2 || r.h < 2) return null;
                   const big = r.w > 90 && r.h > 52;
                   const price = Number(it.price).toLocaleString('ko-KR');
+                  const limit = it.priceLimit === 'UPPER' ? ' · 상한가' : it.priceLimit === 'LOWER' ? ' · 하한가' : '';
+                  const where = [it.market, g.sector].filter(Boolean).join(' · ');
                   return (
                     <button
                       key={it.stockCode}
                       type="button"
                       className={`issue-tile chg-${changeTone(it.changeRate)}`}
                       style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
-                      title={`${it.stockName} · ${g.sector} · ${price}원 (${signed(it.changeRate)})`}
-                      aria-label={`${it.stockName}, ${g.sector}, 현재가 ${price}원, 등락률 ${signed(it.changeRate)}. 종목 상세로 이동`}
+                      title={`${it.stockName} · ${where} · ${price}원 (${signed(it.changeRate)}${limit})`}
+                      aria-label={`${it.stockName}, ${where}, 현재가 ${price}원, 등락률 ${signed(it.changeRate)}${limit}. 종목 상세로 이동`}
                       onClick={() => onSelect(it.stockCode)}
                     >
                       {r.w > 40 && r.h > 22 && <strong className={big ? 'big' : ''}>{it.stockName}</strong>}

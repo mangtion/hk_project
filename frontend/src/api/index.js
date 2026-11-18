@@ -138,7 +138,7 @@ export const quoteApi = {
    */
   bigMoves: (stockCode, { period = '1y', threshold = 5 } = {}, options) =>
     quoteCall(() => apiGet(`/api/quotes/${stockCode}/big-moves`, { period, threshold }, options), options?.signal),
-  /** 시장 지도: 시총 상위 종목 + 업종 → { items: [{ stockCode, stockName, sector, price, changeRate, direction, marketCap }] } */
+  /** 시장 지도: 코스피·코스닥 시총 상위 각 30개 → { items: [{ stockCode, stockName, market, sector, marketCap(억 원), price, changeRate, priceLimit }], fetchedAt } (docs/api.md) */
   marketMap: (options) => quoteCall(() => apiGet('/api/quotes/market-map', undefined, options), options?.signal),
   /** 실시간 방송(SSE) 주소. 최대 5종목 (docs/api.md 시세). 듣는 쪽은 hooks/useQuoteStream.js */
   streamUrl: (codes) => apiUrl(`/api/quotes/stream?codes=${encodeURIComponent(codes.join(','))}`),
