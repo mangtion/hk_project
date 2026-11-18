@@ -619,12 +619,6 @@ textarea:focus-visible,
     line-height: 1.6;
 }
 
-.llm-notice {
-    font-size: 11.5px;
-    color: var(--text-muted);
-    line-height: 1.45;
-}
-
 /* 뉴스 핵심 요약 vs SNS 커뮤니티 요약 비교 그리드 (복원) */
 
 /* 개별 종목 상세 헤더 카드 (.stock-head-card) & 가로 탭 (.stock-tabs) */
@@ -764,11 +758,6 @@ textarea:focus-visible,
     color: var(--text-main);
     outline: none;
     transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.watch-inline-input:focus {
-    background-color: var(--card-bg);
-    border-color: var(--primary-color);
 }
 
 .watch-modal-list {
@@ -2454,16 +2443,6 @@ textarea:focus-visible,
 }
 
 /* A5: 목록 상단 얇은 N-05 안내 배너 */
-.feed-top-banner {
-    margin: -16px -16px 14px -16px;
-    padding: 9px 16px;
-    font-size: 12px;
-    line-height: 1.45;
-    border-bottom: 1px solid var(--line-soft);
-    border-radius: 4px 4px 0 0;
-    background: rgba(241, 245, 249, 0.7);
-    color: var(--text-muted);
-}
 
 /* A1: 목록 카드 내부 통합 툴바 */
 .unified-feed-toolbar {
@@ -2865,11 +2844,6 @@ textarea:focus-visible,
     border-top-color: var(--line-light);
 }
 
-.app-shell.dark-mode .feed-top-banner {
-    border-bottom-color: var(--line-light);
-    background: rgba(16, 22, 36, 0.85);
-}
-
 .app-shell.dark-mode .unified-feed-toolbar {
     border-bottom-color: var(--line-light);
 }
@@ -3071,16 +3045,6 @@ textarea:focus-visible,
 }
 
 /* 모든 화면 아래 안내 */
-.app-disclaimer-footer {
-    margin: 24px auto 8px;
-    padding: 14px 16px;
-    max-width: 1100px;
-    border-top: 1px solid var(--line-soft);
-    font-size: 11.5px;
-    line-height: 1.6;
-    color: var(--text-muted);
-    text-align: center;
-}
 
 .app-shell.dark-mode .fact-type-label,
 .app-shell.dark-mode .info-badge {
@@ -3168,15 +3132,26 @@ textarea:focus-visible,
 }
 
 /* "판단 방법·정확도" 창 (2026-11-13) */
-.method-link {
+/* '이용 안내' 링크 (머리 로그인 옆, 왼쪽 메뉴 다크 모드 옆). 면책 문구는 그 창 한 곳에 (11/18) */
+.guide-link {
     border: none;
     background: none;
     padding: 0;
-    color: inherit;
+    color: var(--text-sub);
     font: inherit;
+    font-size: 12.5px;
+    white-space: nowrap;
     text-decoration: underline;
-    text-underline-offset: 2px;
+    text-underline-offset: 3px;
     cursor: pointer;
+}
+.guide-link:hover {
+    color: var(--text-main);
+}
+.nav-guide-link {
+    color: inherit;
+    opacity: 0.8;
+    text-align: left;
 }
 .modal-card.method-card {
     max-width: 720px;
@@ -3518,7 +3493,6 @@ textarea:focus-visible,
     padding: 0 2px;
     font-weight: 700;
 }
-.llm-notice, .feed-top-banner { background: transparent; border: 0; border-bottom: 1px solid var(--line-light); color: var(--text-sub); font-weight: 600; border-radius: 0; padding: 0 0 10px; margin: 0 0 12px; }
 
 /* 왼쪽 메뉴가 펼쳐져 이름이 보이는 넓은 화면에서는 머리의 StockNews 를 숨김 (같은 이름이 두 번 보이던 것). 메뉴를 접거나 좁은 화면이면 보임 */
 @media (min-width: 769px) {
@@ -3714,7 +3688,8 @@ textarea:focus-visible,
 
 /* 입력칸 */
 .feed-local-search-input, .watch-inline-input { border-radius: 4px; }
-.watch-inline-input:focus { border-color: var(--ink); box-shadow: none; outline: none; }
+.watch-inline-input:focus {
+    background-color: var(--card-bg); border-color: var(--ink); box-shadow: none; outline: none; }
 
 /* 오늘 장 노선 (DayLine): 굵은 먹색 노선, 역은 흰 원 + 기사 내용 색 테두리, 노란 원은 지금 */
 .day-line { margin: 4px 0 14px; }
@@ -3809,7 +3784,6 @@ textarea:focus-visible,
 .app-shell .ai-card { border: 0; border-top: 2px solid var(--ink); background: transparent; border-radius: 0; padding: 12px 0 4px; }
 .app-shell .ai-card-badge { color: var(--text-main); font-weight: 900; font-size: 13px; }
 .app-shell .ai-card-body { color: var(--text-sub); }
-.app-shell .theme-tag { background: transparent; border: 1px solid var(--line-soft); color: var(--text-sub); border-radius: 2px; }
 .app-shell .evidence-quote { border-left: 1px solid var(--ink); background: var(--surface-sub); }
 .app-shell .more-link2.reset-btn { border: 1px solid var(--line-strong); background: transparent; color: var(--text-main); }
 .app-shell .more-link2.reset-btn:hover { border-color: var(--ink); }
@@ -3849,11 +3823,12 @@ textarea:focus-visible,
 
 /* 마감 검토 반영 (2026-11-16): 카드 상자 대신 흰 바탕 + 굵은 먹색 머리 선, 태그는 상자 없는 글자 */
 .app-shell .content-card, .app-shell .panel { border: 0; border-radius: 0; background: transparent; padding-left: 4px; padding-right: 4px; }
-.app-shell .theme-tag { border: 0; padding: 0; background: transparent; }
+.app-shell .theme-tag { color: var(--text-sub); border-radius: 2px; border: 0; padding: 0; background: transparent; }
 .app-shell .quote-pending-chip { background: transparent; border: 1px dashed var(--line-strong); color: var(--text-muted); border-radius: 2px; }
 /* 좁은 화면: 다크 모드는 메뉴 줄의 아이콘, 수집 표시는 시각·새로고침만 (11/18: 예전엔 둘 다 숨겨 폰에서 쓸 길이 없었음) */
 @media (max-width: 640px) {
     .app-shell .live-sync-text, .app-shell .live-sync-sep { display: none; }
+    .app-shell .nav-guide-link { display: none; } /* 폰은 머리의 '이용 안내' 하나만 */
     .app-shell .header-content { gap: 8px; }
 }
 

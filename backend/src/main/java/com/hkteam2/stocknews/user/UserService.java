@@ -46,12 +46,20 @@ public class UserService {
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request, String clientIp) {
         // 막혀 있으면 비밀번호를 보지도 않음 (맞는 비밀번호여도 막힘이 풀릴 때까지 기다려야 함)
-        if (loginLimiter.isLocked(request.loginId(), clientIp)) {
+        // 동시에 들어온 시도도 미리 셈 (11/18: 확인 뒤 검사라 동시 50번이면 50번 모두 BCrypt 를 돌았음)
+        if (!loginLimiter.tryStart(request.loginId(), clientIp)) {
             throw new BusinessException(ErrorCode.TOO_MANY_LOGIN_ATTEMPTS);
         }
-        User found = userMapper.findByLoginId(request.loginId()).orElse(null);
-        // 없는 아이디도 같은 BCrypt 비교를 거침 → 있을 때와 응답 시간이 같아짐
-        boolean matches = passwordEncoder.matches(request.password(), found == null ? dummyHash : found.getPasswordHash());
+        User found;
+        boolean matches;
+        try {
+            found = userMapper.findByLoginId(request.loginId()).orElse(null);
+            // 없는 아이디도 같은 BCrypt 비교를 거침 → 있을 때와 응답 시간이 같아짐
+            matches = passwordEncoder.matches(request.password(), found == null ? dummyHash : found.getPasswordHash());
+        } catch (RuntimeException e) {
+            loginLimiter.release(request.loginId(), clientIp); // DB 오류 등: 틀린 것으로 세지 않음
+            throw e;
+        }
         User user = matches ? found : null;
         if (user == null) {
             loginLimiter.onFailure(request.loginId(), clientIp); // 없는 아이디도 똑같이 셈 (아이디가 있는지 숨김)

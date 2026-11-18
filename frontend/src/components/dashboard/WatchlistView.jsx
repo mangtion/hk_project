@@ -3,7 +3,7 @@
 import { ARTICLE_PERIODS, CHANNEL_FILTERS, ARTICLE_PAGE_SIZE } from './constants';
 import { sentimentChips } from './utils';
 import { QuotePrice, QuoteRate } from './Badges';
-import { Pagination } from './Pagination';
+import { Pagination, LoadMoreButton } from './Pagination';
 import { ArticleList } from './ArticleList';
 import { ArticleDetail } from './ArticleDetail';
 import { Icon } from './Icon';
@@ -43,6 +43,7 @@ export function WatchlistView(props) {
     user,
     watchAddQuery,
     watchlistArticlesPage,
+    watchMore,
     watchlistFeedArticles,
     watchSentimentCounts,
     watchlistFeedRef,
@@ -341,6 +342,7 @@ export function WatchlistView(props) {
               totalItems={watchlistFeedArticles.length}
               onPageChange={handleWatchlistPageChange}
             />
+            <LoadMoreButton more={watchMore} atLastPage={watchlistArticlesPage >= Math.ceil(watchlistFeedArticles.length / ARTICLE_PAGE_SIZE)} />
           </div>
 
           {activeWatchArticle && (

@@ -19,9 +19,12 @@ public class SummaryRegenerateLimiter {
     static final int MAX_CALLS = 5;
     static final Duration WINDOW = Duration.ofMinutes(10);
     private static final int CLEANUP_SIZE = 10_000; // 기록이 이만큼 쌓이면 끝난 것을 지움
+    private static final Duration CLEANUP_EVERY = Duration.ofMinutes(1);
 
     private final Clock clock;
     private final ConcurrentHashMap<Long, Window> windows = new ConcurrentHashMap<>();
+    /** 마지막으로 정리한 시각. 정리는 1분에 한 번만 (11/18: 끝난 기록이 없으면 요청마다 1만 건을 훑었음) */
+    private volatile Instant lastCleanup = Instant.EPOCH;
 
     @Autowired
     public SummaryRegenerateLimiter() {
@@ -32,28 +35,19 @@ public class SummaryRegenerateLimiter {
         this.clock = clock;
     }
 
-    /** 이번 호출을 세고, 한도 안이면 true */
+    /** 이번 호출을 세고, 한도 안이면 true. 세는 일은 compute 안에서 새 값으로 바꿔 끼움 (11/18: 예전엔 객체 칸을 직접 늘려 경합) */
     public boolean tryAcquire(Long userId) {
         Instant now = clock.instant();
-        Window w = windows.compute(userId, (k, old) -> {
-            Window next = (old == null || old.ended(now)) ? new Window(now) : old;
-            next.calls++;
-            return next;
-        });
-        if (windows.size() > CLEANUP_SIZE) {
+        Window w = windows.compute(userId, (k, old) ->
+                old == null || old.ended(now) ? new Window(now, 1) : new Window(old.start(), old.calls() + 1));
+        if (windows.size() > CLEANUP_SIZE && now.isAfter(lastCleanup.plus(CLEANUP_EVERY))) {
+            lastCleanup = now;
             windows.values().removeIf(old -> old.ended(now));
         }
-        return w.calls <= MAX_CALLS;
+        return w.calls() <= MAX_CALLS;
     }
 
-    private static final class Window {
-        final Instant start;
-        int calls;
-
-        Window(Instant start) {
-            this.start = start;
-        }
-
+    private record Window(Instant start, int calls) {
         boolean ended(Instant now) {
             return !now.isBefore(start.plus(WINDOW));
         }

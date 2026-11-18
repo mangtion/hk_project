@@ -96,7 +96,7 @@ export default function DashboardPageV8() {
     setShowAuthModal(true);
   }, [triggerToast]);
   const [showWatchModal, setShowWatchModal] = useState(false);
-  const [showMethod, setShowMethod] = useState(false); // "판단 방법" 창 (2026-11-13)
+  const [showMethod, setShowMethod] = useState(false); // "이용 안내" 창 (2026-11-13 판단 방법 → 11/18 면책 문구도 여기로)
 
   const { knownStocks, rememberStocks, liveQuotes, addQuotes, allStocks, stockByCode } = useStockDirectory();
 
@@ -377,6 +377,7 @@ export default function DashboardPageV8() {
         isDarkMode={isDarkMode}
         onToggleTheme={toggleTheme}
         lastUpdated={lastCollected}
+        onShowGuide={() => setShowMethod(true)}
       />
 
       <div className="main-area">
@@ -420,6 +421,9 @@ export default function DashboardPageV8() {
                 <Icon name="refresh" className="live-sync-icon" />
               </button>
 
+              <button type="button" className="guide-link" onClick={() => setShowMethod(true)}>
+                이용 안내
+              </button>
               {user ? (
                 <>
                   <span className="user-name">{user.username}님</span>
@@ -517,6 +521,7 @@ export default function DashboardPageV8() {
               setStockViewMode={setStockViewMode}
               setTrendPeriod={setTrendPeriod}
               stockFeedArticles={stockFeedArticles}
+              stockMore={{ has: feeds.stockHasMore, loading: feeds.stockLoadingMore, onLoad: feeds.loadMoreStock }}
               stockSentimentCounts={feeds.stockSentimentCounts}
               stockFeedRef={stockFeedRef}
               stockListMarket={stockListMarket}
@@ -547,6 +552,7 @@ export default function DashboardPageV8() {
               watchAddQuery={watch.watchAddQuery}
               watchlistArticlesPage={pages.watchlistArticlesPage}
               watchlistFeedArticles={feeds.watchlistFeedArticles}
+              watchMore={{ has: feeds.watchHasMore, loading: feeds.watchLoadingMore, onLoad: feeds.loadMoreWatch }}
               watchSentimentCounts={feeds.watchSentimentCounts}
               watchlistFeedRef={watchlistFeedRef}
               watchlistStocks={watchlistStocks}
@@ -554,13 +560,6 @@ export default function DashboardPageV8() {
           )}
 
           {/* 모든 화면 아래 안내 (멘토 피드백 11/09: 판단은 투자자, 화면은 보수적으로 정보만) */}
-          <footer className="app-disclaimer-footer" role="contentinfo">
-            투자 권유가 아니며 최종 판단과 책임은 투자자에게 있습니다. 요약·판단은 AI가 만들어 빠지거나 틀릴 수
-            있으니 원문을 확인해 주세요.{' '}
-            <button type="button" className="method-link" onClick={() => setShowMethod(true)}>
-              판단 방법·정확도 보기
-            </button>
-          </footer>
         </main>
       </div>
 

@@ -1,6 +1,7 @@
 import { Modal } from './Modal';
 
-// "이 서비스는 이렇게 판단합니다" (2026-11-13). 화면 문장을 이 파일 한 곳에 모음 → 화면을 다시 만들 때도 그대로 씀
+// "이용 안내" (2026-11-13 판단 방법 창 → 11/18 이용약관처럼 따로 둔 안내 페이지: 화면 곳곳의 면책 문구를 여기 한 곳으로).
+// 여는 곳: 머리의 로그인 옆 '이용 안내', 왼쪽 메뉴 다크 모드 버튼 옆. 화면 문장을 이 파일 한 곳에 모음 → 화면을 다시 만들 때도 그대로 씀
 // 숫자는 근거가 있는 것만, 근거 위치를 주석으로. 숫자를 다시 재면 여기와 ai/docs/결정사항.md 를 같이 고칠 것
 
 // ai/docs/결정사항.md "알려진 한계"(정답지 v2.1 개발용 99건, 11/06), ai/eval/regress.py 머리말(감성 3번 범위),
@@ -35,11 +36,20 @@ export function Methodology({ onClose, lastCollected, staleMin }) {
   return (
     <Modal
       titleId="method-title"
-      title="이 서비스는 이렇게 판단합니다"
-      closeLabel="판단 방법 닫기"
+      title="이용 안내"
+      closeLabel="이용 안내 닫기"
       onClose={onClose}
       className="modal-wide method-card"
     >
+      <section>
+        <h4>이용 전에 꼭 읽어 주세요</h4>
+        <ul>
+          <li>이 서비스의 AI 요약·기사 내용 판단·종목 연결은 참고용 정보이며 투자 권유나 종목 추천이 아닙니다.</li>
+          <li>주가가 오르거나 내릴지는 예측하지 않습니다. 최종 판단과 책임은 투자자에게 있습니다.</li>
+          <li>요약과 판단은 AI가 만들어 빠지거나 틀릴 수 있습니다. 원문 기사와 공시를 꼭 확인해 주세요.</li>
+        </ul>
+      </section>
+
       <section>
         <h4>무엇을 하나요</h4>
         <p>

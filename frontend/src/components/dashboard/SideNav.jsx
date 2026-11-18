@@ -2,7 +2,7 @@
 import { NAV_ITEMS } from './constants';
 import { Icon } from './Icon';
 
-export function SideNav({ activeNav, onSwitch, collapsed, onToggleCollapse, isDarkMode, onToggleTheme, lastUpdated }) {
+export function SideNav({ activeNav, onSwitch, collapsed, onToggleCollapse, isDarkMode, onToggleTheme, lastUpdated, onShowGuide }) {
   const themeLabel = isDarkMode ? '라이트 모드로 전환' : '다크 모드로 전환';
   return (
     <nav className={`left-nav-menu ${collapsed ? 'collapsed' : 'expanded'}`} aria-label="메인 장소 네비게이션">
@@ -55,6 +55,11 @@ export function SideNav({ activeNav, onSwitch, collapsed, onToggleCollapse, isDa
           <Icon name={isDarkMode ? 'sun' : 'moon'} className="theme-toggle-icon" />
           {!collapsed && <span className="theme-toggle-text">{isDarkMode ? '라이트 모드' : '다크 모드'}</span>}
         </button>
+        {!collapsed && (
+          <button type="button" className="guide-link nav-guide-link" onClick={onShowGuide}>
+            이용 안내 · 판단 방법
+          </button>
+        )}
         {!collapsed && (
           <div className="nav-update-time num" title="최근 시세·뉴스 동기화 시각">
             갱신 {lastUpdated}

@@ -98,3 +98,15 @@ export function Pagination({ currentPage, totalPages, totalItems, onPageChange }
     </nav>
   );
 }
+
+// 마지막 쪽에서 서버의 다음 100건 받기 (홈·종목·관심 종목, 11/18). more = { has, loading, onLoad }
+export function LoadMoreButton({ more, atLastPage }) {
+  if (!more?.has || !atLastPage) return null;
+  return (
+    <div className="load-more-row">
+      <button type="button" className="more-link2" onClick={more.onLoad} disabled={more.loading}>
+        {more.loading ? '받는 중…' : '이전 글 100건 더 받기'}
+      </button>
+    </div>
+  );
+}

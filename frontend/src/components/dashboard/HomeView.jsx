@@ -4,7 +4,7 @@ import { SENTIMENT_NONE_LABEL } from '../../api/adapters';
 import { ARTICLE_PERIODS, CHANNEL_FILTERS, ARTICLE_PAGE_SIZE } from './constants';
 import { sentimentChips } from './utils';
 import { QuotePrice, QuoteRate, AiNote } from './Badges';
-import { Pagination } from './Pagination';
+import { Pagination, LoadMoreButton } from './Pagination';
 import { ArticleList } from './ArticleList';
 import { ArticleDetail } from './ArticleDetail';
 import { Icon } from './Icon';
@@ -118,11 +118,6 @@ export function HomeView(props) {
 
       <div className="split-layout">
         <div className="content-card" ref={homeFeedRef}>
-          {/* [V7] A5: 목록 카드 상단에 얇은 한 줄 N-05 안내 배너 유지 (문구 축소/삭제 금지) */}
-          <div className="llm-notice feed-top-banner">
-            AI 요약·기사 내용 판단은 투자 권유나 주가 예측이 아니며 틀릴 수 있습니다. 원문과 공시를 꼭 확인해 주세요.
-          </div>
-
           <div className="card-header">
             <div className="card-title">
               오늘의 뉴스·공시{' '}
@@ -319,13 +314,10 @@ export function HomeView(props) {
                 totalItems={filteredHomeArticles.length}
                 onPageChange={handleHomePageChange}
               />
-              {homeHasMore && homePage >= homeTotalPages && !feedLocalQuery && (
-                <div className="load-more-row">
-                  <button type="button" className="more-link2" onClick={loadMoreHome} disabled={homeLoadingMore}>
-                    {homeLoadingMore ? '받는 중…' : '이전 글 100건 더 받기'}
-                  </button>
-                </div>
-              )}
+              <LoadMoreButton
+                more={{ has: homeHasMore && !feedLocalQuery, loading: homeLoadingMore, onLoad: loadMoreHome }}
+                atLastPage={homePage >= homeTotalPages}
+              />
             </>
           )}
         </div>

@@ -91,4 +91,19 @@ class LoginAttemptLimiterTest {
         fail(2, "user1", "1.1.1.1");
         assertThat(limiter.isLocked("USER1", "1.1.1.1")).isTrue();
     }
+
+    @Test
+    void 동시에_들어온_시도는_틀린_수와_합쳐_다섯_번까지만_검사한다() {
+        // 11/18: 확인 뒤 검사라 동시 요청은 모두 BCrypt 를 돌았음
+        fail(2, "user1", "1.1.1.1");
+        int started = 0;
+        for (int i = 0; i < 10; i++) {
+            if (limiter.tryStart("user1", "1.1.1.1")) {
+                started++;
+            }
+        }
+        assertThat(started).isEqualTo(3);
+        limiter.release("user1", "1.1.1.1");
+        assertThat(limiter.tryStart("user1", "1.1.1.1")).as("하나 끝나면 다시 하나").isTrue();
+    }
 }

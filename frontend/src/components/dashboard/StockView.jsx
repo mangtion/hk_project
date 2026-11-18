@@ -4,7 +4,7 @@ import { STOCK_TABS, TREND_PERIODS, ARTICLE_PERIODS, COMMENT_TAGS, ARTICLE_PAGE_
 import { sentimentChips, formatDateTime, parseComment, safeUrl } from './utils';
 import { QuotePrice, QuoteRate, AiNote, SentimentBar, TopSentimentBadge, TITLE_ONLY_TIP } from './Badges';
 import { MentionTrendChart } from './MentionTrendChart';
-import { Pagination } from './Pagination';
+import { Pagination, LoadMoreButton } from './Pagination';
 import { ArticleList } from './ArticleList';
 import { StockComments } from './StockComments';
 import { ArticleDetail } from './ArticleDetail';
@@ -64,6 +64,7 @@ export function StockView(props) {
     stockListQuery,
     stockListSort,
     stockNewsPage,
+    stockMore,
     stockTab,
     stockViewMode,
     summariesByStock,
@@ -222,8 +223,11 @@ export function StockView(props) {
     );
   }
 
-  const activeStockArticle =
-    stockFeedArticles.find((a) => a.id === selectedArticleId) || stockFeedArticles[0] || null;
+  // 고른 글이 이 종목의 최근 100건 밖이면(검색에서 연 예전 글) 상세 API 로 받은 그 글을 씀.
+  // 11/18: 예전엔 목록 첫 글(엉뚱한 최신 기사)로 바뀌었음. 고른 글이 없을 때만 첫 글
+  const activeStockArticle = selectedArticleId
+    ? stockFeedArticles.find((a) => a.id === selectedArticleId) || articleDetails[selectedArticleId] || null
+    : stockFeedArticles[0] || null;
   // 상세는 연결 이유·근거 문장이 있는 상세 API 응답을 먼저 씀 (목록 응답에는 없음)
   const activeStockArticleDetail = activeStockArticle
     ? articleDetails[activeStockArticle.id] || activeStockArticle
@@ -625,6 +629,7 @@ export function StockView(props) {
                 totalItems={stockFeedArticles.length}
                 onPageChange={handleStockNewsPageChange}
               />
+              <LoadMoreButton more={stockMore} atLastPage={stockNewsPage >= Math.ceil(stockFeedArticles.length / ARTICLE_PAGE_SIZE)} />
             </div>
 
             <aside className="panel sticky-detail-panel" aria-label="종목 기사 상세 패널">
@@ -668,7 +673,28 @@ export function StockView(props) {
                 </button>
               </div>
             ) : (
-              <MentionTrendChart series={trendSeries} plotHeight={250} />
+              <>
+                <MentionTrendChart series={trendSeries} plotHeight={250} />
+                {/* 시점별 수치표 (11/18: '상세 수치표' 버튼이 같은 그래프만 크게 보여 줬음). 최근 시점부터 */}
+                <table className="stock-table compact-table mention-table">
+                  <thead>
+                    <tr>
+                      <th>시점</th>
+                      <th className="num-col">뉴스·공시</th>
+                      {trendSeries.some((pt) => pt.sns > 0) && <th className="num-col">SNS</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...trendSeries].reverse().map((pt) => (
+                      <tr key={pt.label}>
+                        <td className="num">{pt.label}</td>
+                        <td className="num-col num">{pt.news}건</td>
+                        {trendSeries.some((p2) => p2.sns > 0) && <td className="num-col num">{pt.sns}건</td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
             )}
           </div>
         </>
