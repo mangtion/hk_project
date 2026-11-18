@@ -2,6 +2,8 @@
 const PATHS = {
   close: <path d="M6 6l12 12M18 6L6 18" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  news: <path d="M5 4h11v16H6a2 2 0 01-2-2V5a1 1 0 011-1zM16 8h3v10a2 2 0 01-2 2h-1M8 8h5M8 12h5M8 16h3" />,
+  chart: <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" />,
   star: <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />,
   sun: (
     <>

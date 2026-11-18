@@ -187,7 +187,7 @@ export function ArticleDetail({
           </div>
         )}
         <div className="sub-title">
-          연결 종목과 근거 (주인공 {mainRelated.length}
+          연결 종목과 근거 (중심 {mainRelated.length}
           {mentionedRelated.length > 0 && ` · 함께 언급 ${mentionedRelated.length}`})
         </div>
         {sortedRelatedStocks.length === 0 ? (

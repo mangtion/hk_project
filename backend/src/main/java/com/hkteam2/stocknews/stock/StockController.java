@@ -1,5 +1,7 @@
 package com.hkteam2.stocknews.stock;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -9,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.hkteam2.stocknews.common.ListResponse;
 import com.hkteam2.stocknews.common.PageQuery;
+import com.hkteam2.stocknews.common.security.CurrentUser;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -66,11 +69,12 @@ public class StockController {
     @Operation(summary = "종목 종합 요약 다시 생성 (로그인 필요)",
             description = "AI 서버가 오늘 기사로 요약을 새로 만들어 저장하고, 다시 읽은 요약·감성 비율을 돌려줌 (최대 30초)."
                     + " 같은 종목은 10분에 한 번만 새로 만들고 그 안에는 regenerated=false 로 저장된 요약."
+                    + " 한 사람이 10분에 5번 넘게 부르면 429 AI_BUSY."
                     + " 401 로그인 필요, 404 없는 종목, 503 AI_UNAVAILABLE·AI_NOT_CONFIGURED, 429 AI_BUSY")
     @PostMapping("/{stockCode}/summary")
-    public SummaryRegenerateResponse regenerateSummary(
+    public SummaryRegenerateResponse regenerateSummary(@AuthenticationPrincipal Jwt jwt,
             @Parameter(description = "종목코드 6자리", example = "005930") @PathVariable String stockCode) {
-        return stockService.regenerateSummary(stockCode);
+        return stockService.regenerateSummary(CurrentUser.id(jwt), stockCode);
     }
 
     @Operation(summary = "종목 언급량 추이 (그래프)",

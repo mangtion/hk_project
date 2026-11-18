@@ -247,9 +247,9 @@ export function WatchlistView(props) {
                     type="button"
                     className={`more-link2 seg-btn ${articleSort === 'main' ? 'active' : ''}`}
                     onClick={() => setArticleSort('main')}
-                    title="관심 종목이 주인공인 글을 먼저 보여 줍니다"
+                    title="관심 종목이 중심인 글을 먼저 보여 줍니다"
                   >
-                    주인공 먼저
+                    중심 종목 먼저
                   </button>
                 </div>
               </div>
@@ -301,7 +301,7 @@ export function WatchlistView(props) {
                       setWatchlistArticlesPage(1);
                     }}
                   >
-                    관심 종목이 주인공인 글만
+                    관심 종목이 중심인 글만
                   </button>
                 </div>
 

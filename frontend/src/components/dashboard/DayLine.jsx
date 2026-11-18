@@ -93,7 +93,9 @@ export function DayLine({ articles, session, onSession, now = new Date() }) {
         ))}
       </div>
       <div className="day-line-caption">
-        {today.length > 0 ? `오늘 글 ${today.length}건 · 역이 클수록 글이 많은 시간대` : '오늘 나온 글이 아직 없습니다'}
+        {today.length > 0
+          ? `오늘 글 ${today.length}건 · 원이 클수록 글이 많은 시간대 · 구간 이름을 누르면 그 시간대 글만 봅니다`
+          : '오늘 나온 글이 아직 없습니다'}
         {session && (
           <button type="button" className="day-clear" onClick={() => onSession(null)}>
             시간대 거르기 풀기

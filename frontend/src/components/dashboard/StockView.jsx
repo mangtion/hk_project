@@ -388,6 +388,10 @@ export function StockView(props) {
           <StockPriceChart
             stockCode={selectedStockCode}
             stockName={selectedStock?.name || selectedStockCode}
+            onOpenArticle={(id) => {
+              setStockTab('news');
+              setSelectedArticleId(id);
+            }}
           />
 
           <div className="dashboard-grid">
@@ -511,9 +515,9 @@ export function StockView(props) {
                       type="button"
                       className={`more-link2 seg-btn ${articleSort === 'main' ? 'active' : ''}`}
                       onClick={() => setArticleSort('main')}
-                      title="이 종목이 주인공인 글을 먼저 보여 줍니다"
+                      title="이 종목이 중심인 글을 먼저 보여 줍니다"
                     >
-                      주인공 먼저
+                      중심 종목 먼저
                     </button>
                   </div>
                 </div>
@@ -565,7 +569,7 @@ export function StockView(props) {
                         setStockNewsPage(1);
                       }}
                     >
-                      {selectedStock.name}이(가) 주인공인 글만
+                      {selectedStock.name}이(가) 중심인 글만
                     </button>
                   </div>
 

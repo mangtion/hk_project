@@ -139,7 +139,7 @@ export function RoleBadge({ role }) {
   if (role !== 'MAIN' && role !== 'MENTIONED') return null;
   return (
     <span className={`role-badge ${role === 'MAIN' ? 'main' : 'mentioned'}`}>
-      {role === 'MAIN' ? '주인공' : '함께 언급'}
+      {role === 'MAIN' ? '중심' : '함께 언급'}
     </span>
   );
 }

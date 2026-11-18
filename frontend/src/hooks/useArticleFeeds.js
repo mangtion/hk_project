@@ -56,6 +56,7 @@ export function useFeedPages(filters, selectedStockCode, stockTab, watchCount) {
 }
 
 // 거르기 전 목록에서 감성 칩 숫자, 고른 감성으로 거른 뒤 정렬
+const HOME_PAGE_SIZE = 100; // API 한 번에 받을 수 있는 최대
 const notSns = (art) => art.sourceType !== 'SNS'; // SNS 글은 1차 화면에서 뺌(#93)
 const inPeriod = (period) => (art) => period === 'ALL' || art.daysAgo <= Number(period);
 
@@ -92,6 +93,12 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
   const reloadFeeds = useCallback(() => setArticlesTick((t) => t + 1), []);
   // 홈 글 목록은 홈 것만 따로 (공용 목록을 쓰면 종목 화면을 보고 온 뒤 홈 건수·순서가 바뀜, 2026-11-11)
   const [homeArticles, setHomeArticles] = useState([]);
+  // 홈 "이전 글 더 받기": 다음에 받을 쪽 번호 (마지막 쪽이 꽉 찼을 때만, 아니면 null). 예전엔 300건 넘는 글은 볼 길이 없었음 (11/18)
+  const [homeNextPage, setHomeNextPage] = useState(null);
+  const [homeLoadingMore, setHomeLoadingMore] = useState(false);
+  // 종목·관심 종목 화면도 자기 목록을 따로 (11/18: 예전엔 공용 목록에서 걸러서 홈·감성 칩으로 받은 글이 섞여 건수가 흔들렸음)
+  const [stockArticles, setStockArticles] = useState([]);
+  const [watchArticles, setWatchArticles] = useState([]);
   // 홈 검색어의 서버 검색 결과 { q, articles } (받아 둔 최근 글 밖의 글도 찾게). 검색어가 없으면 null
   const [homeHits, setHomeHits] = useState(null);
   // 화면별 글 목록 조회 실패 { home, stock, watchlist } → 빈 목록 대신 "불러오지 못했습니다 · 다시 시도"
@@ -133,11 +140,12 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
           { source: 'NEWS', page, size, sentiment: sentimentParam, channel: homeChannel, period: periodParam },
           { signal: controller.signal }
         ),
-      { maxPages: channelParam ? 1 : 3 }
+      { size: HOME_PAGE_SIZE, maxPages: channelParam ? 1 : 3 }
     )
       .then((items) => {
         const articles = items.map(toUiArticle);
         setHomeArticles(articles);
+        setHomeNextPage(items.length > 0 && items.length % HOME_PAGE_SIZE === 0 ? items.length / HOME_PAGE_SIZE + 1 : null);
         mergeArticles(articles);
         markFeed('home', false);
       })
@@ -152,6 +160,28 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
       });
     return () => controller.abort();
   }, [articlesTick, sentimentParam, channelParam, periodParam, mergeArticles, markFeed]);
+
+  const loadMoreHome = useCallback(() => {
+    if (!homeNextPage || homeLoadingMore) return;
+    setHomeLoadingMore(true);
+    articleApi
+      .list({ source: 'NEWS', page: homeNextPage, size: HOME_PAGE_SIZE, sentiment: sentimentParam, channel: homeChannel, period: periodParam })
+      .then((res) => {
+        const got = res.items || [];
+        const articles = got.map(toUiArticle);
+        setHomeArticles((prev) => {
+          const have = new Set(prev.map((a) => a.id));
+          return [...prev, ...articles.filter((a) => !have.has(a.id))];
+        });
+        mergeArticles(articles);
+        setHomeNextPage(got.length === HOME_PAGE_SIZE ? homeNextPage + 1 : null);
+      })
+      .catch((err) => {
+        console.error('이전 글 더 받기 실패:', err);
+        markFeed('home', true);
+      })
+      .finally(() => setHomeLoadingMore(false));
+  }, [homeNextPage, homeLoadingMore, sentimentParam, homeChannel, periodParam, mergeArticles, markFeed]);
 
   // 홈 검색: 글자 칠 때마다 부르지 않게 0.3초 기다렸다가 서버에서 찾음 (제목·요약·키워드). 서버 검색어는 50자까지
   const homeQuery = feedLocalQuery.trim().slice(0, 50);
@@ -195,7 +225,7 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
     receive('stock', controller.signal, (signal) =>
       articleApi
         .list({ stockCode: selectedStockCode, source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam, period: periodParam }, { signal })
-        .then((res) => res.items || []));
+        .then((res) => res.items || []), setStockArticles);
     return () => controller.abort();
   }, [stockNewsOpen, selectedStockCode, sentimentParam, periodParam, articlesTick, receive]);
 
@@ -207,7 +237,7 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
     receive('watchlist', controller.signal, (signal) =>
       watchlistApi
         .articles({ source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam, channel: channelParam, period: periodParam }, { signal })
-        .then((res) => res.items || []));
+        .then((res) => res.items || []), setWatchArticles);
     return () => controller.abort();
   }, [watchOpen, watchlistCodes, sentimentParam, channelParam, periodParam, articlesTick, receive]);
 
@@ -246,12 +276,12 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
   // ---- 종목: "이 종목이 주인공인 글만", 정렬은 최신순 / 주인공 먼저 ----
   const stockBaseArticles = useMemo(
     () =>
-      allArticles
+      stockArticles
         .filter(notSns)
         .filter((art) => art.relatedStocks.some((r) => r.code === selectedStockCode))
         .filter(inPeriod(articlePeriod))
         .filter((art) => !onlyMainRole || isMainFor(art, [selectedStockCode])),
-    [allArticles, selectedStockCode, articlePeriod, onlyMainRole]
+    [stockArticles, selectedStockCode, articlePeriod, onlyMainRole]
   );
   const stockFeedArticles = useMemo(
     () => sortArticles(stockBaseArticles.filter((art) => matchesSentiment(art, sentimentFilter)), articleSort, [selectedStockCode]),
@@ -261,16 +291,16 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
   const stockSentimentCounts = useStickyCounts(stockCounts, sentimentFilter,
     ['stock', selectedStockCode, articlePeriod, onlyMainRole].join('|'));
 
-  // ---- 관심 종목: "관심 종목이 주인공인 글만" (공용 목록에서 거름) ----
+  // ---- 관심 종목: "관심 종목이 주인공인 글만" ----
   const watchlistBaseArticles = useMemo(
     () =>
-      allArticles
+      watchArticles
         .filter(notSns)
         .filter((art) => art.relatedStocks.some((r) => watchlistCodes.includes(r.code)))
         .filter((art) => matchesChannel(art, channelFilter))
         .filter(inPeriod(articlePeriod))
         .filter((art) => !onlyMainRole || isMainFor(art, watchlistCodes)),
-    [allArticles, watchlistCodes, channelFilter, articlePeriod, onlyMainRole]
+    [watchArticles, watchlistCodes, channelFilter, articlePeriod, onlyMainRole]
   );
   const watchlistFeedArticles = useMemo(
     () => sortArticles(watchlistBaseArticles.filter((art) => matchesSentiment(art, sentimentFilter)), articleSort, watchlistCodes),
@@ -283,6 +313,7 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
   return {
     allArticles, feedBooted, feedErrors, reloadFeeds,
     homeHitIds, homeSearchPending, homeFeedArticles, homeSentimentCounts,
+    homeHasMore: Boolean(homeNextPage), homeLoadingMore, loadMoreHome,
     stockFeedArticles, stockSentimentCounts,
     watchlistFeedArticles, watchSentimentCounts,
   };

@@ -1,8 +1,12 @@
-// V7 대시보드에서 나눈 파일 (2026-11-11). 동작은 나누기 전과 같음
+// 종목 주가 캔들 차트 (2026-11-17: 종가 선 → 봉). 오르면 빨강, 내리면 파랑 (DESIGN.md: 빨강·파랑은 주가 등락에만)
+// 11/18: 하루 ±5% 넘게 움직인 날(/big-moves)에 ▲▼ 표시 + 그날 연결된 글 → "주가가 움직인 날 ↔ 그날 뉴스"를 차트에서 바로
 import { useState, useMemo, useEffect } from 'react';
 import { quoteApi } from '../../api';
+import { useApi } from '../../hooks/useApi';
 
-export function StockPriceChart({ stockCode, stockName }) {
+const BIG_MOVE_THRESHOLD = 5;
+
+export function StockPriceChart({ stockCode, stockName, onOpenArticle }) {
   const [period, setPeriod] = useState('3m');
   const [unit, setUnit] = useState('day');
   const [candles, setCandles] = useState([]);
@@ -75,6 +79,25 @@ export function StockPriceChart({ stockCode, stockName }) {
     return candles.filter((item) => new Date(item.time) >= cutoff);
   }, [candles, period]);
 
+  // 급등·급락일 (일봉 기준이라 일봉일 때만 봉 위에 표시). 날짜 → 그날
+  const bigMoves = useApi(
+    (signal) => quoteApi.bigMoves(stockCode, { threshold: BIG_MOVE_THRESHOLD }, { signal }),
+    [stockCode],
+    { enabled: Boolean(stockCode) }
+  );
+  // 종목을 바꾼 직후 받기 전에는 앞 종목 답이 남아 있으므로 종목코드를 맞춰 봄
+  const moveItems = bigMoves.data?.stockCode === stockCode ? bigMoves.data.items || [] : [];
+  const moveByDate = useMemo(
+    () => new Map(moveItems.map((m) => [String(m.date).slice(0, 10), m])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bigMoves.data, stockCode]
+  );
+  const [pickedMove, setPickedMove] = useState(null);
+  useEffect(() => setPickedMove(null), [stockCode]);
+  const visibleMoves = unit === 'day'
+    ? visibleData.map((d, i) => ({ i, move: moveByDate.get(String(d.time).slice(0, 10)) })).filter((x) => x.move)
+    : [];
+
   const width = 800;
   const height = 310;
   const left = 75;
@@ -84,20 +107,18 @@ export function StockPriceChart({ stockCode, stockName }) {
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
 
-  const prices = visibleData.map((d) => Number(d.close));
-  const minPrice = prices.length ? Math.min(...prices) : 0;
-  const maxPrice = prices.length ? Math.max(...prices) : 0;
+  // 세로 범위는 고가·저가까지 (종가만 보면 꼬리가 판 밖으로 나감)
+  const minPrice = visibleData.length ? Math.min(...visibleData.map((d) => Number(d.low))) : 0;
+  const maxPrice = visibleData.length ? Math.max(...visibleData.map((d) => Number(d.high))) : 0;
   const range = Math.max(maxPrice - minPrice, 1);
 
-  const xAt = (i) =>
-    left + (i / Math.max(visibleData.length - 1, 1)) * plotWidth;
+  // 봉 하나가 차지하는 칸. 봉 몸통은 칸의 60%, 최소 1px
+  const slot = plotWidth / Math.max(visibleData.length, 1);
+  const bodyWidth = Math.max(1, slot * 0.6);
+  const xAt = (i) => left + slot * (i + 0.5);
 
   const yAt = (price) =>
     top + (1 - (Number(price) - minPrice) / range) * plotHeight;
-
-  const points = visibleData
-    .map((d, i) => `${xAt(i)},${yAt(d.close)}`)
-    .join(' ');
 
   const selected =
     hoveredIndex != null ? visibleData[hoveredIndex] : null;
@@ -220,14 +241,19 @@ export function StockPriceChart({ stockCode, stockName }) {
               );
             })}
 
-            <polyline
-              points={points}
-              fill="none"
-              stroke="var(--ink)"
-              strokeWidth="2.5"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
+            {visibleData.map((d, i) => {
+              const open = Number(d.open);
+              const close = Number(d.close);
+              const color = close > open ? 'var(--up-color)' : close < open ? 'var(--down-color)' : 'var(--text-muted)';
+              const bodyTop = yAt(Math.max(open, close));
+              const bodyHeight = Math.max(1, yAt(Math.min(open, close)) - bodyTop);
+              return (
+                <g key={d.time}>
+                  <line x1={xAt(i)} x2={xAt(i)} y1={yAt(d.high)} y2={yAt(d.low)} stroke={color} strokeWidth="1" />
+                  <rect x={xAt(i) - bodyWidth / 2} y={bodyTop} width={bodyWidth} height={bodyHeight} fill={color} />
+                </g>
+              );
+            })}
 
             <rect
               x={left}
@@ -247,13 +273,42 @@ export function StockPriceChart({ stockCode, stockName }) {
                   Math.min(1, (relativeX - left) / plotWidth)
                 );
 
-                const index = Math.round(
-                  ratio * (visibleData.length - 1)
+                const index = Math.min(
+                  visibleData.length - 1,
+                  Math.floor(ratio * visibleData.length)
                 );
 
                 setHoveredIndex(index);
               }}
             />
+
+            {visibleMoves.map(({ i, move }) => {
+              const up = move.direction === 'UP';
+              const d = visibleData[i];
+              const base = up ? yAt(d.high) - 4 : yAt(d.low) + 4; // 오름은 봉 위 ▲, 내림은 봉 아래 ▼
+              const x = xAt(i);
+              const label = `${String(move.date).slice(0, 10)} ${up ? '급등' : '급락'} ${Number(move.changeRate).toFixed(2)}% · 그날 글 ${move.articleCount}건`;
+              return (
+                <path
+                  key={`m-${move.date}`}
+                  className="big-move-mark"
+                  d={up ? `M${x} ${base - 8} l5 8 h-10 z` : `M${x} ${base + 8} l5 -8 h-10 z`}
+                  fill={up ? 'var(--up-color)' : 'var(--down-color)'}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${label}. 그날 글 보기`}
+                  onClick={() => setPickedMove(move)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setPickedMove(move);
+                    }
+                  }}
+                >
+                  <title>{label}</title>
+                </path>
+              );
+            })}
 
             {selected && (
               <g>
@@ -264,29 +319,24 @@ export function StockPriceChart({ stockCode, stockName }) {
                   y2={top + plotHeight}
                   stroke="var(--text-muted)"
                   strokeDasharray="4 4"
+                  pointerEvents="none"
                 />
-                <circle
-                  cx={xAt(hoveredIndex)}
-                  cy={yAt(selected.close)}
-                  r="5"
+                <rect
+                  x={xAt(hoveredIndex) - slot / 2}
+                  y={top}
+                  width={slot}
+                  height={plotHeight}
                   fill="var(--sel-color)"
-                  stroke="var(--ink)"
-                  strokeWidth="2"
+                  opacity="0.18"
+                  pointerEvents="none"
                 />
               </g>
             )}
           </svg>
 
-          <div style={{ padding: '8px 20px 20px' }}>
+          <div className="chart-info">
             {selected ? (
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: 14,
-                  fontSize: 13,
-                }}
-              >
+              <div className="chart-ohlc num">
                 <strong>{String(selected.time).slice(0, 10)}</strong>
                 <span>시가 {fmt(selected.open)}원</span>
                 <span>고가 {fmt(selected.high)}원</span>
@@ -295,15 +345,41 @@ export function StockPriceChart({ stockCode, stockName }) {
                 <span>거래량 {fmt(selected.volume)}주</span>
               </div>
             ) : (
-              <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-                그래프에 마우스를 올리면 날짜별 상세 시세가 표시됩니다.
-              </span>
+              <span className="chart-hint">봉에 마우스를 올리면 그날 시가·고가·저가·종가가 표시됩니다.</span>
             )}
-            <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 8 }}>
+            {pickedMove && (
+              <div className="big-move-panel">
+                <div className="big-move-head">
+                  <strong className={pickedMove.direction === 'UP' ? 'up' : 'down'}>
+                    {String(pickedMove.date).slice(0, 10)} {pickedMove.direction === 'UP' ? '급등' : '급락'}{' '}
+                    <span className="num">{Number(pickedMove.changeRate) > 0 ? '+' : ''}{Number(pickedMove.changeRate).toFixed(2)}%</span>
+                  </strong>
+                  <span className="stock-meta num">그날 연결된 글 {pickedMove.articleCount}건</span>
+                  <button type="button" className="more-link2" onClick={() => setPickedMove(null)} aria-label="급등락일 글 닫기">닫기</button>
+                </div>
+                {pickedMove.articles.length === 0 ? (
+                  <p className="stock-meta">그날 이 종목과 연결된 뉴스·공시가 없습니다. 시장 전체 흐름일 수 있습니다.</p>
+                ) : (
+                  <ul className="big-move-articles">
+                    {pickedMove.articles.map((a) => (
+                      <li key={a.articleId}>
+                        <button type="button" className="big-move-article" onClick={() => onOpenArticle?.(String(a.articleId))}>
+                          {a.title}
+                        </button>
+                        <span className="stock-meta">{a.press}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="stock-meta">같은 날 나온 글일 뿐, 주가가 움직인 이유라고 단정할 수 없습니다.</p>
+              </div>
+            )}
+            <div className="chart-range num">
               조회된 {unit === 'day' ? '일봉' : unit === 'week' ? '주봉' : '월봉'}
               {' '}데이터 기준 · {visibleData.length}개 봉
               {' '}· {String(visibleData[0].time).slice(0, 10)}
               {' '}~ {String(visibleData[visibleData.length - 1].time).slice(0, 10)}
+              {unit === 'day' && moveByDate.size > 0 && ` · ▲▼ = 하루 ±${bigMoves.data?.threshold ?? BIG_MOVE_THRESHOLD}% 넘게 움직인 날 (눌러서 그날 글 보기)`}
             </div>
           </div>
         </>

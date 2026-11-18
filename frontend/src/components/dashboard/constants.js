@@ -2,9 +2,9 @@
 
 // 1계층: 왼쪽 사이드바 네비게이션 메뉴 (장소 이동 전용)
 export const NAV_ITEMS = [
-  { key: 'home', icon: '1', label: '오늘의 소식', title: '오늘의 뉴스·공시' },
-  { key: 'stock', icon: '2', label: '종목', title: '종목 찾기와 종목 상세' },
-  { key: 'watchlist', icon: '3', label: '관심 종목', title: '내 관심 종목 뉴스·공시' },
+  { key: 'home', icon: 'news', label: '오늘의 소식', title: '오늘의 뉴스·공시' },
+  { key: 'stock', icon: 'chart', label: '종목', title: '종목 찾기와 종목 상세' },
+  { key: 'watchlist', icon: 'star', label: '관심 종목', title: '내 관심 종목 뉴스·공시' },
 ];
 
 // 2계층: 개별 종목 상세 내부 가로 탭 (.stock-tabs)

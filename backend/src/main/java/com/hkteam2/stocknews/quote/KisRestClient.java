@@ -40,6 +40,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public class KisRestClient {
 
     private static final String BASE_PATH = "/uapi/domestic-stock/v1/quotations";
+    private static final String RANKING_PATH = "/uapi/domestic-stock/v1/ranking";
     private static final String RATE_LIMIT = "EGW00201";
     private static final int MAX_ATTEMPTS = 3;
     /** 연결 실패는 1번만 다시 (일시 끊김 대비). 응답이 느린 경우는 다시 안 함 → get() 설명 */
@@ -87,6 +88,15 @@ public class KisRestClient {
                     @JsonProperty("stck_clpr") String close, @JsonProperty("acml_vol") String volume) {
     }
 
+    record MarketCapResponse(@JsonProperty("rt_cd") String rtCd, @JsonProperty("msg_cd") String msgCd,
+                             @JsonProperty("msg1") String msg1, @JsonProperty("output") List<MarketCapRow> rows) {
+    }
+
+    record MarketCapRow(@JsonProperty("mksc_shrn_iscd") String code, @JsonProperty("hts_kor_isnm") String name,
+                        @JsonProperty("stck_prpr") String price, @JsonProperty("prdy_vrss_sign") String changeSign,
+                        @JsonProperty("prdy_ctrt") String changeRate, @JsonProperty("stck_avls") String marketCap) {
+    }
+
     record CcnlResponse(@JsonProperty("rt_cd") String rtCd, @JsonProperty("msg_cd") String msgCd,
                         @JsonProperty("msg1") String msg1, @JsonProperty("output") List<CcnlRow> rows) {
     }
@@ -113,6 +123,30 @@ public class KisRestClient {
         PriceOutput o = res.output();
         return new KisPrice(stockCode, toLong(o.price()), toLong(o.changeAmount()), o.changeSign(),
                 toDecimal(o.changeRate()), toLong(o.accVolume()), toLong(o.open()), toLong(o.high()), toLong(o.low()));
+    }
+
+    /**
+     * 시가총액 상위 (보통주만, 코스피+코스닥 전체). 한 번 부른 쪽만 씀 (다음 쪽 tr_cont 는 안 받음)
+     * 인자 값은 KIS 공식 예제 examples_llm/domestic_stock/market_cap 기준 (2026-11-17 확인)
+     */
+    public List<KisMarketCap> inquireMarketCapRank() {
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("fid_input_price_2", "");
+        p.put("fid_cond_mrkt_div_code", "J");
+        p.put("fid_cond_scr_div_code", "20174");
+        p.put("fid_div_cls_code", "1");   // 1 보통주 (우선주가 같은 회사로 두 칸 차지하지 않게)
+        p.put("fid_input_iscd", "0000");   // 0000 전체
+        p.put("fid_trgt_cls_code", "0");
+        p.put("fid_trgt_exls_cls_code", "0");
+        p.put("fid_input_price_1", "");
+        p.put("fid_vol_cnt", "");
+        MarketCapResponse res = getAt(RANKING_PATH + "/market-cap", "FHPST01740000", p, MarketCapResponse.class);
+        check(res == null ? null : res.rtCd(), res == null ? null : res.msgCd(), res == null ? null : res.msg1());
+        return nullToEmpty(res.rows()).stream()
+                .filter(r -> r.code() != null && !r.code().isBlank())
+                .map(r -> new KisMarketCap(r.code().strip(), r.name() == null ? "" : r.name().strip(), toLong(r.price()),
+                        r.changeSign(), toDecimal(r.changeRate()), toLong(r.marketCap())))
+                .toList();
     }
 
     /**
@@ -189,7 +223,11 @@ public class KisRestClient {
      *   뒤에 선 다른 종목 요청까지 밀림 (전에는 최악 약 32초 → 지금 약 16초 이하)
      */
     private <T> T get(String path, String trId, Map<String, String> params, Class<T> type) {
-        UriComponentsBuilder uri = UriComponentsBuilder.fromUriString(props.baseUrl() + BASE_PATH + path);
+        return getAt(BASE_PATH + path, trId, params, type);
+    }
+
+    private <T> T getAt(String fullPath, String trId, Map<String, String> params, Class<T> type) {
+        UriComponentsBuilder uri = UriComponentsBuilder.fromUriString(props.baseUrl() + fullPath);
         params.forEach(uri::queryParam);
         int networkRetries = 0;
         for (int attempt = 1; ; attempt++) {

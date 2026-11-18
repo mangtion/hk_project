@@ -9,6 +9,7 @@ import { ArticleList } from './ArticleList';
 import { ArticleDetail } from './ArticleDetail';
 import { Icon } from './Icon';
 import { DayLine } from './DayLine';
+import { MarketMap } from './MarketMap';
 import { IssueMap } from './IssueMap';
 import { useState } from 'react';
 
@@ -27,13 +28,16 @@ export function HomeView(props) {
     handleWatchAddSubmit,
     homeFeedArticles,
     homeSentimentCounts,
+    homeHasMore,
+    homeLoadingMore,
+    loadMoreHome,
     homeFeedRef,
     homeHitIds,
     homeSearchPending,
     homePage,
     homeRankedStocks,
-    issueDay,
     issueItems,
+    issueDay,
     homeRankFilter,
     isFilterExpanded,
     navigateToStockDetail,
@@ -107,7 +111,10 @@ export function HomeView(props) {
   return (
     <div className="wrapper">
       {/* [V7] A1: 상단 별도 필터 바를 제거하고 목록 카드 안으로 통합 */}
-      <IssueMap items={issueItems} day={issueDay} onSelect={(code) => navigateToStockDetail(code, 'summary')} />
+      <MarketMap
+        onSelect={(code) => navigateToStockDetail(code, 'summary')}
+        fallback={<IssueMap items={issueItems} day={issueDay} onSelect={(code) => navigateToStockDetail(code, 'summary')} />}
+      />
 
       <div className="split-layout">
         <div className="content-card" ref={homeFeedRef}>
@@ -312,6 +319,13 @@ export function HomeView(props) {
                 totalItems={filteredHomeArticles.length}
                 onPageChange={handleHomePageChange}
               />
+              {homeHasMore && homePage >= homeTotalPages && !feedLocalQuery && (
+                <div className="load-more-row">
+                  <button type="button" className="more-link2" onClick={loadMoreHome} disabled={homeLoadingMore}>
+                    {homeLoadingMore ? '받는 중…' : '이전 글 100건 더 받기'}
+                  </button>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -440,7 +454,10 @@ export function HomeView(props) {
                     <div className="summary-stat-values num">
                       <span>뉴스 <strong>{homeChannelCounts.news}</strong>건</span>
                       <span className="stat-dot">·</span>
-                      <span>공시 <strong>{homeChannelCounts.disclosure}</strong>건</span>
+                      {/* '전체'는 주요 공시만 받으므로 '공시' 버튼(일반 공시 포함)과 숫자가 다름 → 이름을 나눔 (11/18) */}
+                      <span title={channelFilter === 'DISCLOSURE' ? '일반 공시 포함' : '주요 공시만 (일반 공시는 공시 탭에서)'}>
+                        {channelFilter === 'DISCLOSURE' ? '공시' : '주요 공시'} <strong>{homeChannelCounts.disclosure}</strong>건
+                      </span>
                     </div>
                   </div>
                   <div className="summary-stat-row">

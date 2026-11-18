@@ -12,7 +12,7 @@ describe('toUiArticle', () => {
     });
     expect(a.id).toBe('7');
     expect(a.relatedStocks.map((s) => s.code)).toEqual(['005930', '000660']);
-    expect(a.relatedStocks[0].roleLabel).toBe('주인공');
+    expect(a.relatedStocks[0].roleLabel).toBe('중심');
     expect(a.relatedStocks[1].roleLabel).toBe('함께 언급');
     expect(a.publishedAt).toBe('2026-11-11 09:04');
   });

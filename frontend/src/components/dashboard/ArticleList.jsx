@@ -81,7 +81,7 @@ export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loa
             title={`${rel.name} 종목 상세 화면으로 이동 (${rel.roleLabel})`}
           >
             #{rel.name}
-            {!muted && <span className="chip-role">주인공</span>}
+            {!muted && <span className="chip-role">중심</span>}
           </button>
         );
 
@@ -110,10 +110,11 @@ export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loa
                 </span>
                 <JudgeBadge article={art} short />
                 <ArticleInfoBadges article={art} compact />
-                <span className="article-press-time num">
-                  {[art.press, art.publishedAt, articleMetaText(art)].filter(Boolean).join(' · ')}
-                </span>
               </div>
+              {/* 11/18: 출처·시각은 오른쪽으로 떼어 연한 글자로 (한 줄에 이름표 6~7개가 이어져 제목과 뭉쳐 보였음) */}
+              <span className="article-press-time num">
+                {[art.press, art.publishedAt, articleMetaText(art)].filter(Boolean).join(' · ')}
+              </span>
             </div>
 
             <h4 className="article-title">{art.title}</h4>

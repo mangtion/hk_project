@@ -2,14 +2,12 @@ package com.hkteam2.stocknews.quote;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -117,6 +115,25 @@ public class QuoteController {
         return service().status();
     }
 
+    @Operation(summary = "시장 지도 (시총 상위)",
+            description = "KIS 시가총액 상위 보통주 (한 번 조회한 쪽, 60초 캐시)에 업종(stock_info.sector)을 붙여 줌."
+                    + " 화면은 업종으로 묶고 넓이 = marketCap, 색 = changeRate. marketCap 은 KIS 값 그대로라 종목끼리 비교에만."
+                    + " 우리 종목 사전에 없는 종목은 업종이 null")
+    @GetMapping("/market-map")
+    public ListResponse<MarketMapItem> getMarketMap() {
+        List<KisMarketCap> top = service().marketCapTop();
+        // 업종은 한 번에 (11/18: 예전엔 종목마다 findByCode 30번)
+        Map<String, String> sectors = new HashMap<>();
+        if (!top.isEmpty()) {
+            stockMapper.findByCodes(top.stream().map(KisMarketCap::stockCode).toList())
+                    .forEach(s -> sectors.put(s.stockCode(), s.sector()));
+        }
+        return ListResponse.of(top.stream()
+                .map(m -> new MarketMapItem(m.stockCode(), m.stockName(), sectors.get(m.stockCode()),
+                        m.price(), m.changeRate(), QuoteService.direction(m.changeSign()), m.marketCap()))
+                .toList());
+    }
+
     @Operation(summary = "현재가 한 종목", description = "실시간으로 받는 종목이면 live=true(DB 현재가), 아니면 KIS 조회 5초 캐시. direction UP/DOWN/FLAT, 하락이면 changeAmount·changeRate 음수")
     @GetMapping("/{stockCode}")
     public QuoteResponse getQuote(@PathVariable String stockCode) {
@@ -135,24 +152,8 @@ public class QuoteController {
         }
         // 종목들을 동시에 물음 (11/13: 한 종목 답을 받고 다음 종목을 물어 KIS 답 약 0.5초 × 10종목 = 5초쯤 걸렸음)
         // KIS로 나가는 간격은 줄 서기(KisRateLimiter)가 그대로 지켜서 한도는 같음. 답은 보낸 순서대로
-        // 일꾼은 보통 스레드: 줄 서기가 synchronized 안에서 잠들어 가상 스레드는 바닥 스레드를 붙잡음(Java 21)
-        List<QuoteResponse> out = new ArrayList<>();
-        try (ExecutorService pool = Executors.newFixedThreadPool(known.size())) {
-            List<Future<QuoteResponse>> futures = known.stream().map(code -> pool.submit(() -> priceOrNull(service, code))).toList();
-            for (Future<QuoteResponse> f : futures) {
-                QuoteResponse q = f.get();
-                if (q != null) {
-                    out.add(q);
-                }
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (ExecutionException e) {
-            if (e.getCause() instanceof RuntimeException re) {
-                throw re;
-            }
-            throw new IllegalStateException(e.getCause());
-        }
+        List<QuoteResponse> out = service.inParallel(known, code -> priceOrNull(service, code)).stream()
+                .filter(Objects::nonNull).toList();
         return ListResponse.of(out);
     }
 

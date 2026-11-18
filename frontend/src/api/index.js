@@ -132,6 +132,14 @@ export const quoteApi = {
    */
   chart: (stockCode, unit = 'day', { date, to } = {}, options) =>
     quoteCall(() => apiGet(`/api/quotes/${stockCode}/chart`, { unit, date, to }, options), options?.signal),
+  /**
+   * 과거 급등·급락일 + 그날 연결된 글 (F-17). period 3m·6m·1y, threshold 3~30(%)
+   * → { items: [{ date, close, changeRate, direction, articleCount, articles: [{ articleId, title, press, publishedAt }] }] }
+   */
+  bigMoves: (stockCode, { period = '1y', threshold = 5 } = {}, options) =>
+    quoteCall(() => apiGet(`/api/quotes/${stockCode}/big-moves`, { period, threshold }, options), options?.signal),
+  /** 시장 지도: 시총 상위 종목 + 업종 → { items: [{ stockCode, stockName, sector, price, changeRate, direction, marketCap }] } */
+  marketMap: (options) => quoteCall(() => apiGet('/api/quotes/market-map', undefined, options), options?.signal),
   /** 실시간 방송(SSE) 주소. 최대 5종목 (docs/api.md 시세). 듣는 쪽은 hooks/useQuoteStream.js */
   streamUrl: (codes) => apiUrl(`/api/quotes/stream?codes=${encodeURIComponent(codes.join(','))}`),
 };

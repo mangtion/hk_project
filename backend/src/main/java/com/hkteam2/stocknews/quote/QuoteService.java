@@ -17,6 +17,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Function;
 
+import jakarta.annotation.PreDestroy;
+
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
@@ -42,6 +44,7 @@ public class QuoteService {
     static final Duration MINUTE_TTL = Duration.ofSeconds(60);
     static final Duration DAY_TTL = Duration.ofMinutes(10);
     static final Duration TICK_TTL = Duration.ofSeconds(5);
+    static final Duration MARKET_MAP_TTL = Duration.ofSeconds(60);
     /** 지난 날 분봉은 바뀌지 않으므로 길게 */
     static final Duration PAST_MINUTE_TTL = Duration.ofHours(1);
     /** 지난 구간 일·주·월봉 (to 있음)도 바뀌지 않으므로 길게 */
@@ -73,6 +76,16 @@ public class QuoteService {
     private final SubscriptionManager subscriptions;
     private final QuoteCache cache;
     private final Clock clock;
+    /**
+     * KIS 동시 조회용 일꾼 10명을 서버가 켜질 때 한 번 만들어 같이 씀 (11/18: 예전엔 요청마다 만들고 닫았음).
+     * 보통 스레드: 줄 서기(KisRateLimiter)가 synchronized 안에서 잠들어 가상 스레드는 바닥 스레드를 붙잡음(Java 21).
+     * 일꾼이 다 바쁘면 다음 일은 줄을 서서 기다림 → KIS 한도는 어차피 줄 서기가 지키므로 느려지기만 함
+     */
+    private final ExecutorService pool = Executors.newFixedThreadPool(10, r -> {
+        Thread t = new Thread(r, "kis-parallel");
+        t.setDaemon(true);
+        return t;
+    });
 
     public QuoteService(KisRestClient kis, KisProperties props, KisWebSocketClient realtime, TickBuffer buffer,
                         TickWriter writer, QuoteMapper mapper, SubscriptionManager subscriptions) {
@@ -102,6 +115,11 @@ public class QuoteService {
                     direction(p.changeSign()), p.open(), p.high(), p.low(), p.accVolume(),
                     TimeUtils.toKst(LocalDateTime.now(clock)), false);
         });
+    }
+
+    /** 시총 상위 종목 (홈 시장 지도). 60초 캐시 → 화면이 1분마다 불러도 KIS 는 1분에 한 번 */
+    public List<KisMarketCap> marketCapTop() {
+        return cache.get("marketcap", MARKET_MAP_TTL, kis::inquireMarketCapRank);
     }
 
     /** 오늘 날짜 (한국 시간). 분봉 날짜를 고를 때 기준 */
@@ -161,13 +179,12 @@ public class QuoteService {
     /**
      * 여러 KIS 조회를 동시에 보내고, 보낸 순서대로 답을 모음. 하나라도 실패하면 그 오류를 그대로 던짐
      * (KisApiException 그대로 → QuoteExceptionHandler가 429·502로 바꿈)
-     * 일꾼(스레드)은 부를 때마다 구간 수만큼 만들고 끝나면 닫음. 분봉은 캐시가 있어 새로 만드는 일이 드묾
      */
-    private static <T, R> List<R> inParallel(List<T> inputs, Function<T, R> call) {
+    <T, R> List<R> inParallel(List<T> inputs, Function<T, R> call) {
         if (inputs.isEmpty()) {
             return List.of();
         }
-        try (ExecutorService pool = Executors.newFixedThreadPool(inputs.size())) {
+        try {
             List<Future<R>> futures = inputs.stream().map(in -> pool.submit(() -> call.apply(in))).toList();
             List<R> out = new ArrayList<>();
             for (Future<R> f : futures) {
@@ -183,6 +200,11 @@ public class QuoteService {
             Thread.currentThread().interrupt();
             throw new KisApiException("INTERRUPTED", "기다리는 중 중단됨");
         }
+    }
+
+    @PreDestroy
+    void closePool() {
+        pool.shutdownNow();
     }
 
     /** 일·주·월·년봉 최근 (to 없음) */

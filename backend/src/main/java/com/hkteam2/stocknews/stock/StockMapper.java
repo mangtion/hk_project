@@ -25,6 +25,9 @@ public interface StockMapper {
     /** 없으면 Optional.empty() */
     Optional<StockResponse> findByCode(String stockCode);
 
+    /** 여러 종목 한 번에 (없는 코드는 빠짐) */
+    List<StockResponse> findByCodes(@Param("codes") List<String> codes);
+
     boolean existsByCode(String stockCode);
 
     /** from 이상 to 미만(to가 null이면 지금까지) 글에 많이 나온 종목 순 limit개. sourceType이 null이면 뉴스·SNS 모두 (API 기본은 서비스가 NEWS로 넘김) */

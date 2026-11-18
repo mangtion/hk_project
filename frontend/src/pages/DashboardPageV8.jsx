@@ -247,6 +247,8 @@ export default function DashboardPageV8() {
   const pageChanger = (setPage, ref) => (page) => {
     setPage(page);
     ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // 넓은 화면은 칸마다 따로 스크롤 → 목록이 든 칸도 맨 위로
+    ref.current?.closest('.split-layout > *, .watchlist-2col-layout > *')?.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSwitchNav = (navKey) => {
@@ -457,11 +459,14 @@ export default function DashboardPageV8() {
               handleWatchAddSubmit={watch.handleWatchAddSubmit}
               homeFeedArticles={feeds.homeFeedArticles}
               homeSentimentCounts={feeds.homeSentimentCounts}
+              homeHasMore={feeds.homeHasMore}
+              homeLoadingMore={feeds.homeLoadingMore}
+              loadMoreHome={feeds.loadMoreHome}
               homeFeedRef={homeFeedRef}
               homePage={pages.homePage}
               homeRankedStocks={homeRankedStocks}
-              issueDay={issueDay}
               issueItems={issueItems}
+              issueDay={issueDay}
               homeRankFilter={homeRankFilter}
               setActiveNav={setActiveNav}
               setAuthError={setAuthError}

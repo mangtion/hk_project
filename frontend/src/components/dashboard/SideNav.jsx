@@ -38,7 +38,7 @@ export function SideNav({ activeNav, onSwitch, collapsed, onToggleCollapse, isDa
           onClick={() => onSwitch(item.key)}
         >
           <span className="nav-icon" aria-hidden="true">
-            {item.icon}
+            <Icon name={item.icon} />
           </span>
           {!collapsed && <span>{item.label}</span>}
         </button>

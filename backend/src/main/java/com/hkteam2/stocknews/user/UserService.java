@@ -15,6 +15,8 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final LoginAttemptLimiter loginLimiter;
+    /** 없는 아이디일 때도 BCrypt 비교를 한 번 돌리기 위한 가짜 해시 (응답 시간으로 아이디가 있는지 알 수 없게) */
+    private final String dummyHash;
 
     public UserService(UserMapper userMapper, PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider,
                        LoginAttemptLimiter loginLimiter) {
@@ -22,6 +24,7 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.loginLimiter = loginLimiter;
+        this.dummyHash = passwordEncoder.encode("dummy-password-for-timing");
     }
 
     @Transactional
@@ -46,9 +49,10 @@ public class UserService {
         if (loginLimiter.isLocked(request.loginId(), clientIp)) {
             throw new BusinessException(ErrorCode.TOO_MANY_LOGIN_ATTEMPTS);
         }
-        User user = userMapper.findByLoginId(request.loginId())
-                .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
-                .orElse(null);
+        User found = userMapper.findByLoginId(request.loginId()).orElse(null);
+        // 없는 아이디도 같은 BCrypt 비교를 거침 → 있을 때와 응답 시간이 같아짐
+        boolean matches = passwordEncoder.matches(request.password(), found == null ? dummyHash : found.getPasswordHash());
+        User user = matches ? found : null;
         if (user == null) {
             loginLimiter.onFailure(request.loginId(), clientIp); // 없는 아이디도 똑같이 셈 (아이디가 있는지 숨김)
             throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);

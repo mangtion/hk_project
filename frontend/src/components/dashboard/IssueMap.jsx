@@ -1,46 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { squarify } from './MarketMap';
 
 /**
- * 이슈 맵 (2026-11-17): 오늘 많이 나온 종목을 한 판에. 칸 넓이 = 뉴스 글 수, 칸 색 = 그 종목에 대한 기사 감성
+ * 이슈 맵 (2026-11-17): 오늘 많이 나온 종목을 한 판에. 11/18부터는 시세가 꺼져 있을 때(KIS_ENABLED 아님) 시장 지도 대신 나옴. 칸 넓이 = 뉴스 글 수, 칸 색 = 그 종목에 대한 기사 감성
  * (긍정 수 - 부정 수) / 글 수. 색은 감성 초록·주황만 (주가 빨강·파랑은 시세 연동 뒤에 따로). 판단한 글이 없으면 점선 = 모름
- * 배치: squarified treemap (Bruls 외 2000). ponytail: 종목 50개 기준, 수백 개면 업종으로 한 번 묶기
+ * 배치: MarketMap 의 squarify. ponytail: 종목 50개 기준, 수백 개면 업종으로 한 번 묶기
  */
-export function squarify(values, x, y, w, h) {
-  const total = values.reduce((s, v) => s + v, 0);
-  if (!total || w <= 0 || h <= 0) return values.map(() => ({ x, y, w: 0, h: 0 }));
-  const scale = (w * h) / total;
-  const areas = values.map((v) => v * scale);
-  const out = [];
-  let i = 0;
-  let box = { x, y, w, h };
-  const worst = (row, side) => {
-    const sum = row.reduce((s, a) => s + a, 0);
-    const max = Math.max(...row);
-    const min = Math.min(...row);
-    return Math.max((side * side * max) / (sum * sum), (sum * sum) / (side * side * min));
-  };
-  while (i < areas.length) {
-    const side = Math.min(box.w, box.h);
-    const row = [areas[i]];
-    let j = i + 1;
-    while (j < areas.length && worst([...row, areas[j]], side) <= worst(row, side)) row.push(areas[j++]);
-    const sum = row.reduce((s, a) => s + a, 0);
-    const wide = box.w >= box.h; // 넓으면 왼쪽에 세로 줄, 높으면 위에 가로 줄
-    const thick = sum / side;
-    let pos = wide ? box.y : box.x;
-    row.forEach((a, k) => {
-      const len = a / thick;
-      out[i + k] = wide ? { x: box.x, y: pos, w: thick, h: len } : { x: pos, y: box.y, w: len, h: thick };
-      pos += len;
-    });
-    box = wide
-      ? { x: box.x + thick, y: box.y, w: box.w - thick, h: box.h }
-      : { x: box.x, y: box.y + thick, w: box.w, h: box.h - thick };
-    i = j;
-  }
-  return out;
-}
-
 // 감성 점수 → 칸 단계. 0.15 안쪽은 엇갈림(중립)
 const tone = (pos, neg, n) => {
   if (!pos && !neg) return 'unknown';
