@@ -31,6 +31,9 @@
             <arg column="same_news_count" javaType="Integer"/>
             <arg column="first_article_id" javaType="Long"/>
             <arg column="first_press" javaType="String"/>
+            <arg column="group_positive" javaType="Integer"/>
+            <arg column="group_negative" javaType="Integer"/>
+            <arg column="group_neutral" javaType="Integer"/>
         </constructor>
     </resultMap>
 
@@ -163,15 +166,24 @@
         SELECT s.article_id, s.stock_code, i.stock_name, s.is_main, s.sentiment, s.match_type, s.relevance,
                s.reason, s.evidence, s.matched_keywords, s.fact_type,
                CASE WHEN s.group_article_id IS NULL THEN NULL ELSE COALESCE(grp.same_news_count, 0) END AS same_news_count,
-               grp.first_article_id, grp.first_press
+               grp.first_article_id, grp.first_press,
+               <!-- 같은 소식 묶음의 AI 판단 수 (11/17): 제목만 받은 기사(판단 없음)라도 같은 소식의 다른 기사가 받은 판단으로 화면이 링을 그림.
+                    화면이 받은 한 쪽(20건) 안에 같은 소식 기사가 없어도 되게 서버가 셈. 묶이지 않았으면 NULL -->
+               CASE WHEN s.group_article_id IS NULL THEN NULL ELSE COALESCE(grp.group_positive, 0) END AS group_positive,
+               CASE WHEN s.group_article_id IS NULL THEN NULL ELSE COALESCE(grp.group_negative, 0) END AS group_negative,
+               CASE WHEN s.group_article_id IS NULL THEN NULL ELSE COALESCE(grp.group_neutral, 0) END AS group_neutral
         FROM article_stock s
         JOIN stock_info i ON i.stock_code = s.stock_code
         <!-- 11/18: 예전엔 줄마다 하위 쿼리 3개(수·첫 기사·첫 언론사)를 따로 돌렸음 → 필요한 묶음만 한 번에 모아 붙임 -->
         LEFT JOIN (
-            SELECT stock_code, group_article_id, same_news_count, article_id AS first_article_id, press AS first_press
+            SELECT stock_code, group_article_id, same_news_count, article_id AS first_article_id, press AS first_press,
+                   group_positive, group_negative, group_neutral
             FROM (
                 SELECT g.stock_code, g.group_article_id, ga.article_id, ga.press,
                        COUNT(*) OVER (PARTITION BY g.stock_code, g.group_article_id) AS same_news_count,
+                       SUM(g.sentiment = 'POSITIVE') OVER (PARTITION BY g.stock_code, g.group_article_id) AS group_positive,
+                       SUM(g.sentiment = 'NEGATIVE') OVER (PARTITION BY g.stock_code, g.group_article_id) AS group_negative,
+                       SUM(g.sentiment = 'NEUTRAL') OVER (PARTITION BY g.stock_code, g.group_article_id) AS group_neutral,
                        ROW_NUMBER() OVER (PARTITION BY g.stock_code, g.group_article_id
                                           ORDER BY ga.published_at, ga.article_id) AS rn
                 FROM article_stock g

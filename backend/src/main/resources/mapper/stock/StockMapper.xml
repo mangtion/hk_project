@@ -123,13 +123,6 @@
         WHERE stock_code = #{stockCode}
     </select>
 
-    <select id="findByCodes" resultMap="stockResponse">
-        SELECT stock_code, stock_name, market, sector
-        FROM stock_info
-        WHERE stock_code IN
-        <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
-    </select>
-
     <select id="existsByCode" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM stock_info WHERE stock_code = #{stockCode})
     </select>
