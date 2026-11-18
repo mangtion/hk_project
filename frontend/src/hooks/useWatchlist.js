@@ -122,23 +122,31 @@ export function useWatchlist({ user, nav, rememberStocks, stockByCode, issueItem
       triggerToast('추가할 종목명·종목코드 또는 별칭을 입력해 주세요.');
       return;
     }
-    const target = watchAddCandidates.find((s) => !isInWatchlist(s.code));
+    // Enter 는 이름·코드가 정확히 같거나 남은 후보가 하나일 때만 바로 추가 (11/18: 예전엔 검색 1순위를 묻지 않고 추가)
+    const q = watchAddQuery.trim().toLowerCase();
+    const open = watchAddCandidates.filter((s) => !isInWatchlist(s.code));
+    const target = open.find((s) => s.code.toLowerCase() === q || (s.name || '').toLowerCase() === q) || (open.length === 1 ? open[0] : null);
     if (!target) {
       triggerToast(
-        watchAddCandidates.length > 0
-          ? '검색된 종목이 이미 모두 관심종목에 등록되어 있습니다.'
-          : '일치하는 종목을 찾지 못했습니다.'
+        open.length > 1
+          ? '후보가 여러 개입니다. 입력칸 아래 목록에서 골라 주세요.'
+          : watchAddCandidates.length > 0
+            ? '검색된 종목이 이미 모두 관심종목에 등록되어 있습니다.'
+            : '일치하는 종목을 찾지 못했습니다.'
       );
       return;
     }
-    add(target.code, target).then((added) => {
+    pickWatchCandidate(target);
+  };
+  // 후보 목록에서 고른 종목 추가
+  const pickWatchCandidate = (stock) =>
+    add(stock.code, stock).then((added) => {
       if (added) setWatchAddQuery('');
     });
-  };
 
   return {
     watchlistCodes, watchlistStocks, isInWatchlist,
     handleRemoveWatchlist: remove, handleToggleWatchlist: toggle,
-    watchAddQuery, setWatchAddQuery, watchAddCandidates, handleWatchAddSubmit,
+    watchAddQuery, setWatchAddQuery, watchAddCandidates, handleWatchAddSubmit, pickWatchCandidate,
   };
 }

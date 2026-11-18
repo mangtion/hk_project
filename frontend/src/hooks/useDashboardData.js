@@ -2,7 +2,7 @@
 // 다른 상태와 얽히지 않은 것만: 화면 설정(다크 모드·메뉴 접기), 알림, 로그인 사용자, 종목별 언급량·요약·토론
 import { useCallback, useEffect, useState } from 'react';
 import { authApi, boardApi, stockApi, tokenStore, AUTH_EXPIRED_EVENT } from '../api';
-import { toUiBoardComment, toUiSummary } from '../api/adapters';
+import { toUiBoardComment, toUiMentionSeries, toUiSummary } from '../api/adapters';
 
 // localStorage 에 남기는 켜기/끄기 값. 저장소를 못 쓰면(사생활 보호 창 등) 기본값으로 계속 동작
 function useStoredFlag(key, onValue, offValue, fallback) {
@@ -98,15 +98,7 @@ export function useMentionSeries(stockCode, period, retryTick) {
     })
       .then((res) => {
         if (controller.signal.aborted) return;
-        const series = (res.items || []).map((item) => ({
-          label:
-            period === 'today'
-              ? item.time.slice(11, 16)
-              : item.time.slice(5, 10),
-          news: Number(item.newsCount || 0),
-          // SNS는 1차에서 모으지 않음(#93). 예전에 모은 SNS가 남아 있어도 그리지 않음
-          sns: 0,
-        }));
+        const series = toUiMentionSeries(res); // 11/18: 같은 변환이 여기와 adapters.js 두 곳에 있었음
         setMentionSeries(series);
       })
       .catch((err) => {

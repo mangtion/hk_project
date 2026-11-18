@@ -73,7 +73,7 @@ export function IssueMap({ items, day, onSelect }) {
               aria-label={`${it.stockName} 글 ${it.articleCount}건, 긍정 ${pos}건, 부정 ${neg}건. 종목 상세로 이동`}
               onClick={() => onSelect(it.stockCode)}
             >
-              {r.w > 40 && r.h > 22 && <strong className={big ? 'big' : ''}>{it.stockName}</strong>}
+              {r.w > 56 && r.h > 22 && <strong className={big ? 'big' : ''}>{it.stockName}</strong>}
               {big && (
                 <span className="num">
                   글 {it.articleCount} · +{pos} −{neg}

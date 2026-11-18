@@ -1,5 +1,6 @@
 // V7 대시보드에서 나눈 화면 (2026-11-11): 관심 종목. 동작은 나누기 전과 같음
 // 상태와 처리 함수는 DashboardPageV8(과 hooks/)이 갖고, 이 화면은 받은 값으로 그리기만 함
+import { WatchAddCandidates } from './WatchAddCandidates';
 import { ARTICLE_PERIODS, CHANNEL_FILTERS, ARTICLE_PAGE_SIZE } from './constants';
 import { sentimentChips } from './utils';
 import { QuotePrice, QuoteRate } from './Badges';
@@ -21,6 +22,9 @@ export function WatchlistView(props) {
     retryFeeds,
     handleRemoveWatchlist,
     handleWatchAddSubmit,
+    watchAddCandidates,
+    pickWatchCandidate,
+    isInWatchlist,
     handleWatchlistPageChange,
     isFilterExpanded,
     navigateToStockDetail,
@@ -133,6 +137,7 @@ export function WatchlistView(props) {
                 추가
               </button>
             </form>
+<WatchAddCandidates query={watchAddQuery} candidates={watchAddCandidates} isInWatchlist={isInWatchlist} onPick={pickWatchCandidate} />
 
             {watchlistStocks.length === 0 ? (
               <div className="empty-state" style={{ padding: '24px 12px' }}>

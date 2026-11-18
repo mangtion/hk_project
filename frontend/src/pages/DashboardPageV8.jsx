@@ -145,6 +145,16 @@ export default function DashboardPageV8() {
   useQuoteFetch([...new Set([selectedStockCode, ...watchlistCodes, ...issueTopCodes].filter(Boolean))].join(','), addQuotes);
 
   const filters = useFeedFilters();
+  // 화면(홈·종목·관심 종목)이나 종목을 바꾸면 거르기 조건을 처음으로 (11/18: 홈에서 '부정'·'공시'를 고른 채
+  // 종목으로 가면 그 조건이 남아 글이 0건처럼 보였음). 검색어는 홈 것이라 그대로
+  const { setSentimentFilter, setChannelFilter, setArticlePeriod, setOnlyMainRole, setOnlyWatchlistArticles } = filters;
+  useEffect(() => {
+    setSentimentFilter('ALL');
+    setChannelFilter('ALL');
+    setArticlePeriod('ALL');
+    setOnlyMainRole(false);
+    setOnlyWatchlistArticles(false);
+  }, [activeNav, selectedStockCode, setSentimentFilter, setChannelFilter, setArticlePeriod, setOnlyMainRole, setOnlyWatchlistArticles]);
   const pages = useFeedPages(filters, selectedStockCode, stockTab, watchlistStocks.length);
   const feeds = useArticleFeeds({ nav, filters, user, watchlistCodes, rememberStocks });
   const { allArticles, stockFeedArticles } = feeds;
@@ -230,6 +240,14 @@ export default function DashboardPageV8() {
         return (b.todayMatchedCount || 0) - (a.todayMatchedCount || 0);
       });
   }, [stockByCode, stockListQuery, stockListSearch.data, issueItems, stockListMarket, stockListSort]);
+  // 종목 탐색 목록은 보이는 종목 전부의 현재가를 받음 (11/18: 상위 7개·관심 종목만 받아 8위 아래는 '시세 연동 전',
+  // 등락률 정렬도 틀렸음). 정렬이 바뀌어도 다시 묻지 않게 코드를 정렬해 키로
+  useQuoteFetch(
+    activeNav === 'stock' && stockViewMode === 'list'
+      ? [...new Set(filteredStockList.map((st) => st.code))].sort().join(',')
+      : '',
+    addQuotes
+  );
 
   // 홈 오늘의 이슈 종목 TOP 7 (서버 순위). 급상승·급하락은 그중 현재가를 받은 종목을 등락률로 다시 정렬
   const [homeRankFilter, setHomeRankFilter] = useState('issue');
@@ -461,8 +479,12 @@ export default function DashboardPageV8() {
               handleRemoveWatchlist={watch.handleRemoveWatchlist}
               handleSwitchNav={handleSwitchNav}
               handleWatchAddSubmit={watch.handleWatchAddSubmit}
+              watchAddCandidates={watch.watchAddCandidates}
+              pickWatchCandidate={watch.pickWatchCandidate}
+              isInWatchlist={isInWatchlist}
               homeFeedArticles={feeds.homeFeedArticles}
               homeSentimentCounts={feeds.homeSentimentCounts}
+              homeTotal={feeds.homeTotal}
               homeHasMore={feeds.homeHasMore}
               homeLoadingMore={feeds.homeLoadingMore}
               loadMoreHome={feeds.loadMoreHome}
@@ -541,6 +563,9 @@ export default function DashboardPageV8() {
               {...shared}
               handleRemoveWatchlist={watch.handleRemoveWatchlist}
               handleWatchAddSubmit={watch.handleWatchAddSubmit}
+              watchAddCandidates={watch.watchAddCandidates}
+              pickWatchCandidate={watch.pickWatchCandidate}
+              isInWatchlist={isInWatchlist}
               handleWatchlistPageChange={pageChanger(pages.setWatchlistArticlesPage, watchlistFeedRef)}
               setAuthError={setAuthError}
               setAuthMode={setAuthMode}

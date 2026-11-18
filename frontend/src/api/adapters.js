@@ -39,9 +39,13 @@ export function toClock(iso) {
  * 서버가 센 날("2026-11-10") → 화면 표기. 오늘(한국 시간)이거나 없으면 "오늘", 아니면 "11/10"
  * 이슈 순위·종목 요약은 오늘 글이 없으면 가장 최근 날 것을 주므로 (#7, 2026-11-12) 어느 날인지 알려 줌
  */
+/** 시각을 한국 시간으로 옮긴 Date (UTC 칸으로 읽으면 KST 시·분·날짜). 한국 시간 계산은 모두 이것 하나로 (11/18: 4곳에 같은 식이 흩어져 있었음) */
+export const KST_OFFSET_MS = 9 * 3600 * 1000;
+export const toKst = (time) => new Date(new Date(time).getTime() + KST_OFFSET_MS);
+
 export function dayLabel(isoDate, now = new Date()) {
   if (!isoDate) return '오늘';
-  const kstToday = new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const kstToday = toKst(now).toISOString().slice(0, 10);
   if (isoDate === kstToday) return '오늘';
   const [, m, d] = isoDate.split('-');
   return `${Number(m)}/${Number(d)}`;
@@ -66,7 +70,7 @@ export function collectStaleMinutes(lastSuccessAt, now = new Date()) {
  */
 export function marketSession(iso) {
   if (!iso) return null;
-  const t = new Date(new Date(iso).getTime() + 9 * 3600 * 1000); // KST 를 UTC 칸으로 읽음
+  const t = toKst(iso); // KST 를 UTC 칸으로 읽음
   if (Number.isNaN(t.getTime())) return null;
   const minutes = t.getUTCHours() * 60 + t.getUTCMinutes();
   if (minutes === 0 && t.getUTCSeconds() === 0) return null;
@@ -79,7 +83,7 @@ export const MARKET_SESSION_LABEL = Object.freeze({ PRE: '장 시작 전', OPEN:
 /** 한국 시간 기준 오늘부터 며칠 전 글인지 (0 = 오늘). 기간 필터(오늘·7일·30일)에 씀 */
 export function daysAgoKst(iso, now = new Date()) {
   if (!iso) return 0;
-  const toKstDay = (d) => Math.floor((d.getTime() + 9 * 3600 * 1000) / 86400000);
+  const toKstDay = (d) => Math.floor(toKst(d).getTime() / 86400000);
   return Math.max(0, toKstDay(now) - toKstDay(new Date(iso)));
 }
 
@@ -278,7 +282,7 @@ export function toUiBoardComment(item, stockCode) {
 export function toUiMentionSeries(res) {
   return (res?.items || []).map((pt) => ({
     label: res.unit === 'HOUR' ? `${String(pt.time).slice(11, 13)}시` : `${String(pt.time).slice(5, 7)}/${String(pt.time).slice(8, 10)}`,
-    news: pt.newsCount,
-    sns: pt.snsCount,
+    news: Number(pt.newsCount || 0),
+    sns: 0, // SNS 는 1차에서 모으지 않음(#93). 예전에 모은 SNS 가 남아 있어도 그리지 않음
   }));
 }

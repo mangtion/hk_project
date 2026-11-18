@@ -1,6 +1,7 @@
 // 오늘 장 노선: 하루를 장 시작 전 · 정규장(09:00~15:30) · 장 마감 후 세 구간의 노선으로 그리고,
 // 오늘 글을 시간대별 역으로 찍음. 구간을 누르면 그 시간대 글만 봄 (같은 구간을 다시 누르면 풂) (2026-11-16)
 import { sentimentKeyOf } from './utils';
+import { toKst } from '../../api/adapters';
 
 const OPEN = 9 * 60;
 const CLOSE = 15 * 60 + 30;
@@ -17,7 +18,7 @@ export const DAY_SEGMENTS = [
 /** 한국 시각의 하루 중 분 (모르면 null) */
 export function kstMinutes(iso) {
   if (!iso) return null;
-  const t = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+  const t = toKst(iso);
   if (Number.isNaN(t.getTime())) return null;
   return t.getUTCHours() * 60 + t.getUTCMinutes();
 }

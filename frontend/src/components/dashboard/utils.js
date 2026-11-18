@@ -1,5 +1,5 @@
 // V7 대시보드에서 나눈 파일 (2026-11-11). 동작은 나누기 전과 같음
-import { SENTIMENT_NONE_LABEL } from '../../api/adapters';
+import { SENTIMENT_NONE_LABEL, toKst } from '../../api/adapters';
 import { COMMENT_TAGS, COMMENT_TAG_PATTERN, PERIOD_PARAM, SENTIMENT_KEYS } from './constants';
 
 /** 원문 링크는 http(s) 주소만 (javascript: 같은 주소가 DB 에 들어와도 링크로 걸지 않음, 2026-11-16) */
@@ -131,7 +131,7 @@ export function quoteBasisText(quotes) {
   if (shown.length === 0) return '';
   const last = shown.map((q) => String(q.fetchedAt)).sort().at(-1);
   const hhmm = last.slice(11, 16); // 서버 시각은 +09:00 (docs/api.md)
-  const kstDay = new Date(Date.parse(last) + 9 * 3600 * 1000).getUTCDay(); // 0 일요일 ~ 6 토요일
+  const kstDay = toKst(last).getUTCDay(); // 0 일요일 ~ 6 토요일
   const open = kstDay >= 1 && kstDay <= 5 && hhmm >= '09:00' && hhmm <= '15:30';
   if (!open) return `${hhmm} 기준 · 장 마감 (마지막 체결가)`;
   return `${hhmm} 기준 · ${shown.some((q) => q.live) ? '실시간' : '장중 (몇 초마다 갱신)'}`;

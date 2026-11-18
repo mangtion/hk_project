@@ -158,8 +158,8 @@ export function MarketMap({ onSelect, fallback = null }) {
                       aria-label={`${it.stockName}, ${where}, 현재가 ${price}원, 등락률 ${signed(it.changeRate)}${limit}. 종목 상세로 이동`}
                       onClick={() => onSelect(it.stockCode)}
                     >
-                      {r.w > 40 && r.h > 22 && <strong className={big ? 'big' : ''}>{it.stockName}</strong>}
-                      {r.w > 40 && r.h > 36 && <span className="num">{signed(it.changeRate)}</span>}
+                      {r.w > 56 && r.h > 22 && <strong className={big ? 'big' : ''}>{it.stockName}</strong>}
+                      {r.w > 56 && r.h > 36 && <span className="num">{signed(it.changeRate)}</span>}
                     </button>
                   );
                 })}

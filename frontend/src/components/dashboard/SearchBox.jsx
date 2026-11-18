@@ -86,6 +86,31 @@ export function SearchBox({ allStocks, liveQuotes, addQuotes, rememberStocks, is
     setOpen(false);
   };
 
+  // 방향키로 결과를 고르고 Enter 로 엶 (11/18: 마우스로만 고를 수 있었음). 순서 = 종목 다음 글
+  const [active, setActive] = useState(-1);
+  useEffect(() => setActive(-1), [query, period]);
+  const choices = [
+    ...matchedStocks.map((s) => ({ key: `s-${s.code}`, pick: () => onSelectStock(s) })),
+    ...matchedArticles.map((art) => ({ key: `a-${art.id}`, pick: () => onSelectArticle(art) })),
+  ];
+  const onKeyDown = (e) => {
+    if (!open || choices.length === 0) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((i) => (i + step + choices.length) % choices.length);
+    } else if (e.key === 'Enter' && active >= 0) {
+      e.preventDefault();
+      const chosen = choices[active];
+      close();
+      chosen.pick();
+    }
+  };
+  const optionProps = (key) => {
+    const on = choices[active]?.key === key;
+    return { id: `search-opt-${key}`, role: 'option', 'aria-selected': on, className: `auto-item ${on ? 'active' : ''}` };
+  };
+
   return (
     <div className="header-search-compact">
       <input
@@ -93,6 +118,11 @@ export function SearchBox({ allStocks, liveQuotes, addQuotes, rememberStocks, is
         className="search-input compact"
         placeholder="종목명·코드·별칭 또는 뉴스 키워드 통합 검색..."
         aria-label="상단 컴팩트 통합 검색"
+        role="combobox"
+        aria-expanded={open && Boolean(query.trim())}
+        aria-controls="searchResult"
+        aria-activedescendant={active >= 0 && choices[active] ? `search-opt-${choices[active].key}` : undefined}
+        onKeyDown={onKeyDown}
         value={query}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
@@ -143,7 +173,7 @@ export function SearchBox({ allStocks, liveQuotes, addQuotes, rememberStocks, is
               <div key={s.code} className="auto-row">
                 <button
                   type="button"
-                  className="auto-item"
+                  {...optionProps(`s-${s.code}`)}
                   onClick={() => {
                     close();
                     onSelectStock(s);
@@ -189,7 +219,7 @@ export function SearchBox({ allStocks, liveQuotes, addQuotes, rememberStocks, is
               <button
                 key={art.id}
                 type="button"
-                className="auto-item"
+                {...optionProps(`a-${art.id}`)}
                 onClick={() => {
                   close();
                   onSelectArticle(art);

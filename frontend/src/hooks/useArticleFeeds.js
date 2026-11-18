@@ -57,6 +57,7 @@ export function useFeedPages(filters, selectedStockCode, stockTab, watchCount) {
 
 // 거르기 전 목록에서 감성 칩 숫자, 고른 감성으로 거른 뒤 정렬
 const HOME_PAGE_SIZE = 100; // API 한 번에 받을 수 있는 최대
+const ALL_ARTICLES_MAX = 2000; // 글 찾기용 공용 목록 상한 (화면별 목록은 따로라 영향 없음)
 const notSns = (art) => art.sourceType !== 'SNS'; // SNS 글은 1차 화면에서 뺌(#93)
 const inPeriod = (period) => (art) => period === 'ALL' || art.daysAgo <= Number(period);
 
@@ -81,18 +82,30 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
   // 공용 글 목록 (홈·종목·관심 종목이 받은 글을 합침, 글 찾기용). 같은 글은 새 값으로
   const [allArticles, setAllArticles] = useState([]);
   const [feedBooted, setFeedBooted] = useState(false);
+  // 받은 글을 합침. 오래 켜 둬도 끝없이 늘지 않게 최근 받은 ALL_ARTICLES_MAX 건만 (11/18).
+  // 종목 이름 기억도 새로 받은 글에서만 (예전엔 합칠 때마다 전체 글의 종목을 다시 훑었음)
   const mergeArticles = useCallback((articles) => {
     setAllArticles((prev) => {
       const merged = new Map(prev.map((article) => [String(article.id), article]));
-      articles.forEach((article) => merged.set(String(article.id), article));
-      return [...merged.values()];
+      articles.forEach((article) => {
+        merged.delete(String(article.id)); // 다시 받은 글은 맨 뒤(최근)로
+        merged.set(String(article.id), article);
+      });
+      const all = [...merged.values()];
+      return all.length > ALL_ARTICLES_MAX ? all.slice(-ALL_ARTICLES_MAX) : all;
     });
-  }, []);
+    rememberStocks(
+      articles.flatMap((art) => (art.relatedStocks || []).map((r) => toUiStock({ stockCode: r.code, stockName: r.name }))),
+      { onlyNew: true }
+    );
+  }, [rememberStocks]);
   // 새로고침·다시 시도하면 1 씩 늘려 글 목록을 다시 받음
   const [articlesTick, setArticlesTick] = useState(0);
   const reloadFeeds = useCallback(() => setArticlesTick((t) => t + 1), []);
   // 홈 글 목록은 홈 것만 따로 (공용 목록을 쓰면 종목 화면을 보고 온 뒤 홈 건수·순서가 바뀜, 2026-11-11)
   const [homeArticles, setHomeArticles] = useState([]);
+  // 서버가 센 홈 조건의 전체 글 수 (받아 둔 글 수와 다름, 11/18: 받아 둔 200건이 오늘 전체처럼 보였음)
+  const [homeTotal, setHomeTotal] = useState(null);
   // "이전 글 더 받기": 화면별 다음에 받을 쪽 번호 (마지막 쪽이 꽉 찼을 때만, 아니면 없음) · 받는 중인가.
   // 예전엔 홈 300건·종목·관심 종목 100건 넘는 글은 볼 길이 없었음 (11/18)
   const [more, setMore] = useState({}); // { home|stock|watchlist: { next, loading } }
@@ -139,10 +152,15 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
     const controller = new AbortController();
     fetchNewsPages(
       (page, size) =>
-        articleApi.list(
-          { source: 'NEWS', page, size, sentiment: sentimentParam, channel: homeChannel, period: periodParam },
-          { signal: controller.signal }
-        ),
+        articleApi
+          .list(
+            { source: 'NEWS', page, size, sentiment: sentimentParam, channel: homeChannel, period: periodParam },
+            { signal: controller.signal }
+          )
+          .then((res) => {
+            if (page === 1) setHomeTotal(Number.isFinite(res.totalCount) ? res.totalCount : null);
+            return res;
+          }),
       { size: HOME_PAGE_SIZE, maxPages: channelParam ? 1 : 3 }
     )
       .then((items) => {
@@ -250,14 +268,6 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
     // eslint-disable-next-line react-hooks/exhaustive-deps -- watchRequest 는 아래 조건들로만 바뀜
   }, [watchOpen, watchlistCodes, sentimentParam, channelParam, periodParam, articlesTick, receive, setNext]);
 
-  // 글에 연결된 종목도 이름을 알게 됨 → 종목 칩을 눌렀을 때 바로 이름이 보임
-  useEffect(() => {
-    rememberStocks(
-      allArticles.flatMap((art) => (art.relatedStocks || []).map((r) => toUiStock({ stockCode: r.code, stockName: r.name }))),
-      { onlyNew: true }
-    );
-  }, [allArticles, rememberStocks]);
-
   // ---- 홈 ----
   const homeSearchPending = Boolean(homeQuery) && homeHits?.q !== homeQuery;
   const homeHitIds = useMemo(() => new Set((homeHits?.articles || []).map((art) => art.id)), [homeHits]);
@@ -323,6 +333,7 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
   return {
     allArticles, feedBooted, feedErrors, reloadFeeds,
     homeHitIds, homeSearchPending, homeFeedArticles, homeSentimentCounts,
+    homeTotal,
     homeHasMore: Boolean(more.home?.next), homeLoadingMore: Boolean(more.home?.loading),
     loadMoreHome: () => loadMore('home', homeRequest, setHomeArticles),
     stockHasMore: Boolean(more.stock?.next), stockLoadingMore: Boolean(more.stock?.loading),

@@ -1,5 +1,6 @@
 // V7 대시보드에서 나눈 화면 (2026-11-11): 홈: 글 목록·오늘의 이슈 종목. 동작은 나누기 전과 같음
 // 상태와 처리 함수는 DashboardPageV8(과 hooks/)이 갖고, 이 화면은 받은 값으로 그리기만 함
+import { WatchAddCandidates } from './WatchAddCandidates';
 import { SENTIMENT_NONE_LABEL } from '../../api/adapters';
 import { ARTICLE_PERIODS, CHANNEL_FILTERS, ARTICLE_PAGE_SIZE } from './constants';
 import { sentimentChips } from './utils';
@@ -26,9 +27,13 @@ export function HomeView(props) {
     handleRemoveWatchlist,
     handleSwitchNav,
     handleWatchAddSubmit,
+    watchAddCandidates,
+    pickWatchCandidate,
+    isInWatchlist,
     homeFeedArticles,
     homeSentimentCounts,
     homeHasMore,
+    homeTotal,
     homeLoadingMore,
     loadMoreHome,
     homeFeedRef,
@@ -120,11 +125,14 @@ export function HomeView(props) {
         <div className="content-card" ref={homeFeedRef}>
           <div className="card-header">
             <div className="card-title">
-              오늘의 뉴스·공시{' '}
-              <span className="count-badge num">{filteredHomeArticles.length}</span>
+              뉴스·공시{' '}
+              <span className="count-badge num" title="지금 목록에 보이는 글 수">{filteredHomeArticles.length}</span>
             </div>
-            <span className="card-caption">
-              글을 누르면 상세가 열립니다
+            {/* 받아 둔 글 수와 서버의 전체 수를 나눠 보여 줌 (11/18: '200'이 오늘 전체 글 수처럼 보였음) */}
+            <span className="card-caption num">
+              {homeTotal != null && homeTotal > homeFeedArticles.length
+                ? `최근 ${homeFeedArticles.length.toLocaleString('ko-KR')}건 받음 · 전체 ${homeTotal.toLocaleString('ko-KR')}건`
+                : '글을 누르면 상세가 열립니다'}
             </span>
           </div>
 
@@ -527,6 +535,7 @@ export function HomeView(props) {
                       + 추가
                     </button>
                   </form>
+<WatchAddCandidates query={watchAddQuery} candidates={watchAddCandidates} isInWatchlist={isInWatchlist} onPick={pickWatchCandidate} />
                   <div className="watchlist-compact-banner" style={{ marginTop: '8px' }}>
                     <div className="compact-banner-left">
                       <span className="compact-banner-text">등록된 관심 종목이 없습니다. 위에서 검색해 추가하세요.</span>
@@ -573,6 +582,7 @@ export function HomeView(props) {
                       + 추가
                     </button>
                   </form>
+<WatchAddCandidates query={watchAddQuery} candidates={watchAddCandidates} isInWatchlist={isInWatchlist} onPick={pickWatchCandidate} />
 
                   <table className="stock-table compact-table">
                     <thead>
