@@ -35,7 +35,19 @@ PROMPT = ChatPromptTemplate.from_messages([
      "- 같은 소식은 합치고 중요한 소식부터 쓴다. 중요도: 실적·수주·계약·투자·규제·소송·주가 움직임의 원인처럼 회사 가치에 닿는 사실"
      " > 업계·시황 속 언급 > 홍보·행사·수상·사회공헌\n"
      "- 홍보·행사 소식은 다른 소식이 있으면 마지막에 짧게 쓰거나 뺀다. 문장은 '~했다', '~한다', '~이다' 처럼 완전하게 끝낸다\n"
-     "- '올해' 같은 표현을 연도로 바꾸지 않는다. 숫자는 <news> 에 있는 것만 쓴다"),
+     "- '올해' 같은 표현을 연도로 바꾸지 않는다. 숫자는 <news> 에 있는 것만 쓴다\n"
+     # 11/16 화면 리뷰 두 번: ① '삼성전자… 시간외거래에서 주가가 28% 넘게 올랐다'(오른 회사는 인수 대상 모딘)를 '삼성전자 +28%'로 읽음
+     # ② '엔비디아 이슈 이후 장 초반 SK하이닉스는 2.38% 하락한 118만7000원에 거래됐다'가 머리의 실시간 현재가와 다르고 사건 때문에
+     # 내린 것처럼 읽힘 → 주가 움직임 문장은 아예 쓰지 않음 (시세는 화면이 따로 보여 줌, '판단은 투자자' 원칙)
+     "- 주가·등락률·거래 가격·시가총액 같은 시세 문장은 쓰지 않는다. 회사에 일어난 사실(실적·계약·투자·규제 등)만 쓴다\n"
+     # 11/16 밤 화면 3차 리뷰: ① SK스퀘어 요약이 "SK하이닉스 실적 호조 영향으로 영업이익…이 늘었다" — 주어가 다른 회사, 원인 단정
+     # ② 삼성전자 요약 "…19일 나스닥 거래 이후 추가 매도 압력이 제기됐다" — 누가 한 말인지 없이 앞날을 말함
+     "- 문장의 주어는 '{stock}' 으로 쓴다. 다른 회사(자회사·고객사·경쟁사)의 일은 '{stock}' 과의 관계를 밝혀 쓴다 (예: '자회사 ○○의 …로 …')\n"
+     "- '~영향으로', '~때문에' 같은 원인 표현은 기사가 원인이라고 직접 쓴 경우에만 쓴다\n"
+     # 11/17 점검: 삼성전자 요약 "삼성전자는 메모리 분야 대표종목으로 신규 편입됐고 편입 비중이 3.43%에서 19.75%로" — 무엇에 편입됐는지
+     # (ACE 글로벌반도체TOP4 Plus ETF)가 빠져 회사에 일어난 일처럼 읽힘
+     "- 펀드·ETF·지수에 편입·제외되거나 비중이 바뀐 소식은 그 상품·지수 이름을 함께 쓴다 (예: '○○ ETF 가 {stock} 편입 비중을 …에서 …로 늘렸다')\n"
+     "- 전망·우려·가능성은 누가 말했는지 붙여 '~라는 분석이 나왔다', '~라는 우려가 나왔다' 처럼 쓰고, 앞날을 단정하지 않는다"),
     ("human", "<news>\n{news}\n</news>"),
 ])
 
@@ -105,13 +117,35 @@ def unknown_numbers(answer, source):
     return wrong
 
 
+PRODUCT = re.compile(r"ETF|ETN|펀드|지수|인덱스|리밸런싱")
+HOLDING = re.compile(r"편입|비중")
+PRODUCT_HINT = ("\n(다시 확인: 펀드·ETF·지수의 편입·비중 소식은 회사가 한 일이 아니다. "
+                "'○○ ETF 가 {stock} 편입 비중을 …로 늘렸다' 처럼 상품 이름을 주어로 쓴다)")
+
+
+def missing_product(answer, news):
+    """ETF·지수 편입·비중 소식인데 답의 그 문장에 상품 이름이 없으면 True (11/17: 프롬프트 규칙만으로는 지키지 않음.
+    '삼성전자는 메모리 분야 대표종목으로 신규 편입됐고 편입 비중을 3.43%에서 19.75%로 크게 확대했다' — 회사가 한 일처럼 읽힘)"""
+    if not any(PRODUCT.search(x) and HOLDING.search(x) for x in news.splitlines()):
+        return False
+    return any(HOLDING.search(x) and not PRODUCT.search(x) for x in re.split(r"(?<=[.다])\s+", answer))
+
+
 def combine(stock_name, lines, llm=None):
     """여러 줄을 한 문단으로. 1줄이면 LLM 안 부름"""
-    if len(lines) == 1:
+    # 1줄이면 그대로. 다만 그 줄에 종목 이름이 없으면(11/16 밤: SK스퀘어 요약이 "SK하이닉스 실적 호조 영향으로…"로 주어가 다른 회사)
+    # 주어를 밝히게 LLM 에 한 번 맡김
+    if len(lines) == 1 and _strip_tag(stock_name) in lines[0]:
         return lines[0][:MAX_LEN]
     news = "\n".join(f"- {_strip_tag(x)}" for x in lines[:MAX_LINES])
     llm = llm or ChatOpenAI(model=MODEL, timeout=60, max_retries=2, max_tokens=1000)
-    answer = llm_call(lambda: (PROMPT | llm | StrOutputParser()).invoke({"stock": _strip_tag(stock_name), "news": news})).strip()
+    ask = lambda extra="": llm_call(lambda: (PROMPT | llm | StrOutputParser()).invoke(
+        {"stock": _strip_tag(stock_name), "news": news + extra})).strip()
+    answer = ask()
+    if missing_product(answer, news):   # 한 번만 다시 (드문 경우라 비용 작음)
+        answer = ask(PRODUCT_HINT.replace("{stock}", _strip_tag(stock_name)))
+        if missing_product(answer, news):
+            raise RejectedAnswer("ETF·지수 편입 소식에 상품 이름이 없음")
     wrong = [y for y in re.findall(r"(?<!\d)((?:19|20)\d\d)년", answer) if y not in news]
     if wrong:
         raise RejectedAnswer(f"기사에 없는 연도: {wrong}")
@@ -122,7 +156,7 @@ def combine(stock_name, lines, llm=None):
 
 
 def load_rows(engine, day):
-    sql = text("""SELECT s.stock_code, i.stock_name, s.is_main, s.sentiment, s.reason, a.summary
+    sql = text("""SELECT s.stock_code, i.stock_name, s.is_main, s.sentiment, s.reason, a.summary, s.created_at
                   FROM article_stock s JOIN article a USING (article_id) JOIN stock_info i USING (stock_code)
                   WHERE a.status = 'DONE' AND a.source_type = 'NEWS' AND a.channel <> 'DART' AND a.published_at >= :d AND a.published_at < :n
                     AND a.summary IS NOT NULL  -- 제목만 연결한 기사(AI 활용 금지 언론사)는 LLM 에 넣지 않음
@@ -135,7 +169,12 @@ def _save_stock(engine, code, rows, day):
     """한 종목 요약을 만들어 저장. 기사가 2건 이상이면 LLM 호출. 답이 거부되면 기존 요약을 두고 "" 를 돌려줌
     기사 수는 저장 → 새 기사가 올 때까지 같은 답을 받으러 LLM 을 또 부르지 않음"""
     try:
-        summary = combine(rows[0]["stock_name"], [_line(r) for r in rows])
+        if len(rows) == 1 and not rows[0]["is_main"]:
+            # 11/17: 함께 언급된 기사 1건뿐이면 LLM 없이. 이유 한 줄(예: "공급계약의 상대방으로 제시됐다")만 받은 LLM 이
+            # 2~3문장을 지어내거나 뜻을 뒤집었음 (서울평가정보: 인증을 "부여한" → "부여받은")
+            summary = single_mention(rows[0])
+        else:
+            summary = combine(rows[0]["stock_name"], [_line(r) for r in rows])
     except RejectedAnswer as e:
         log.warning("%s 요약 거부, 기존 요약 유지: %s", code, e)
         keep_old = text("""INSERT INTO stock_daily_summary (stock_code, summary_date, pos_count, neg_count, neu_count)
@@ -151,6 +190,22 @@ def _save_stock(engine, code, rows, day):
     with engine.begin() as conn:
         conn.execute(upsert, {"code": code, "d": day, "text": summary, **counts(rows)})
     return summary
+
+
+def single_mention(row):
+    """함께 언급된 기사 1건뿐인 종목: 그 기사 요약의 첫 문장을 '함께 언급' 표시와 함께 (주어가 다른 회사일 수 있어 표시함)"""
+    first = re.split(r"(?<=[.다])\s+", " ".join((row["summary"] or "").split()), maxsplit=1)[0]
+    return f"함께 언급된 기사: {first}"[:MAX_LEN]
+
+
+# 이 프로세스에서 마지막으로 요약을 만든(또는 답이 거부된) 때의 기사 상태: (종목, 날짜) → (기사 수, 가장 늦은 연결 시각)
+# 11/17: 저장된 감성 수(긍정+부정+중립)와 기사 수를 비교했는데, 판단 보류·전망·소문 연결은 감성이 비어 영원히 다르게 나와
+# 새 기사가 없어도 매시간 다시 만들었음 (오늘 11종목, 그중 5종목은 매번 LLM)
+_LAST = {}
+
+
+def _fingerprint(rows):
+    return len(rows), max(r["created_at"] for r in rows)
 
 
 def regenerate(engine, code, day):
@@ -176,13 +231,14 @@ def summarize_day(engine=None, day=None):
         have = {c: t for c, t in conn.execute(text("SELECT stock_code, pos_count + neg_count + neu_count FROM stock_daily_summary WHERE summary_date = :d"), {"d": day})}
     saved = calls = skipped = failed = 0
     for code, rows in by.items():
-        # 저장한 수(긍정+부정+중립)와 비교하므로 판단 보류(감성 NULL, 11/06~)는 빼고 셈. 예전엔 len(rows) 와 비교해서
-        # 판단 보류 기사가 있는 종목은 새 기사가 없어도 매시간 LLM 을 다시 불렀음 (2026-11-10 지승현 검토: 하루 5~7종목)
-        # 한계: 판단 보류 기사만 새로 들어오면 다음 기사가 올 때까지 요약에 안 들어감 (pos/neg/neu 칸만 있어서)
-        if have.get(code) == sum(counts(rows).values()):
+        fp = _fingerprint(rows)
+        known = _LAST.get((code, day))
+        # 이 프로세스가 본 상태와 같으면 그대로. 처음 보는 종목(재시작 직후)은 저장된 감성 수로 비교 (감성 있는 연결만 셈)
+        if known == fp or (known is None and have.get(code) == sum(counts(rows).values())):
+            _LAST[(code, day)] = fp
             skipped += 1
             continue
-        calls += len(rows) > 1
+        calls += len(rows) > 1  # (1건이어도 주어가 없으면 LLM 을 부르지만 여기선 대략만 셈)
         try:
             _save_stock(engine, code, rows, day)
         except STOP_ERRORS:
@@ -192,6 +248,7 @@ def summarize_day(engine=None, day=None):
             log.warning("종합 요약 실패 %s: %s", code, e)
             failed += 1
             continue
+        _LAST[(code, day)] = fp   # 답이 거부돼도 기록 → 같은 기사로 매시간 다시 부르지 않음
         saved += 1
     log.info("종합 요약 %s: 저장 %d, LLM %d번, 그대로 %d, 실패 %d", day, saved, calls, skipped, failed)
     return saved, calls, skipped
