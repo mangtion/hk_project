@@ -517,7 +517,7 @@ export function StockView(props) {
                           }}
                           aria-pressed={isActive}
                         >
-                          <span className="chip-dot-icon">●</span>
+                          <span className="chip-dot-icon" aria-hidden="true" />
                           <span>{chip.label}{chip.count != null && ` ${chip.count}`}</span>
                         </button>
                       );
@@ -604,7 +604,7 @@ export function StockView(props) {
                         setStockNewsPage(1);
                       }}
                     >
-                      초기화 ↺
+                      초기화 <Icon name="refresh" />
                     </button>
                   )}
                 </div>

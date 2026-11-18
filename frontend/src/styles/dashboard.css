@@ -101,6 +101,8 @@ textarea:focus-visible,
     height: 100vh;
     width: 100%;
     overflow: hidden;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
 }
 
 /* 왼쪽 사이드바: 펼침(200px) 시 브랜드명+메뉴명 표시, 접힘(64px, .collapsed) 시 .nav-logo 배지+아이콘만 표시 */
@@ -446,7 +448,7 @@ textarea:focus-visible,
     font-weight: 600;
     cursor: pointer;
     padding: 3px 7px;
-    border-radius: 6px;
+    border-radius: 4px;
     transition: color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -511,7 +513,7 @@ textarea:focus-visible,
     height: 20px;
     background: var(--surface-muted);
     color: var(--text-sub);
-    border-radius: 5px;
+    border-radius: 4px;
     text-align: center;
     line-height: 20px;
     font-size: 11.5px;
@@ -525,7 +527,7 @@ textarea:focus-visible,
 }
 
 .rank-2 {
-    background: #94a3b8;
+    background: var(--line-strong);
     color: #ffffff;
 }
 
@@ -555,7 +557,7 @@ textarea:focus-visible,
     align-items: center;
     gap: 3px;
     padding: 2px 7px;
-    border-radius: 6px;
+    border-radius: 4px;
     font-size: 11.5px;
     font-weight: 700;
 }
@@ -601,7 +603,7 @@ textarea:focus-visible,
 .ai-card-badge {
     font-size: 12px;
     font-weight: 800;
-    color: #3730a3;
+    color: var(--text-main);
 }
 
 .ai-card-headline {
@@ -613,7 +615,7 @@ textarea:focus-visible,
 
 .ai-card-body {
     font-size: 13px;
-    color: #334155;
+    color: var(--text-sub);
     line-height: 1.6;
 }
 
@@ -711,7 +713,7 @@ textarea:focus-visible,
 }
 
 .sentiment-bar .seg.neu {
-    background-color: #94a3b8;
+    background-color: var(--line-strong);
 }
 
 .sentiment-bar .seg.neg {
@@ -951,7 +953,7 @@ textarea:focus-visible,
     font-size: 12px;
     color: var(--text-sub);
     line-height: 1.5;
-    border-radius: 0 8px 8px 0;
+    border-radius: 0;
 }
 
 .evidence-quote strong {
@@ -1025,7 +1027,7 @@ textarea:focus-visible,
     font-size: 15px;
     color: var(--text-muted); /* 노랑은 '고른 것'에만 (DESIGN.md) → 관심 종목인 별(.active)만 노랑 */
     padding: 3px 5px;
-    border-radius: 6px;
+    border-radius: 4px;
 }
 
 .star-btn.active {
@@ -1036,7 +1038,7 @@ textarea:focus-visible,
     width: 24px;
     height: 24px;
     border: none;
-    border-radius: 6px;
+    border-radius: 4px;
     background: none;
     color: var(--text-muted);
     cursor: pointer;
@@ -1134,7 +1136,7 @@ textarea:focus-visible,
     align-items: flex-end;
     justify-content: center;
     gap: 4px;
-    border-radius: 4px 8px 0 0;
+    border-radius: 4px 4px 0 0;
 }
 
 .trend-col:hover {
@@ -1144,7 +1146,7 @@ textarea:focus-visible,
 .trend-bar {
     width: clamp(8px, 22%, 22px);
     min-height: 2px;
-    border-radius: 6px 6px 0 0;
+    border-radius: 4px 4px 0 0;
     transition: height 0.3s ease;
 }
 
@@ -1153,7 +1155,7 @@ textarea:focus-visible,
 }
 
 .trend-bar.sns {
-    background-color: #cbd5e1;
+    background-color: var(--line-strong);
 }
 
 .trend-label {
@@ -1251,7 +1253,7 @@ textarea:focus-visible,
 }
 
 .legend-dot.sns {
-    background-color: #cbd5e1;
+    background-color: var(--line-strong);
 }
 
 /* 실시간 종목 토론장 (.comments-embedded 포함) */
@@ -1285,7 +1287,7 @@ textarea:focus-visible,
 .segmented button {
     padding: 4px 9px;
     border: none;
-    border-radius: 6px;
+    border-radius: 4px;
     background: transparent;
     color: var(--text-sub);
     font-size: 11px;
@@ -1386,7 +1388,7 @@ textarea:focus-visible,
 .comment-tag {
     display: inline-block;
     padding: 2px 6px;
-    border-radius: 5px;
+    border-radius: 4px;
     font-size: 10.5px;
     font-weight: 600;
     background-color: var(--surface-muted);
@@ -1596,7 +1598,7 @@ textarea:focus-visible,
 .seg-group {
     display: inline-flex;
     align-items: center;
-    background: #f1f5f9;
+    background: var(--surface-muted);
     padding: 3px;
     border-radius: 4px;
     gap: 2px;
@@ -1609,19 +1611,19 @@ textarea:focus-visible,
     font-size: 12px;
     font-weight: 600;
     padding: 5px 12px;
-    border-radius: 6px;
+    border-radius: 4px;
     cursor: pointer;
     transition: all 0.15s ease;
 }
 
 .more-link2.seg-btn:hover:not(:disabled) {
-    color: #0f172a;
+    color: var(--text-main);
     background: rgba(255, 255, 255, 0.5);
 }
 
 .more-link2.seg-btn.active {
     background: var(--card-bg);
-    color: #0f172a;
+    color: var(--text-main);
     font-weight: 700;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
@@ -1644,8 +1646,8 @@ textarea:focus-visible,
 
 .more-link2.filter-toggle-btn:hover:not(:disabled) {
     background: #f8fafc;
-    border-color: #cbd5e1;
-    color: #0f172a;
+    border-color: var(--line-strong);
+    color: var(--text-main);
 }
 
 .more-link2.filter-toggle-btn.active {
@@ -1706,7 +1708,7 @@ textarea:focus-visible,
 
 /* 필터 칩 (.filter-chip) */
 .more-link2.filter-chip {
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--line-strong);
     background: var(--card-bg);
     color: #475569;
     font-size: 11.5px;
@@ -1718,8 +1720,8 @@ textarea:focus-visible,
 }
 
 .more-link2.filter-chip:hover:not(:disabled) {
-    background: #f1f5f9;
-    color: #0f172a;
+    background: var(--surface-muted);
+    color: var(--text-main);
 }
 
 .more-link2.filter-chip.active {
@@ -1737,7 +1739,7 @@ textarea:focus-visible,
     font-size: 11.5px;
     font-weight: 600;
     padding: 4px 10px;
-    border-radius: 6px;
+    border-radius: 4px;
     cursor: pointer;
     margin-left: auto;
     transition: all 0.15s ease;
@@ -1759,7 +1761,7 @@ textarea:focus-visible,
 }
 
 .article-item.sent-border-neu {
-    border-left-color: #94a3b8;
+    border-left-color: var(--line-strong);
 }
 
 .article-meta-left {
@@ -1777,7 +1779,7 @@ textarea:focus-visible,
     min-height: 52px;
     padding: 10px 14px;
     background: var(--card-bg);
-    border: 1px dashed #cbd5e1;
+    border: 1px dashed var(--line-strong);
     border-radius: 4px;
     gap: 12px;
 }
@@ -1791,7 +1793,7 @@ textarea:focus-visible,
 .compact-banner-text {
     font-size: 12.5px;
     font-weight: 600;
-    color: #334155;
+    color: var(--text-sub);
 }
 
 .compact-banner-sub {
@@ -1806,7 +1808,7 @@ textarea:focus-visible,
     font-size: 12px;
     font-weight: 700;
     padding: 6px 14px;
-    border-radius: 6px;
+    border-radius: 4px;
     cursor: pointer;
     white-space: nowrap;
     transition: background 0.15s ease;
@@ -1832,7 +1834,7 @@ textarea:focus-visible,
 .empty-title {
     font-size: 14.5px;
     font-weight: 700;
-    color: #1e293b;
+    color: var(--text-main);
     margin-bottom: 4px;
 }
 
@@ -1953,7 +1955,7 @@ textarea:focus-visible,
     justify-content: center;
     font-size: 12px;
     font-weight: 600;
-    border-radius: 6px;
+    border-radius: 4px;
     background: transparent;
     color: var(--text-sub);
     border: 1px solid transparent;
@@ -1962,7 +1964,7 @@ textarea:focus-visible,
 }
 
 .more-link2.page-num-btn:hover:not(:disabled) {
-    background: #f1f5f9;
+    background: var(--surface-muted);
     color: var(--text-main);
 }
 
@@ -1978,7 +1980,7 @@ textarea:focus-visible,
     padding: 0 10px;
     font-size: 11.5px;
     font-weight: 600;
-    border-radius: 6px;
+    border-radius: 4px;
     border: 1px solid var(--line-soft);
     background: var(--card-bg);
     color: var(--text-sub);
@@ -1989,7 +1991,7 @@ textarea:focus-visible,
 
 .more-link2.page-nav-btn:hover:not(:disabled) {
     background: #f8fafc;
-    border-color: #cbd5e1;
+    border-color: var(--line-strong);
     color: var(--text-main);
 }
 
@@ -2073,7 +2075,7 @@ textarea:focus-visible,
 .more-link2.sentiment-chip-btn:hover:not(:disabled) {
     background-color: var(--surface-muted);
     color: var(--text-main);
-    border-color: #cbd5e1;
+    border-color: var(--line-strong);
 }
 
 .more-link2.sentiment-chip-btn.active.sent-chip-all {
@@ -2098,15 +2100,19 @@ textarea:focus-visible,
 }
 
 .more-link2.sentiment-chip-btn.active.sent-chip-neu {
-    background-color: #f1f5f9;
+    background-color: var(--surface-muted);
     color: #475569;
-    border-color: #94a3b8;
+    border-color: var(--line-strong);
     font-weight: 700;
 }
 
 .chip-dot-icon {
-    font-size: 11px;
-    line-height: 1;
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
 }
 
 /* --------------------------------------------------------------------------
@@ -2191,13 +2197,13 @@ textarea:focus-visible,
 }
 
 .app-shell.dark-mode .theme-toggle-btn:hover {
-    border-color: #60a5fa;
+    border-color: var(--line-strong);
     background-color: var(--surface-hover);
     color: #ffffff;
 }
 
 .app-shell.dark-mode .user-name {
-    color: #f1f5f9;
+    color: var(--text-main);
 }
 
 /* 다크 모드 카드 및 패널 테두리/그림자 강화 */
@@ -2273,7 +2279,7 @@ textarea:focus-visible,
 
 
 .app-shell.dark-mode .sub-filter-row {
-    background-color: #0f172a;
+    background-color: var(--surface-sub);
     border-top: 1px solid var(--line-soft);
 }
 
@@ -2297,8 +2303,8 @@ textarea:focus-visible,
 }
 
 .app-shell.dark-mode .more-link2.sentiment-chip-btn.active.sent-chip-neu {
-    background-color: #2d3748;
-    color: #e2e8f0;
+    background-color: var(--surface-muted);
+    color: var(--text-main);
     border-color: #718096;
 }
 
@@ -2315,7 +2321,7 @@ textarea:focus-visible,
 }
 
 .app-shell.dark-mode .stock-table td {
-    color: #f1f5f9;
+    color: var(--text-main);
     border-bottom: 1px solid #1a2234;
 }
 
@@ -2381,7 +2387,7 @@ textarea:focus-visible,
 }
 
 .app-shell.dark-mode .compact-banner-text {
-    color: #f1f5f9;
+    color: var(--text-main);
 }
 
 .app-shell.dark-mode .empty-state {
@@ -2397,7 +2403,7 @@ textarea:focus-visible,
     background-color: var(--card-bg);
     border: 1px solid var(--line-soft);
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
-    color: #f1f5f9;
+    color: var(--text-main);
 }
 
 /* ============================================================================
@@ -2454,7 +2460,7 @@ textarea:focus-visible,
     font-size: 12px;
     line-height: 1.45;
     border-bottom: 1px solid var(--line-soft);
-    border-radius: 4px 12px 0 0;
+    border-radius: 4px 4px 0 0;
     background: rgba(241, 245, 249, 0.7);
     color: var(--text-muted);
 }
@@ -2485,10 +2491,6 @@ textarea:focus-visible,
 }
 
 /* A2: 감성 칩 아이콘 및 건수 표시 */
-.sentiment-chip-btn .chip-dot-icon {
-    font-size: 8px;
-    line-height: 1;
-}
 
 .sentiment-chip-btn.sent-chip-pos .chip-dot-icon {
     color: var(--pos-color);
@@ -2499,7 +2501,7 @@ textarea:focus-visible,
 }
 
 .sentiment-chip-btn.sent-chip-neu .chip-dot-icon {
-    color: #94a3b8;
+    color: var(--flat-color);
 }
 
 .sentiment-chip-btn.zero-count {
@@ -2884,7 +2886,7 @@ textarea:focus-visible,
 .app-shell.dark-mode .stock-header-tier1 .back-to-list-btn {
     background: var(--surface-sub);
     border-color: var(--line-soft);
-    color: #f1f5f9;
+    color: var(--text-main);
 }
 
 .app-shell.dark-mode .stock-header-tier1 .back-to-list-btn:hover {
@@ -3045,14 +3047,13 @@ textarea:focus-visible,
 
 /* 판단 보류 칩 */
 .sentiment-chip-btn.sent-chip-none .chip-dot-icon {
-    color: transparent;
-    -webkit-text-stroke: 1px #94a3b8;
+    color: var(--text-muted);
 }
 
 .more-link2.sentiment-chip-btn.active.sent-chip-none {
     background-color: var(--surface-muted);
     color: var(--text-sub);
-    border-color: #94a3b8;
+    border-color: var(--line-strong);
     border-style: dashed;
     font-weight: 700;
 }
@@ -3092,7 +3093,7 @@ textarea:focus-visible,
 
 .app-shell.dark-mode .ai-card-body,
 .app-shell.dark-mode .summary-lines li {
-    color: #e2e8f0;
+    color: var(--text-main);
 }
 
 /* 수집 멈춤 경고 (#8, 2026-11-12): 마지막 성공 수집이 15분 넘게 지나면 본문 맨 위 */
@@ -3286,7 +3287,7 @@ textarea:focus-visible,
     color: var(--ink);
 }
 .app-shell.dark-mode .news-dot {
-    background: #60a5fa;
+    background: var(--text-muted);
 }
 
 /* 좁은 화면: 검색창이 화면 오른쪽에 있어 왼쪽 기준으로 넓히면 밖으로 나감 (11/13, 375px 에서 167~510) → 오른쪽 기준 */
@@ -3438,7 +3439,7 @@ textarea:focus-visible,
     color: var(--text-sub);
 }
 .live-sync-badge:hover {
-    background: #d1fae5;
+    background: var(--surface-muted);
     border-color: var(--ink);
     color: var(--text-main);
 }
@@ -3548,7 +3549,7 @@ textarea:focus-visible,
     content: '';
     position: absolute;
     left: 6px;
-    top: 16px;
+    top: 25px;
     width: 14px;
     height: 14px;
     border-radius: 50%;
@@ -3619,7 +3620,9 @@ textarea:focus-visible,
 .trend-down { background: transparent; color: var(--neg-color); }
 .trend-neutral { background: transparent; color: var(--text-sub); }
 .trend-hold { background: transparent; color: var(--text-muted); }
-.trend-hold::before { background: transparent; border: 1.5px dashed currentColor; width: 7px; height: 7px; }
+.trend-hold::before {
+    background: transparent;
+    border: 1.5px dashed currentColor; }
 .info-badge {
     display: inline-flex;
     align-items: center;
@@ -3746,8 +3749,10 @@ textarea:focus-visible,
     transition: background-color 0.18s ease-out;
 }
 .day-seg-open::after { background: var(--ink); }
-.day-seg:hover { background: var(--surface-sub); color: var(--text-main); }
-.day-seg.on { background: var(--sel-soft); color: var(--text-main); }
+.day-seg:hover {
+    color: var(--text-main); }
+.day-seg.on {
+    color: var(--text-main); }
 .day-seg.on::after { background: var(--sel-color); }
 .day-station {
     position: absolute;
@@ -3776,6 +3781,15 @@ textarea:focus-visible,
     z-index: 3;
 }
 .day-tick { position: absolute; top: 58px; transform: translateX(-50%); font-size: 11.5px; font-weight: 700; color: var(--text-muted); pointer-events: none; }
+.day-tick::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -14px;
+    width: 1px;
+    height: 10px;
+    background: var(--line-strong);
+}
 .day-line-caption { display: flex; gap: 12px; align-items: center; font-size: 12px; color: var(--text-muted); }
 .day-clear { border: 0; background: transparent; color: var(--text-main); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .day-seg, .day-seg::after { transition: none; } }
@@ -3788,7 +3802,7 @@ textarea:focus-visible,
 .app-shell .rank-badge,
 .app-shell .rank-1,
 .app-shell .rank-2,
-.app-shell .rank-3 { background: transparent; color: var(--text-main); border: 2px solid var(--ink); border-radius: 50%; width: 22px; height: 22px; line-height: 18px; }
+.app-shell .rank-3 { background: transparent; color: var(--text-main); border: 2px solid var(--ink); border-radius: 50%; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; line-height: 1; font-size: 11px; }
 .app-shell .rank-1 { background: var(--ink); color: var(--card-bg); }
 
 /* 글 상세: AI 요약은 색 상자 대신 위 굵은 선으로 나눈 구역, 역할은 글자 테두리 */
@@ -3822,9 +3836,9 @@ textarea:focus-visible,
 .app-shell.dark-mode .stock-tabs.underline-tabs .stock-tab-btn.active { color: var(--text-main); }
 .app-shell.dark-mode .trend-neutral { background: transparent; color: var(--text-sub); }
 /* 감성 칩의 '●' 글자 대신 그린 점 */
-.app-shell .chip-dot-icon { font-size: 0; width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; flex-shrink: 0; }
-.app-shell .sent-chip-none .chip-dot-icon { background: transparent; border: 1.5px dashed currentColor; width: 7px; height: 7px; }
-.app-shell .sentiment-chip-btn.sent-chip-none .chip-dot-icon { color: var(--text-muted); -webkit-text-stroke: 0; }
+.app-shell .sent-chip-none .chip-dot-icon {
+    background: transparent;
+    border: 1.5px dashed currentColor; }
 .day-seg-short { display: none; }
 @media (max-width: 640px) {
     .day-seg-long { display: none; }
@@ -3941,6 +3955,23 @@ textarea:focus-visible,
     background: color-mix(in srgb, var(--down-color) 22%, #fff);
     color: #14171c; }
 .chg-flat { background: var(--surface-muted); }
+/*  다크: 흰색과 섞으면 파스텔로 뜸(5차 리뷰), 카드색과 섞으면 2단계가 3단계보다 어두움(4차 리뷰) → 고정 회색과 섞어 단계 순서대로 밝아지게  */
+.app-shell.dark-mode .chg-up-1 {
+    background: color-mix(in srgb, var(--up-color) 30%, #22262d);
+    color: var(--text-main);
+}
+.app-shell.dark-mode .chg-up-2 {
+    background: color-mix(in srgb, var(--up-color) 60%, #22262d);
+    color: var(--text-main);
+}
+.app-shell.dark-mode .chg-down-1 {
+    background: color-mix(in srgb, var(--down-color) 30%, #22262d);
+    color: var(--text-main);
+}
+.app-shell.dark-mode .chg-down-2 {
+    background: color-mix(in srgb, var(--down-color) 60%, #22262d);
+    color: var(--text-main);
+}
 .map-sector {
     position: absolute;
     box-sizing: border-box;

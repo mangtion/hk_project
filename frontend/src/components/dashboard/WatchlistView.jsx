@@ -228,7 +228,7 @@ export function WatchlistView(props) {
                         }}
                         aria-pressed={isActive}
                       >
-                        <span className="chip-dot-icon">●</span>
+                        <span className="chip-dot-icon" aria-hidden="true" />
                         <span>{chip.label}{chip.count != null && ` ${chip.count}`}</span>
                       </button>
                     );
@@ -315,7 +315,7 @@ export function WatchlistView(props) {
                       setWatchlistArticlesPage(1);
                     }}
                   >
-                    초기화 ↺
+                    초기화 <Icon name="refresh" />
                   </button>
                 )}
               </div>

@@ -200,7 +200,7 @@ export function ArticleDetail({
             <table className="stock-table compact-table">
               <thead>
                 <tr>
-                  <th>종목명 (클릭 시 이동)</th>
+                  <th>종목</th>
                   <th>역할</th>
                   <th className="num-col">현재가</th>
                   <th className="num-col">오늘 등락률</th>

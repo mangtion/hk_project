@@ -190,7 +190,7 @@ export function HomeView(props) {
                 ))}
               </div>
 
-              {/* [V7] A2: 기사 내용 칩에 건수 표시("긍정 12"), 0건 칩 흐리게, ● 아이콘 통일 */}
+              {/* [V7] A2: 기사 내용 칩에 건수 표시("긍정 12"), 0건 칩 흐리게, 점 아이콘 통일 */}
               <div className="sentiment-filter-chips" role="group" aria-label="기사 내용 필터 칩">
                 {sentimentChips(homeSentimentCounts).map((chip) => {
                   const isActive = sentimentFilter === chip.key;
@@ -206,7 +206,7 @@ export function HomeView(props) {
                       }}
                       aria-pressed={isActive}
                     >
-                      <span className="chip-dot-icon">●</span>
+                      <span className="chip-dot-icon" aria-hidden="true" />
                       <span>{chip.label}{chip.count != null && ` ${chip.count}`}</span>
                     </button>
                   );
@@ -276,7 +276,7 @@ export function HomeView(props) {
                     setHomePage(1);
                   }}
                 >
-                  초기화 ↺
+                  초기화 <Icon name="refresh" />
                 </button>
               )}
             </div>
