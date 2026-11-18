@@ -902,10 +902,17 @@ textarea:focus-visible,
 
 .evidence-head {
     display: flex;
-    justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 6px 10px;
+}
+
+/* 카드 머리 오른쪽: 이 종목 현재가·오늘 등락률 (예전 위 표의 두 칸) */
+.evidence-quote-price {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .stock-jump-btn {
@@ -915,12 +922,6 @@ textarea:focus-visible,
     font-weight: 800;
     color: var(--primary-color);
     cursor: pointer;
-}
-
-.matched-kw-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
 }
 
 .evidence-reason {
@@ -2981,10 +2982,6 @@ textarea:focus-visible,
     align-self: flex-start;
     margin: 6px 0 2px;
     font-size: 12px;
-}
-
-.stock-table tr.mentioned-row td {
-    color: var(--text-muted);
 }
 
 .evidence-card.mentioned {

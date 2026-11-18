@@ -197,95 +197,32 @@ export function ArticleDetail({
           <div className="empty-text">연결된 종목이 없습니다.</div>
         ) : (
           <>
-            <table className="stock-table compact-table">
-              <thead>
-                <tr>
-                  <th>종목</th>
-                  <th>역할</th>
-                  <th className="num-col">현재가</th>
-                  <th className="num-col">오늘 등락률</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedRelatedStocks
-                  .filter((rel) => showMentioned || rel.role === 'MAIN')
-                  .map((rel) => {
-                    const quote = quoteOf(rel.code);
-                    return (
-                      <tr
-                        key={rel.code}
-                        className={rel.role === 'MAIN' ? '' : 'mentioned-row'}
-                        onClick={() => onSelectStock(rel.code)}
-                        title={`${rel.name} 종목 상세 화면으로 이동`}
-                      >
-                        <td>
-                          <strong>{rel.name}</strong>{' '}
-                          <span className="stock-code num">{rel.code}</span>
-                        </td>
-                        <td>
-                          <RoleBadge role={rel.role} />
-                        </td>
-                        <td className="num-col num">
-                          <QuotePrice price={quote?.price} />
-                        </td>
-                        <td className="num-col num">
-                          <QuoteRate rate={quote?.changeRate} size="sm" />
-                        </td>
-                      </tr>
-                    );
-                  })}
-              </tbody>
-            </table>
-            {quoteBasis && (
-              <div className="context-note quote-basis-note">
-                {quoteBasis} · 어제 종가 대비 이 종목의 현재 값입니다. 기사 때문에 움직였다는 뜻이 아닙니다.
-              </div>
-            )}
-
-            {mentionedRelated.length > 0 && (
-              <button
-                type="button"
-                className="mention-toggle-btn block"
-                aria-expanded={showMentioned}
-                onClick={() => setShowMentioned((prev) => !prev)}
-              >
-                {showMentioned
-                  ? '함께 언급 종목 접기'
-                  : `+${mentionedRelated.length} 함께 언급 종목 보기`}
-              </button>
-            )}
-
             <div className="evidence-list">
               {visibleEvidence.map((rel) => (
                 <div
                   key={rel.code}
                   className={`evidence-card ${rel.role === 'MAIN' ? '' : 'mentioned'}`}
                 >
+                  {/* 11/18: 표 한 줄 + 근거 카드로 같은 종목이 두 번 나오던 것 → 종목당 카드 하나 (이름·역할·현재가·등락률·근거).
+                      연결에 쓴 낱말 태그는 위 기사 키워드와 모양이 같아 중복처럼 보여서 뺌 */}
                   <div className="evidence-head">
                     <button
                       type="button"
                       className="btn-text stock-jump-btn"
                       onClick={() => onSelectStock(rel.code)}
-                      title={`${rel.name} 종목 상세 대시보드로 이동`}
+                      title={`${rel.name} 종목 상세 화면으로 이동`}
                     >
-                      {rel.name} <span className="stock-code num">({rel.code})</span> 상세 <Icon name="arrowRight" />
+                      {rel.name} <span className="stock-code num">{rel.code}</span> <Icon name="arrowRight" />
                     </button>
                     <span className="evidence-role">
                       <RoleBadge role={rel.role} />
-                      {rel.relationType && (
-                        <span className="stock-meta">{rel.relationType} 연결</span>
-                      )}
+                      {rel.relationType && <span className="stock-meta">{rel.relationType} 연결</span>}
+                    </span>
+                    <span className="evidence-quote-price num">
+                      <QuotePrice price={quoteOf(rel.code)?.price} />
+                      <QuoteRate rate={quoteOf(rel.code)?.changeRate} size="sm" />
                     </span>
                   </div>
-                  {rel.matchedKeywords?.length > 0 && (
-                    <div className="matched-kw-row">
-                      {rel.matchedKeywords.map((mk) => (
-                        <span key={mk} className="theme-tag">
-                          #{mk}
-                        </span>
-                      ))}
-                    </div>
-                  )}
                   {rel.reason && (
                     <div className="evidence-reason">
                       <strong>연결 이유:</strong> {rel.reason}
@@ -304,6 +241,25 @@ export function ArticleDetail({
                 </div>
               ))}
             </div>
+
+            {mentionedRelated.length > 0 && (
+              <button
+                type="button"
+                className="mention-toggle-btn block"
+                aria-expanded={showMentioned}
+                onClick={() => setShowMentioned((prev) => !prev)}
+              >
+                {showMentioned
+                  ? '함께 언급 종목 접기'
+                  : `+${mentionedRelated.length} 함께 언급 종목 보기`}
+              </button>
+            )}
+
+            {quoteBasis && (
+              <div className="context-note quote-basis-note">
+                {quoteBasis} · 어제 종가 대비 이 종목의 현재 값입니다. 기사 때문에 움직였다는 뜻이 아닙니다.
+              </div>
+            )}
           </>
         )}
       </div>
