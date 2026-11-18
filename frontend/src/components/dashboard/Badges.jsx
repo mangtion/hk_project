@@ -101,6 +101,13 @@ export function articleMetaText(article) {
   return parts.filter(Boolean).join(' · ');
 }
 
+// 이 글은 판단하지 않았지만(제목만·판단 보류) 같은 소식의 다른 기사가 받은 AI 판단 수. 판단이 하나도 없으면 null (11/18)
+export function groupSentimentText(article) {
+  const g = article.groupSentiment;
+  if (!g || article.sentiment || g.pos + g.neg + g.neu === 0) return null;
+  return `같은 소식 다른 기사 판단: 긍정 ${g.pos} · 부정 ${g.neg} · 중립 ${g.neu}`;
+}
+
 export function ArticleInfoBadges({ article, withNote = false, compact = false }) {
   if (!article) return null;
   return (

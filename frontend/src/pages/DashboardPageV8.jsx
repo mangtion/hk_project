@@ -203,7 +203,7 @@ export default function DashboardPageV8() {
     [todayMentions.data]
   );
 
-  const { commentsByStock, setCommentsByStock, loadComments } = useStockComments(selectedStockCode);
+  const { commentsByStock, setCommentsByStock, loadComments } = useStockComments(selectedStockCode, user?.username);
   const board = useBoardActions({ user, setCommentsByStock, loadComments, triggerToast, requireLogin, loginExpired: LOGIN_EXPIRED });
 
   // 종목 탐색: 검색어가 있으면 종목 검색 API(전체 종목), 없으면 오늘의 이슈 종목

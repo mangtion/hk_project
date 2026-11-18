@@ -140,6 +140,9 @@ export function toUiArticle(item) {
         sameNewsCount: Number.isInteger(s.sameNewsCount) ? s.sameNewsCount : null,
         firstReportPress: s.firstReportPress || '',
         firstReport: s.firstReport === true,
+        groupPositive: Number.isInteger(s.groupPositive) ? s.groupPositive : null,
+        groupNegative: Number.isInteger(s.groupNegative) ? s.groupNegative : null,
+        groupNeutral: Number.isInteger(s.groupNeutral) ? s.groupNeutral : null,
         matchedKeywords: s.matchedKeywords || [],
         // 목록 API에는 없고 상세 API(articleApi.get)에만 있음. 없으면 빈 값 (가짜 문장을 채우지 않음)
         reason: s.reason || '',
@@ -178,6 +181,10 @@ export function toUiArticle(item) {
     sameNewsCount: main && Number.isInteger(main.sameNewsCount) ? main.sameNewsCount : null,
     firstReportPress: main?.firstReportPress || '',
     firstReport: main?.firstReport === true,
+    // 같은 소식 묶음의 AI 판단 수 (서버 groupPositive…, 묶이지 않았으면 null). 제목만 받은 기사도 같은 소식 다른 기사의 판단을 보여 줌 (11/18)
+    groupSentiment: main && Number.isInteger(main.groupPositive)
+      ? { pos: main.groupPositive, neg: main.groupNegative ?? 0, neu: main.groupNeutral ?? 0 }
+      : null,
     // 제목이 주가가 이미 움직인 뒤 쓴 기사인가 (특징주·급등 …). 칸이 없는 서버면 false → 표시 안 함
     priceMoveTitle: item.priceMoveTitle === true,
     press: item.press || '',
@@ -251,7 +258,7 @@ export function toUiSummary(res) {
 
 /**
  * 종목 토론 게시판 글 → 화면 댓글 모양 (화면은 댓글형, 서버는 게시판: 댓글 하나 = 게시판 글 하나, 내용은 제목 칸)
- * likedByMe 는 목록 API에 없어서 처음에는 false, 공감을 누르면 서버 답으로 바뀜
+ * likedByMe: 목록 API 가 로그인한 사람 기준으로 줌 (11/17 백엔드 추가, 비로그인은 false)
  */
 export function toUiBoardComment(item, stockCode) {
   return {
@@ -262,7 +269,7 @@ export function toUiBoardComment(item, stockCode) {
     content: item.title,
     createdAt: item.createdAt,
     likes: item.likeCount,
-    likedByMe: false,
+    likedByMe: Boolean(item.likedByMe),
     replies: item.commentCount ?? 0, // 댓글 수 (11/17 댓글 화면 연결)
   };
 }

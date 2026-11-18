@@ -170,7 +170,7 @@ export function SearchBox({ allStocks, liveQuotes, addQuotes, rememberStocks, is
                 </button>
                 <button
                   type="button"
-                  className="star-btn"
+                  className={`star-btn ${isInWatchlist(s.code) ? 'active' : ''}`}
                   title={isInWatchlist(s.code) ? '관심종목 해제' : '관심종목 추가'}
                   aria-label={`${s.name} ${isInWatchlist(s.code) ? '관심종목 해제' : '관심종목 추가'}`}
                   onClick={() => onToggleWatchlist(s.code)}

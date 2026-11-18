@@ -1,6 +1,7 @@
 package com.hkteam2.stocknews.article;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -80,10 +81,13 @@ public class ArticleService {
 
     /** 조건에 맞는 기사 한 페이지 + 관련 종목 칩 (목록·관심 종목 글·검색이 같이 씀) */
     private ListResponse<ArticleResponse> findPage(Filter f, String sort, PageQuery pageQuery) {
+        // 요약을 기다리는 주요 공시 범위 = dart.py summarize_disclosures 와 같게 어제 0시부터. 날짜는 DB CURDATE() 대신 앱에서 KST 로 (docs/decisions.md)
+        LocalDateTime pendingSince = LocalDate.now(TimeUtils.KST).minusDays(1).atStartOfDay();
         long totalCount = articleMapper.countArticles(f.sourceType(), f.stockCode(), f.minRelevance(),
-                f.watchUserId(), f.likeKeyword(), f.from(), f.sentiment(), f.channel());
+                f.watchUserId(), f.likeKeyword(), f.from(), f.sentiment(), f.channel(), pendingSince);
         List<ArticleRow> rows = articleMapper.findArticles(f.sourceType(), f.stockCode(), f.minRelevance(),
-                f.watchUserId(), f.likeKeyword(), f.from(), f.sentiment(), f.channel(), sort, pageQuery.limit(), pageQuery.offset());
+                f.watchUserId(), f.likeKeyword(), f.from(), f.sentiment(), f.channel(), pendingSince,
+                sort, pageQuery.limit(), pageQuery.offset());
         if (rows.isEmpty()) {
             return new ListResponse<>(List.of(), totalCount);
         }

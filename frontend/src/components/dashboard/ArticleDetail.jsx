@@ -3,7 +3,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useQuoteStream } from '../../hooks/useQuoteStream';
 import { sourceLabelOf, quoteBasisText, safeUrl } from './utils';
 import { CONTEXT_TIP } from './constants';
-import { QuotePrice, QuoteRate, JudgeBadge, missingSummaryText, AiNote, ArticleInfoBadges, RoleBadge } from './Badges';
+import { QuotePrice, QuoteRate, JudgeBadge, missingSummaryText, groupSentimentText, AiNote, ArticleInfoBadges, RoleBadge } from './Badges';
 import { StockComments } from './StockComments';
 import { LinkFeedback } from './LinkFeedback';
 import { Icon } from './Icon';
@@ -161,7 +161,10 @@ export function ArticleDetail({
           </div>
         </div>
         {article.hasSummary === false ? (
-          <div className="summary-missing">{missingSummaryText(article)}</div>
+          <div className="summary-missing">
+            {missingSummaryText(article)}
+            {groupSentimentText(article) && <div className="summary-missing-group num">{groupSentimentText(article)}</div>}
+          </div>
         ) : (
           <ul className="summary-lines">
             {article.summary.map((line, idx) => (

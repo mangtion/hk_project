@@ -1,6 +1,7 @@
 // 서버 응답 → 화면 모양 변환 시험 (docs/api.md 의 칸 이름 기준)
 import { describe, expect, it } from 'vitest';
-import { collectStaleMinutes, dayLabel, daysAgoKst, toDisplayTime, toUiArticle, toUiMentionSeries, marketSession, toUiSummary } from './adapters';
+import { collectStaleMinutes, dayLabel, daysAgoKst, toDisplayTime, toUiArticle, toUiBoardComment, toUiMentionSeries, marketSession, toUiSummary } from './adapters';
+import { groupSentimentText } from '../components/dashboard/Badges';
 
 const stock = (code, extra) => ({ stockCode: code, stockName: `종목${code}`, matchType: 'DIRECT', ...extra });
 
@@ -43,6 +44,22 @@ describe('toUiArticle', () => {
     const news = toUiArticle({ channel: 'RSS', disclosureType: '자기주식 취득', disclosureKind: 'MANDATORY' });
     expect(news.isDisclosure).toBe(false);
     expect(news.disclosureType).toBeNull();
+  });
+});
+
+describe('11/18 서버 칸 연결', () => {
+  it('게시판 공감 표시는 서버 likedByMe 그대로', () => {
+    expect(toUiBoardComment({ postId: 1, title: 'x', likedByMe: true }, '005930').likedByMe).toBe(true);
+    expect(toUiBoardComment({ postId: 2, title: 'x' }, '005930').likedByMe).toBe(false);
+  });
+  it('판단 안 한 글에만 같은 소식 다른 기사 판단 수, 판단이 없으면 안 보임', () => {
+    const base = { articleId: 9, channel: 'RSS', sourceType: 'NEWS', title: 't', publishedAt: '2026-11-18T09:00:00+09:00' };
+    const unjudged = toUiArticle({ ...base, stocks: [stock('005930', { role: 'MAIN', isMain: true, groupPositive: 2, groupNegative: 1, groupNeutral: 0 })] });
+    expect(groupSentimentText(unjudged)).toBe('같은 소식 다른 기사 판단: 긍정 2 · 부정 1 · 중립 0');
+    const judged = toUiArticle({ ...base, summary: '요약 문장.', model: 'm', stocks: [stock('005930', { role: 'MAIN', isMain: true, sentiment: 'POSITIVE', groupPositive: 2, groupNegative: 0, groupNeutral: 0 })] });
+    expect(groupSentimentText(judged)).toBeNull();
+    const none = toUiArticle({ ...base, stocks: [stock('005930', { role: 'MAIN', isMain: true, groupPositive: 0, groupNegative: 0, groupNeutral: 0 })] });
+    expect(groupSentimentText(none)).toBeNull();
   });
 });
 

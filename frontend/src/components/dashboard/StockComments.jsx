@@ -197,7 +197,7 @@ export function StockComments({
                       <button
                         type="button"
                         className="link-btn"
-                        onClick={() => onDelete(cid)}
+                        onClick={() => window.confirm('이 의견을 지울까요? 지우면 되돌릴 수 없습니다.') && onDelete(cid)}
                         aria-label="내 댓글 삭제"
                       >
                         삭제

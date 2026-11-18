@@ -224,10 +224,10 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
     const controller = new AbortController();
     receive('stock', controller.signal, (signal) =>
       articleApi
-        .list({ stockCode: selectedStockCode, source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam, period: periodParam }, { signal })
+        .list({ stockCode: selectedStockCode, source: 'NEWS', page: 1, size: 100, sentiment: sentimentParam, channel: channelParam, period: periodParam }, { signal })
         .then((res) => res.items || []), setStockArticles);
     return () => controller.abort();
-  }, [stockNewsOpen, selectedStockCode, sentimentParam, periodParam, articlesTick, receive]);
+  }, [stockNewsOpen, selectedStockCode, sentimentParam, channelParam, periodParam, articlesTick, receive]);
 
   // 관심 종목 화면: 관심 종목 글 모아 보기 (최근 100건)
   const watchOpen = activeNav === 'watchlist' && Boolean(user) && watchlistCodes.length > 0;
@@ -279,9 +279,10 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
       stockArticles
         .filter(notSns)
         .filter((art) => art.relatedStocks.some((r) => r.code === selectedStockCode))
+        .filter((art) => matchesChannel(art, channelFilter))
         .filter(inPeriod(articlePeriod))
         .filter((art) => !onlyMainRole || isMainFor(art, [selectedStockCode])),
-    [stockArticles, selectedStockCode, articlePeriod, onlyMainRole]
+    [stockArticles, selectedStockCode, channelFilter, articlePeriod, onlyMainRole]
   );
   const stockFeedArticles = useMemo(
     () => sortArticles(stockBaseArticles.filter((art) => matchesSentiment(art, sentimentFilter)), articleSort, [selectedStockCode]),
@@ -289,7 +290,7 @@ export function useArticleFeeds({ nav, filters, user, watchlistCodes, rememberSt
   );
   const stockCounts = useMemo(() => countSentiments(stockBaseArticles), [stockBaseArticles]);
   const stockSentimentCounts = useStickyCounts(stockCounts, sentimentFilter,
-    ['stock', selectedStockCode, articlePeriod, onlyMainRole].join('|'));
+    ['stock', selectedStockCode, channelFilter, articlePeriod, onlyMainRole].join('|'));
 
   // ---- 관심 종목: "관심 종목이 주인공인 글만" ----
   const watchlistBaseArticles = useMemo(

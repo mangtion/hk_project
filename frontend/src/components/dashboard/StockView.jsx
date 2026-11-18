@@ -1,6 +1,6 @@
 // V7 대시보드에서 나눈 화면 (2026-11-11): 종목별 조회: 요약·차트·뉴스·토론. 동작은 나누기 전과 같음
 // 상태와 처리 함수는 DashboardPageV8(과 hooks/)이 갖고, 이 화면은 받은 값으로 그리기만 함
-import { STOCK_TABS, TREND_PERIODS, ARTICLE_PERIODS, COMMENT_TAGS, ARTICLE_PAGE_SIZE } from './constants';
+import { STOCK_TABS, TREND_PERIODS, ARTICLE_PERIODS, COMMENT_TAGS, ARTICLE_PAGE_SIZE, CHANNEL_FILTERS } from './constants';
 import { sentimentChips, formatDateTime, parseComment, safeUrl } from './utils';
 import { QuotePrice, QuoteRate, AiNote, SentimentBar, TopSentimentBadge, TITLE_ONLY_TIP } from './Badges';
 import { MentionTrendChart } from './MentionTrendChart';
@@ -42,6 +42,8 @@ export function StockView(props) {
     selectedStock,
     selectedStockCode,
     sentimentFilter,
+    channelFilter,
+    setChannelFilter,
     setArticlePeriod,
     setArticleSort,
     setIsFilterExpanded,
@@ -144,7 +146,9 @@ export function StockView(props) {
             </thead>
             <tbody>
               {filteredStockList.map((st, idx) => {
-                const rankClass = idx < 3 ? `rank-${idx + 1}` : '';
+                // 순위 번호·메달은 순위로 정렬했을 때만 (11/18: 가나다순에서 DL 이 1위 메달을 받았음)
+                const ranked = stockListSort !== 'name';
+                const rankClass = ranked && idx < 3 ? `rank-${idx + 1}` : '';
                 return (
                   <tr
                     key={st.code}
@@ -160,15 +164,15 @@ export function StockView(props) {
                     }}
                   >
                     <td>
-                      <span className={`rank-badge num ${rankClass}`}>{idx + 1}</span>
+                      {ranked && <span className={`rank-badge num ${rankClass}`}>{idx + 1}</span>}
                       <strong>{st.name}</strong>{' '}
                       <span className="stock-code num">{st.code}</span>
                       {st.matchedTheme && <span className="theme-tag">테마: {st.matchedTheme}</span>}
                     </td>
                     <td>
-                      <span className="source-pill">{st.market}</span> {st.sector} ·{' '}
+                      <span className="source-pill">{st.market}</span> {st.sector}
                       {st.themes.length > 0 && (
-                        <span className="stock-meta">#{st.themes.slice(0, 2).join(' #')}</span>
+                        <span className="stock-meta"> · #{st.themes.slice(0, 2).join(' #')}</span>
                       )}
                     </td>
                     <td className="num-col num">
@@ -198,7 +202,7 @@ export function StockView(props) {
                     <td className="num-col">
                       <button
                         type="button"
-                        className="star-btn"
+                        className={`star-btn ${isInWatchlist(st.code) ? 'active' : ''}`}
                         aria-label={`${st.name} ${isInWatchlist(st.code) ? '관심종목 해제' : '관심종목 추가'}`}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -481,6 +485,23 @@ export function StockView(props) {
               {/* 통합 필터 툴바 */}
               <div className="unified-feed-toolbar">
                 <div className="feed-toolbar-left">
+                  {/* 뉴스 / 공시 (11/18: 홈·관심 종목엔 있고 종목 화면에만 없었음) */}
+                  <div className="seg-group" role="group" aria-label="출처 필터">
+                    {CHANNEL_FILTERS.map((ch) => (
+                      <button
+                        key={ch.key}
+                        type="button"
+                        className={`more-link2 seg-btn ${channelFilter === ch.key ? 'active' : ''}`}
+                        aria-pressed={channelFilter === ch.key}
+                        onClick={() => {
+                          setChannelFilter(ch.key);
+                          setStockNewsPage(1);
+                        }}
+                      >
+                        {ch.label}
+                      </button>
+                    ))}
+                  </div>
                   <div className="sentiment-filter-chips" role="group" aria-label="기사 내용 필터 칩">
                     {sentimentChips(stockSentimentCounts).map((chip) => {
                       const isActive = sentimentFilter === chip.key;

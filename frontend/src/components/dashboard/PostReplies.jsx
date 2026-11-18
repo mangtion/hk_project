@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { boardApi } from '../../api';
+import { COMMENT_MAX_LENGTH } from './constants';
 import { formatDateTime } from './utils';
 
-const REPLY_MAX = 500;
+// 댓글도 의견과 같은 길이로 (11/18: 의견 200자인데 댓글이 500자였음)
+const REPLY_MAX = COMMENT_MAX_LENGTH;
 
 /**
  * 종목 의견 하나에 달린 댓글 (2026-11-17: 백엔드 댓글 API 를 화면에 연결). 펼칠 때 받음, 오래된 순
@@ -73,7 +75,7 @@ export function PostReplies({ postId, count, user, onRequireLogin }) {
                     <strong>{c.authorLoginId}</strong>
                     <span className="num">{formatDateTime(c.createdAt)}</span>
                     {user?.username === c.authorLoginId && (
-                      <button type="button" className="link-btn" onClick={() => remove(c.commentId)} aria-label="내 댓글 삭제">
+                      <button type="button" className="link-btn" onClick={() => window.confirm('이 댓글을 지울까요? 지우면 되돌릴 수 없습니다.') && remove(c.commentId)} aria-label="내 댓글 삭제">
                         삭제
                       </button>
                     )}

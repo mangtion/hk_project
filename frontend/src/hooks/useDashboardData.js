@@ -152,7 +152,8 @@ export function useStockSummaries(stockCode, retryTick) {
 }
 
 // 종목별 토론 의견 { 종목코드: [의견] } (게시판 API). 화면은 댓글형, 서버는 게시판: 의견 하나 = 게시판 글 하나
-export function useStockComments(stockCode) {
+// userKey: 로그인·로그아웃하면 다시 받음 (공감 표시 likedByMe 가 사람마다 다름)
+export function useStockComments(stockCode, userKey) {
   const [commentsByStock, setCommentsByStock] = useState({});
   const loadComments = useCallback((code) => {
     if (!code) return;
@@ -168,7 +169,7 @@ export function useStockComments(stockCode) {
   }, []);
   useEffect(() => {
     loadComments(stockCode);
-  }, [stockCode, loadComments]);
+  }, [stockCode, userKey, loadComments]);
   return { commentsByStock, setCommentsByStock, loadComments };
 }
 
