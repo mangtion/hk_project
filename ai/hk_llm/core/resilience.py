@@ -41,7 +41,6 @@ STATE_FILE = LOG_DIR / "breaker_state.json"
 FAIL_THRESHOLD = 3  # 연속 실패 이만큼이면 쉼 (잠깐 실패 1~2번으로 쉬지 않게)
 BASE_OPEN = 10 * 60  # 처음 쉬는 시간(초) = 수집 2번
 MAX_OPEN = 60 * 60  # 가장 긴 쉬는 시간(초). RSS 가 담는 시간(최소 약 1.4시간)보다 짧게
-PROBE_TIMEOUT = 30 * 60  # 시험 요청 결과가 이만큼 안 남으면 다시 시험 (결과를 안 알린 경로가 있어도 영영 막히지 않게)
 SLOW_DOWN = {429, 503}  # "나중에 다시" 라는 응답 → 연속 실패를 기다리지 않고 바로 쉼 (Azure: accelerated circuit breaking)
 # 시험 요청(half-open)이 이 시간 안에 success/failure 로 끝나지 않으면 결과를 못 받은 것으로 보고 다시 시험을 허용.
 # 시험을 받은 쪽이 결과 없이 넘어가면(유료 기사·AI 고지로 건너뜀, 프로세스 종료 등) "시험 중"으로 영영 막히던 것 (2026-11-10 지승현 검토)
