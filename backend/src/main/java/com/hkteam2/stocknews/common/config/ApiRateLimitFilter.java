@@ -11,6 +11,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import com.hkteam2.stocknews.common.error.ErrorCode;
 
@@ -42,6 +43,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
     private final int perMinute;
     private final Clock clock;
     private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
+    /** 주소를 디코드·정리해서 봄 (스프링이 어느 API 로 보낼지 정할 때와 같은 모양) */
+    private final UrlPathHelper paths = new UrlPathHelper();
 
     @Autowired
     public ApiRateLimitFilter(@Value("${app.rate-limit.per-minute:600}") int perMinute) {
@@ -55,7 +58,9 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return perMinute <= 0 || !request.getRequestURI().startsWith("/api/");
+        // 11/19 보안 검토: getRequestURI 는 디코드 전 원래 글자라 /%61pi/status 처럼 쓰면 '/api/' 로 시작하지 않아 세지 않았는데,
+        // 스프링은 디코드해서 /api/status 로 보냄 → 제한을 그냥 지나갔음 (nginx 경유로 확인). 디코드·정리한 주소로 판단
+        return perMinute <= 0 || !paths.getPathWithinApplication(request).startsWith("/api/");
     }
 
     @Override
