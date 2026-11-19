@@ -12,7 +12,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * 로그인 시도 제한 (무차별 대입 막기). 같은 아이디 + 같은 IP 에서 10분 안에 5번 틀리면 그때부터 1분 동안 막음.
- * - 1분이 지나면 풀림 (2026-11-16: 10분 → 1분, 사용자 "1분 뒤에 다시 풀리게"). 10분 안에 센 횟수는 그대로라 풀린 뒤 또 틀리면 바로 다시 1분
+ * - 1분이 지나면 풀림 (2026-11-16: 10분 → 1분, 사용자 "1분 뒤에 다시 풀리게"). 10분 안에 센 횟수는 그대로라 풀린 뒤 또 틀리면 바로 다시 잠김
+ *   (11/19: 다시 잠길 때마다 2분·4분·8분… 으로 늘어남, 10분까지)
  *   (풀릴 때 횟수를 지우면 1분마다 5번씩 다시 시도할 수 있음)
  * - 막힌 동안은 비밀번호 검사(BCrypt)도 하지 않음 → 서버 부담도 줄임
  * - 성공하면 그 기록을 지움
@@ -65,13 +66,13 @@ public class LoginAttemptLimiter {
      * 11/18: 예전엔 isLocked 확인 뒤 검사라, 같은 아이디로 동시에 50번 보내면 50번 모두 BCrypt 를 돌았음 →
      * 이미 틀린 수 + 검사 중인 수가 5번이면 더 받지 않음
      * 11/19: 5번을 채운 뒤에는 잠금(1분)이 풀리면 한 번에 하나씩만 받음. 예전엔 틀린 수가 5라서 잠금이 풀려도
-     * 10분 창이 끝날 때까지 계속 막혔음 (화면은 '1분 뒤 다시'라고 안내 — QA 지적). 또 틀리면 onFailure 가 다시 1분 잠금
+     * 10분 창이 끝날 때까지 계속 막혔음 (화면은 "1분 뒤 다시"라고 안내 — QA 지적). 또 틀리면 onFailure 가 다시 잠금(점점 길게)
      */
     public boolean tryStart(String loginId, String ip) {
         Instant now = clock.instant();
         AtomicBoolean ok = new AtomicBoolean();
         attempts.compute(key(loginId, ip), (k, old) -> {
-            Attempts a = old == null || old.windowEnded(now, window) ? new Attempts(now, 0, null, 0) : old;
+            Attempts a = current(old, now);
             boolean full = a.failures() < maxFailures ? a.failures() + a.inFlight() >= maxFailures : a.inFlight() > 0;
             if (a.locked(now) || full) {
                 return a;
@@ -82,13 +83,16 @@ public class LoginAttemptLimiter {
         return ok.get();
     }
 
-    /** 틀렸을 때. 10분 안에 5번째부터는 틀릴 때마다 1분 잠금 */
+    /**
+     * 틀렸을 때. 10분 안에 5번째부터는 틀릴 때마다 잠금. 잠금은 1분 → 2분 → 4분 … 으로 늘어남 (창 길이까지)
+     * 11/19 보안 검토: 풀린 뒤 하나씩 받게 바꾸자 10분에 맞혀 볼 수 있는 수가 늘어남 → 계속 틀릴수록 오래 기다리게
+     */
     public void onFailure(String loginId, String ip) {
         Instant now = clock.instant();
         attempts.compute(key(loginId, ip), (k, old) -> {
-            Attempts a = old == null || old.windowEnded(now, window) ? new Attempts(now, 0, null, 0) : old;
+            Attempts a = current(old, now);
             int failures = a.failures() + 1;
-            return new Attempts(a.windowStart(), failures, failures >= maxFailures ? now.plus(lock) : a.lockedUntil(),
+            return new Attempts(a.windowStart(), failures, failures >= maxFailures ? now.plus(lockFor(failures)) : a.lockedUntil(),
                     Math.max(0, a.inFlight() - 1));
         });
         if (attempts.size() > CLEANUP_SIZE && now.isAfter(lastCleanup.plus(CLEANUP_EVERY))) {
@@ -106,6 +110,17 @@ public class LoginAttemptLimiter {
     public void release(String loginId, String ip) {
         attempts.computeIfPresent(key(loginId, ip), (k, a) ->
                 new Attempts(a.windowStart(), a.failures(), a.lockedUntil(), Math.max(0, a.inFlight() - 1)));
+    }
+
+    /** 창이 끝났어도 아직 잠겨 있으면 그대로 (늘어난 잠금이 창 끝에서 사라지지 않게) */
+    private Attempts current(Attempts old, Instant now) {
+        return old == null || (old.windowEnded(now, window) && !old.locked(now)) ? new Attempts(now, 0, null, 0) : old;
+    }
+
+    /** 5번째 1배, 6번째 2배, 7번째 4배 … 창 길이를 넘지 않음 */
+    private Duration lockFor(int failures) {
+        Duration d = lock.multipliedBy(1L << Math.min(failures - maxFailures, 20));
+        return d.compareTo(window) > 0 ? window : d;
     }
 
     private static String key(String loginId, String ip) {

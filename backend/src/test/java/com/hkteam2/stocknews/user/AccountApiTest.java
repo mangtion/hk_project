@@ -160,6 +160,38 @@ class AccountApiTest extends ApiTestSupport {
     }
 
     @Test
+    void 비밀번호_찾기_2단계로도_없는_아이디를_계속_넣으면_429() throws Exception {
+        // 11/19 보안 검토: 아이디마다 새로 세는 제한이라 2단계로 가입자 목록을 모을 수 있었음
+        for (int i = 0; i < 20; i++) {
+            mvc.perform(post("/api/auth/recovery/reset").with(from("10.8.1.1")).contentType(JSON)
+                            .content("{\"loginId\":\"zzghost" + i + "\",\"answer\":\"x\",\"newPassword\":\"resetpass1\"}"))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(post("/api/auth/recovery/reset").with(from("10.8.1.1")).contentType(JSON)
+                        .content("{\"loginId\":\"zzghost99\",\"answer\":\"x\",\"newPassword\":\"resetpass1\"}"))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void 아이디_찾기는_성공해도_틀린_횟수를_지우지_않는다() throws Exception {
+        // 11/19 보안 검토: 자기 계정으로 한 번 성공해 횟수를 0 으로 돌릴 수 있었음
+        String token = tokenOf("zzacc12");
+        setRecovery(token, "CHILDHOOD_FRIEND", "철수");
+        String wrong = "{\"question\":\"CHILDHOOD_FRIEND\",\"answer\":\"철수\",\"password\":\"wrongpass1\"}";
+        String right = "{\"question\":\"CHILDHOOD_FRIEND\",\"answer\":\"철수\",\"password\":\"" + PASSWORD + "\"}";
+        for (int i = 0; i < 4; i++) {
+            mvc.perform(post("/api/auth/recovery/find-id").with(from("10.8.2.1")).contentType(JSON).content(wrong))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(post("/api/auth/recovery/find-id").with(from("10.8.2.1")).contentType(JSON).content(right))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/auth/recovery/find-id").with(from("10.8.2.1")).contentType(JSON).content(wrong))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/auth/recovery/find-id").with(from("10.8.2.1")).contentType(JSON).content(right))
+                .andExpect(status().isTooManyRequests()); // 5번째 틀린 뒤라 맞아도 429
+    }
+
+    @Test
     void 휴대폰_번호_질문은_더_고를_수_없다() throws Exception {
         // 답이 숫자 4자리라 맞혀 보기 쉬움 (11/19)
         String token = tokenOf("zzacc11");

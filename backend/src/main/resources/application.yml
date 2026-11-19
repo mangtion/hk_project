@@ -55,7 +55,12 @@ app:
     # 토큰 유효 시간(분)
     expiration-minutes: 60
 
+# API 문서(Swagger)·demo.html 켜기 (11/19 QA): 개발·시연은 켬(기본). 실제로 내보낼 때는 .env 에 API_DOCS_ENABLED=false
+# 꺼지면 /swagger-ui.html·/v3/api-docs 는 404, /demo.html 은 SecurityConfig 가 막음
 springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
   swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
     # API 문서 화면 주소: http://localhost:8080/swagger-ui.html
     path: /swagger-ui.html

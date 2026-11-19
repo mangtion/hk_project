@@ -119,22 +119,38 @@ public class AccountService {
      * 비밀번호 찾기 2단계: 답이 맞으면 새 비밀번호로 바꿈. 아이디+접속 주소별로 10분에 5번까지,
      * 그리고 접속 주소와 상관없이 계정 하나에 하루 10번까지 (11/19 보안 검토: 주소를 바꿔 가며 답을 맞혀 볼 수 있었음).
      * 한계: 남이 일부러 틀려 그 계정의 비밀번호 찾기를 하루 막을 수는 있음 (로그인은 막히지 않음)
+     * 없는 아이디는 1단계와 같은 '없음' 횟수로 셈 (11/19 보안 검토: 아이디마다 새로 세는 제한이라 여기로 가입자 목록을 모을 수 있었음)
      */
     @Transactional
     public void resetPassword(AccountRequests.ResetPassword req, String ip) {
         String key = "reset:" + req.loginId();
-        Guard g = new Guard().with(limiter, key, ip).with(accountLimiter, key, ANY_IP).start();
+        Guard ask = new Guard().with(askLimiter, "ask", ip).start();
+        Guard g;
+        try {
+            g = new Guard().with(limiter, key, ip).with(accountLimiter, key, ANY_IP).start();
+        } catch (RuntimeException e) {
+            ask.release();
+            throw e;
+        }
         User user;
         boolean matches;
         try {
             user = userMapper.findByLoginId(req.loginId())
                     .filter(u -> RecoveryQuestion.of(u.getRecoveryQuestion()).isPresent())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.RECOVERY_NOT_SET));
-            matches = answerHasher.matches(question(user.getRecoveryQuestion()), req.answer(), user.getRecoveryAnswerHmac());
+                    .orElse(null);
+            matches = user != null
+                    && answerHasher.matches(question(user.getRecoveryQuestion()), req.answer(), user.getRecoveryAnswerHmac());
         } catch (RuntimeException e) {
+            ask.release();
             g.release();
             throw e;
         }
+        if (user == null) {
+            ask.fail();
+            g.release();
+            throw new BusinessException(ErrorCode.RECOVERY_NOT_SET);
+        }
+        ask.release();
         if (!matches) {
             g.fail();
             throw new BusinessException(ErrorCode.RECOVERY_ANSWER_MISMATCH);
@@ -169,7 +185,9 @@ public class AccountService {
             g.fail();
             throw new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND);
         }
-        g.ok();
+        // 성공해도 센 것을 지우지 않음 (11/19 보안 검토: 공격자가 자기 계정으로 한 번 성공해 전체 횟수를 0 으로 돌릴 수 있었음)
+        // → 틀린 수는 창(하루·10분)이 끝나야 사라짐
+        g.release();
         return new AccountResponses.FoundLoginId(found.getLoginId());
     }
 

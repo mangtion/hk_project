@@ -74,6 +74,30 @@ class LoginAttemptLimiterTest {
     }
 
     @Test
+    void 계속_틀리면_잠금이_1분_2분_4분으로_늘어난다() {
+        // 11/19 보안 검토: 풀린 뒤 1분마다 하나씩 받으면 10분에 맞혀 볼 수가 늘어남
+        fail(5, "user1", "1.1.1.1");
+        clock.plus(Duration.ofMinutes(1).plusSeconds(1));
+        fail(1, "user1", "1.1.1.1");
+        clock.plus(Duration.ofSeconds(110));
+        assertThat(limiter.isLocked("user1", "1.1.1.1")).as("두 번째 잠금은 2분").isTrue();
+        clock.plus(Duration.ofSeconds(11));
+        assertThat(limiter.isLocked("user1", "1.1.1.1")).isFalse();
+        fail(1, "user1", "1.1.1.1");
+        clock.plus(Duration.ofMinutes(3).plusSeconds(50));
+        assertThat(limiter.isLocked("user1", "1.1.1.1")).as("세 번째 잠금은 4분").isTrue();
+    }
+
+    @Test
+    void 잠금이_창_끝을_넘어가도_창이_끝났다고_풀리지_않는다() {
+        LoginAttemptLimiter strict = new LoginAttemptLimiter(1, Duration.ofMinutes(10), Duration.ofMinutes(10), clock);
+        clock.plus(Duration.ofMinutes(9));
+        strict.onFailure("user1", "1.1.1.1"); // 창 9분째에 10분 잠금 → 19분까지
+        clock.plus(Duration.ofMinutes(5));
+        assertThat(strict.tryStart("user1", "1.1.1.1")).isFalse();
+    }
+
+    @Test
     void 틀린_횟수는_십분이_지나면_처음부터_센다() {
         fail(4, "user1", "1.1.1.1");
         clock.plus(Duration.ofMinutes(11));

@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import text
 
-from hk_llm.core.config import KST
+from hk_llm.core.config import KST, LOG_DIR
 from hk_llm.core.db import get_engine
 from hk_llm.core.util import get_logger
 from hk_llm.run import run
@@ -27,6 +27,7 @@ from hk_llm.steps.sns import TOP, run_locked
 from hk_llm.steps.step5_summary import BATCH
 
 INTERVAL = 300  # 초
+HEARTBEAT = LOG_DIR / "loop_heartbeat"  # 차례마다 건드림 → docker healthcheck 가 수정 시각을 봄
 EARLY_WAKE = 5  # 초. 정각 차례가 이만큼 일찍 시작해도 그 시의 차례로 봄
 DB_WAIT = 120  # 초. 시작할 때 DB 를 기다리는 최대 시간 (MariaDB 가 켜지는 데 보통 10~30초)
 DB_RETRY = 3  # 초. 그동안 다시 확인하는 간격
@@ -76,6 +77,9 @@ def main(limit=BATCH):
     log.info("자동 실행 시작 (SNS %s)", "켜짐" if sns_on else "꺼짐")
     wait_for_db(engine)
     while True:
+        # 살아 있다는 표시 (11/19 QA): docker-compose 의 healthcheck 가 이 파일이 20분 넘게 안 바뀌면 unhealthy 로 봄
+        HEARTBEAT.parent.mkdir(parents=True, exist_ok=True)
+        HEARTBEAT.touch()
         hour = run_hour(datetime.now(KST))
         if sns_on and hour != sns_hour:
             sns_hour = hour

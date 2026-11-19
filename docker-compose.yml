@@ -81,6 +81,14 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+    # 헬스체크 (11/19 QA): 수집기는 웹 서버가 아니라서, 차례(5분)마다 건드리는 loop_heartbeat 가 20분 넘게 그대로면 unhealthy
+    # (한 차례가 밀린 글 따라잡기로 길어져도 20분이면 넉넉). 시작할 때 DB 를 최대 2분 기다리므로 처음 5분은 세지 않음
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(time.time() - os.path.getmtime('/app/hk_llm/logs/loop_heartbeat') > 1200)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
     profiles: ["ai", "full"]
 
   ai-api:
@@ -102,6 +110,13 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+    # 헬스체크 (11/19 QA): /health 가 답하는지. slim 이미지에 curl 이 없어 파이썬으로
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     profiles: ["ai", "full"]
 
   # ----- 프론트 (profile: full) — 시연 PC. 개발할 때는 frontend 폴더에서 npm run dev -----
@@ -113,6 +128,13 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+    # 헬스체크 (11/19 QA): nginx 가 화면(index.html)을 주는지. alpine 이미지의 wget 으로
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     profiles: ["full"]
 
 volumes:

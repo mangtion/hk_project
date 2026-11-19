@@ -11,7 +11,7 @@ const accountError = (err, fallback) =>
   err?.code === 'WRONG_PASSWORD'
     ? '비밀번호가 맞지 않아요. 다시 입력해 주세요.'
     : err?.status === 429
-      ? '여러 번 틀렸어요. 1분 뒤에 다시 시도해 주세요.'
+      ? '여러 번 틀려 잠시 막혔어요. 시간이 지난 뒤 다시 시도해 주세요.'
       : err?.status === 400 && err.message
         ? err.message
         : fallback;
@@ -186,7 +186,7 @@ export function MyPageView({ user, onLogin, onLogout, onWithdrawn, onGoWatchlist
         err?.code === 'WRONG_PASSWORD'
           ? '비밀번호가 맞지 않아요. 다시 입력해 주세요.'
           : err?.status === 429
-            ? '비밀번호를 여러 번 틀렸어요. 1분 뒤에 다시 시도해 주세요.'
+            ? '비밀번호를 여러 번 틀려 잠시 막혔어요. 시간이 지난 뒤 다시 시도해 주세요.'
             : '탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
       );
       setBusy(false);
