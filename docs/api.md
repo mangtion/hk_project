@@ -41,15 +41,15 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 | | 방식 | 주소 | 설명 |
 |---|---|---|---|
 | 🔓 | POST | `/api/auth/signup` | 회원가입 `{ loginId, password, recoveryQuestion?, recoveryAnswer? }` · 아이디 영문 소문자·숫자 4~20자, 비밀번호 8~64자. 확인 질문은 선택(둘 다 주거나 둘 다 비움) |
-| 🔓 | POST | `/api/auth/login` | 로그인 → `{ accessToken, tokenType, expiresIn }`. 같은 아이디·같은 곳(IP)에서 10분 안에 5번 틀리면 1분 동안 `429 TOO_MANY_LOGIN_ATTEMPTS` |
+| 🔓 | POST | `/api/auth/login` | 로그인 → `{ accessToken, tokenType, expiresIn }`. 같은 아이디·같은 곳(IP)에서 10분 안에 5번 틀리면 1분 동안 `429 TOO_MANY_LOGIN_ATTEMPTS` (또 틀리면 2·4·8분…) |
 | 🔒 | GET | `/api/auth/me` | 내 정보 `{ userId, loginId, role, recoveryQuestion: {code,text}\|null, createdAt, watchlistCount, postCount, commentCount }`. DB 에서 읽음 → 탈퇴한 계정의 토큰이면 401 |
 | 🔒 | PUT | `/api/auth/me/password` | 비밀번호 바꾸기 `{ currentPassword, newPassword }` → 204. 틀리면 400 `WRONG_PASSWORD`, 같으면 400 `SAME_PASSWORD` (2026-11-19 팀 main 에서 가져옴) |
 | 🔒 | PUT | `/api/auth/me/recovery` | 확인 질문 정하기·바꾸기 `{ password, question, answer }` → 내 정보. 답은 원문 저장 안 함(HMAC) |
 | 🔒 | DELETE | `/api/auth/me` | **회원탈퇴** `{ password }` → 204. 회원·관심 종목·글·댓글·공감·연결 신고를 모두 지움(되돌릴 수 없음). 비밀번호가 틀리면 `400 WRONG_PASSWORD`(401 아님: 화면이 로그아웃되지 않게), 여러 번 틀리면 `429 TOO_MANY_ATTEMPTS` |
 | 🔓 | GET | `/api/auth/recovery/questions` | 확인 질문 목록 `[{ code, text }]` |
-| 🔓 | POST | `/api/auth/recovery/question` | 비밀번호 찾기 ① `{ loginId }` → 그 아이디의 질문 `{ code, text }`. 없는 아이디·질문 안 정함은 같은 404 `RECOVERY_NOT_SET`. 같은 곳에서 10분 안에 404 가 20번이면 10분 동안 429 (가입자 목록 모으기 막기, 2026-11-19) |
+| 🔓 | POST | `/api/auth/recovery/question` | 비밀번호 찾기 ① `{ loginId }` → 그 아이디의 질문 `{ code, text }`. 없는 아이디·질문 안 정함은 같은 404 `RECOVERY_NOT_SET`. 같은 곳에서 10분 안에 404 가 20번이면 10분 동안 429 (가입자 목록 모으기 막기, 2026-11-19. ② 의 없는 아이디도 같이 셈) |
 | 🔓 | POST | `/api/auth/recovery/reset` | 비밀번호 찾기 ② `{ loginId, answer, newPassword }` → 204. 답이 틀리면 400 `RECOVERY_ANSWER_MISMATCH`. 접속 주소와 상관없이 **계정 하나에 하루 10번** 틀리면 하루 동안 429 (2026-11-19, 로그인은 안 막힘) |
-| 🔓 | POST | `/api/auth/recovery/find-id` | 아이디 찾기 `{ question, answer, password }` → `{ loginId }`. 셋 다 맞아야 함, 없으면 404 `ACCOUNT_NOT_FOUND`. **서비스 전체에서 하루 20번** 틀린 뒤로는 틀릴 때마다 1시간 동안 429 (2026-11-19, 로그인 제한을 돌아가는 통로가 되지 않게) |
+| 🔓 | POST | `/api/auth/recovery/find-id` | 아이디 찾기 `{ question, answer, password }` → `{ loginId }`. 셋 다 맞아야 함, 없으면 404 `ACCOUNT_NOT_FOUND`. **서비스 전체에서 하루 20번** 틀린 뒤로는 틀릴 때마다 1시간 동안 429 (2026-11-19, 로그인 제한을 돌아가는 통로가 되지 않게). 성공해도 틀린 횟수는 그대로 |
 
 - 비밀번호·답을 맞혀 보는 곳(비밀번호 바꾸기·질문·탈퇴·찾기)은 **10분에 5번**까지, 넘으면 1분 동안 429 `TOO_MANY_ATTEMPTS` (로그인 제한과 같은 방식, 이름표만 다름. 동시에 보낸 시도도 미리 셈)
 - 답은 띄어쓰기를 지우고 영문을 소문자로 바꿔 비교 (`서울 마포` = `서울마포`, `Mimi` = `mimi`)
@@ -346,7 +346,7 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 | 400 | `INVALID_PAGE` | page·size 범위 밖 | 아주 큰 page 는 오류 없이 빈 `items`
 | 401 | `UNAUTHORIZED` | 로그인 필요한 API에 토큰 없음·만료·위조 |
 | 401 | `INVALID_CREDENTIALS` | 로그인 실패 (아이디 또는 비밀번호 틀림) |
-| 429 | `TOO_MANY_LOGIN_ATTEMPTS` | 로그인을 10분 안에 5번 틀림 → 1분 동안 맞는 비밀번호도 막힘 (화면: "1분 뒤에 다시" 안내). 1분이 지나면 다시 시도할 수 있고, 10분이 지나기 전에 또 틀리면 다시 1분 (2026-11-19: 전에는 10분 끝까지 막혔음) |
+| 429 | `TOO_MANY_LOGIN_ATTEMPTS` | 로그인을 10분 안에 5번 틀림 → 1분 동안 맞는 비밀번호도 막힘 (화면: "1분 뒤에 다시" 안내). 1분이 지나면 다시 시도할 수 있고, 10분이 지나기 전에 또 틀리면 2분·4분·8분… 으로 늘어남(10분까지) (2026-11-19: 전에는 10분 끝까지 막혔음) |
 | 400 | `WRONG_PASSWORD` / `SAME_PASSWORD` | 내 계정: 지금 비밀번호가 틀림 / 새 비밀번호가 지금과 같음 (로그인한 채라 401 이 아니라 400) |
 | 400 | `RECOVERY_ANSWER_MISMATCH` | 비밀번호 찾기: 확인 질문 답이 틀림 |
 | 404 | `RECOVERY_NOT_SET` / `ACCOUNT_NOT_FOUND` | 질문을 안 정했거나 없는 아이디 / 아이디 찾기에서 맞는 계정 없음 |
