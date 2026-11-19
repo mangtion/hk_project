@@ -42,7 +42,8 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 |---|---|---|---|
 | 🔓 | POST | `/api/auth/signup` | 회원가입 `{ loginId, password }` · 아이디 영문 소문자·숫자 4~20자, 비밀번호 8~64자 |
 | 🔓 | POST | `/api/auth/login` | 로그인 → `{ accessToken, tokenType, expiresIn }`. 같은 아이디·같은 곳(IP)에서 10분 안에 5번 틀리면 1분 동안 `429 TOO_MANY_LOGIN_ATTEMPTS` |
-| 🔒 | GET | `/api/auth/me` | 내 정보 `{ userId, loginId, role }` |
+| 🔒 | GET | `/api/auth/me` | 내 정보 `{ userId, loginId, role, createdAt, watchlistCount, postCount, commentCount }` (가입 시각·활동 수는 11/18 추가) |
+| 🔒 | DELETE | `/api/auth/me` | **회원탈퇴** `{ password }` → 204. 회원·관심 종목·글·댓글·공감·연결 신고를 모두 지움(되돌릴 수 없음). 비밀번호가 틀리면 `400 WRONG_PASSWORD`(401 아님: 화면이 로그아웃되지 않게), 로그인처럼 여러 번 틀리면 `429` |
 
 ### 종목
 

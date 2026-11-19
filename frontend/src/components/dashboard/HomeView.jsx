@@ -12,7 +12,9 @@ import { Icon } from './Icon';
 import { DayLine } from './DayLine';
 import { MarketMap } from './MarketMap';
 import { IssueMap } from './IssueMap';
-import { useState } from 'react';
+import { TodayOverview } from './TodayOverview';
+import { IntradaySpark } from './StockExtras';
+import { useCallback, useState } from 'react';
 
 export function HomeView(props) {
   const {
@@ -113,12 +115,43 @@ export function HomeView(props) {
     homeFeedArticles.find((a) => a.id === selectedArticleId) ||
     null;
 
+  // 지도 기준: 시총(업종별 시세) · 기사(오늘 글 수·감성)
+  // null = 아직 안 고름 → 시총. 시세가 꺼져 있으면 기사로 자동 전환 (직접 고른 뒤에는 그대로 둠)
+  const [pickedMapMode, setMapMode] = useState(null);
+  const mapMode = pickedMapMode || 'cap';
+  const onQuoteOff = useCallback(() => setMapMode((m) => m ?? 'article'), []);
+  const openStock = (code) => navigateToStockDetail(code, 'summary');
+  const mapToggle = (
+    <div className="segmented map-mode" role="group" aria-label="지도 기준">
+      {[['cap', '시총'], ['article', '기사']].map(([k, label]) => (
+        <button key={k} type="button" className={mapMode === k ? 'active' : ''} aria-pressed={mapMode === k} onClick={() => setMapMode(k)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="wrapper">
       {/* [V7] A1: 상단 별도 필터 바를 제거하고 목록 카드 안으로 통합 */}
-      <MarketMap
-        onSelect={(code) => navigateToStockDetail(code, 'summary')}
-        fallback={<IssueMap items={issueItems} day={issueDay} onSelect={(code) => navigateToStockDetail(code, 'summary')} />}
+      {mapMode === 'cap' ? (
+        <MarketMap onSelect={openStock} toggle={mapToggle} onQuoteOff={onQuoteOff} />
+      ) : (
+        <IssueMap items={issueItems} day={issueDay} onSelect={openStock} toggle={mapToggle} />
+      )}
+
+      {/* 11/18 추가: 오늘 한눈에 (말·주제를 누르면 아래 목록 검색, 소식을 누르면 오른쪽 상세) */}
+      <TodayOverview
+        onSearchWord={(word) => {
+          setFeedLocalQuery(word);
+          setHomePage(1);
+          homeFeedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
+        onOpenArticle={(id) => {
+          setSelectedArticleId(id);
+          homeFeedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
+        onSelectStock={openStock}
       />
 
       <div className="split-layout">
@@ -407,6 +440,8 @@ export function HomeView(props) {
                           </td>
                           <td className="num-col num">
                             <QuotePrice price={st.price} />
+                            {/* 11/18 추가: 오늘 5분 흐름 (점선 = 어제 종가) */}
+                            <div><IntradaySpark code={st.code} name={st.name} price={st.price} changeRate={st.changeRate} /></div>
                           </td>
                           <td className="num-col num">
                             <QuoteRate rate={st.changeRate} size="sm" />

@@ -50,7 +50,7 @@ export function useUrlNav() {
 export function useDocumentTitle({ activeNav, stockViewMode, selectedStockCode }, stockName) {
   const titleStockName = activeNav === 'stock' && stockViewMode !== 'list' ? stockName : null;
   useEffect(() => {
-    const page = { watchlist: '관심 종목', stock: stockViewMode === 'list' ? '종목 탐색' : null }[activeNav];
+    const page = { watchlist: '관심 종목', me: '내 정보', stock: stockViewMode === 'list' ? '종목 탐색' : null }[activeNav];
     const head = titleStockName ? `${titleStockName}(${selectedStockCode})` : page;
     document.title = head ? `${head} · StockNews` : 'StockNews · 오늘의 뉴스·공시';
   }, [activeNav, stockViewMode, titleStockName, selectedStockCode]);

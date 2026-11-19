@@ -3,6 +3,7 @@
 import { STOCK_TABS, TREND_PERIODS, ARTICLE_PERIODS, COMMENT_TAGS, ARTICLE_PAGE_SIZE, CHANNEL_FILTERS } from './constants';
 import { sentimentChips, formatDateTime, parseComment, safeUrl } from './utils';
 import { QuotePrice, QuoteRate, AiNote, SentimentBar, TopSentimentBadge, TITLE_ONLY_TIP } from './Badges';
+import { BuzzNote, Sparkline } from './StockExtras';
 import { MentionTrendChart } from './MentionTrendChart';
 import { Pagination, LoadMoreButton } from './Pagination';
 import { ArticleList } from './ArticleList';
@@ -140,6 +141,7 @@ export function StockView(props) {
                 <th>시장 · 업종 · 핵심 테마</th>
                 <th className="num-col">현재가</th>
                 <th className="num-col">등락률</th>
+                <th className="num-col" title="최근 20거래일 종가 흐름">20일 흐름</th>
                 <th className="num-col" title="같은 소식을 여러 곳이 쓰면 소식은 1건으로 셉니다">{issueDay} 글 · 소식</th>
                 <th className="num-col">기사 내용</th>
                 <th className="num-col">관심</th>
@@ -181,6 +183,9 @@ export function StockView(props) {
                     </td>
                     <td className="num-col num">
                       <QuoteRate rate={st.changeRate} size="sm" />
+                    </td>
+                    <td className="num-col">
+                      <Sparkline code={st.code} name={st.name} />
                     </td>
                     <td className="num-col num">
                       <strong>글 {st.todayMatchedCount}건</strong>
@@ -294,6 +299,7 @@ export function StockView(props) {
           </div>
           <div className="stock-quick-stats num">
             <span>오늘 뉴스·공시 {todayCounts.news}건</span>
+            <BuzzNote code={selectedStock.code} sep={<span className="stat-dot">·</span>} />
             {selectedStock.todayEventCount != null && (
               <>
                 <span className="stat-dot">·</span>

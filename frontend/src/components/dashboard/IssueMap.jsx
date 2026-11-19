@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { squarify } from './MarketMap';
+import { squarify, tileWeight } from './MarketMap';
 
 /**
  * 이슈 맵 (2026-11-17): 오늘 많이 나온 종목을 한 판에. 11/18부터는 시세가 꺼져 있을 때(KIS_ENABLED 아님) 시장 지도 대신 나옴. 칸 넓이 = 뉴스 글 수, 칸 색 = 그 종목에 대한 기사 감성
@@ -19,7 +19,7 @@ const tone = (pos, neg, n) => {
   return 'mixed';
 };
 
-export function IssueMap({ items, day, onSelect }) {
+export function IssueMap({ items, day, onSelect, toggle = null }) {
   const ref = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -35,7 +35,7 @@ export function IssueMap({ items, day, onSelect }) {
   }, []);
 
   const rows = items.filter((it) => it.articleCount > 0);
-  const rects = squarify(rows.map((it) => it.articleCount), 0, 0, size.w, size.h);
+  const rects = squarify(rows.map((it) => tileWeight(it.articleCount)), 0, 0, size.w, size.h);
 
   return (
     <section className="content-card issue-map-card" aria-label="이슈 맵">
@@ -43,8 +43,9 @@ export function IssueMap({ items, day, onSelect }) {
         <div className="card-title">
           {day === '오늘' ? '오늘' : `${day} 기준`} 이슈 맵 <span className="count-badge num">{rows.length}</span>
         </div>
+        {toggle}
         <div className="issue-map-legend" aria-hidden="true">
-          <span>넓이 = 뉴스 글 수 · 색 = 기사 내용</span>
+          <span>넓이 = 뉴스 글 수(√) · 색 = 기사 내용</span>
           <i className="tone-neg-3" />
           <i className="tone-neg-1" />
           <i className="tone-mixed" />

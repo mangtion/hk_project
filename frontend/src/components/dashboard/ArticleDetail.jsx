@@ -3,6 +3,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useQuoteStream } from '../../hooks/useQuoteStream';
 import { sourceLabelOf, quoteBasisText, safeUrl } from './utils';
 import { CONTEXT_TIP } from './constants';
+import { explainDisclosure } from './insights';
 import { QuotePrice, QuoteRate, JudgeBadge, missingSummaryText, groupSentimentText, AiNote, ArticleInfoBadges, RoleBadge } from './Badges';
 import { StockComments } from './StockComments';
 import { LinkFeedback } from './LinkFeedback';
@@ -111,6 +112,12 @@ export function ArticleDetail({
             </span>
           </div>
           <h3>{article.title}</h3>
+          {/* 11/18 추가: 공시 종류를 쉬운 말 한 줄로 (무슨 일인지만, 좋다·나쁘다는 쓰지 않음) */}
+          {explainDisclosure(article.disclosureType) && (
+            <div className="disclosure-explain">
+              <strong>{article.disclosureType}</strong> — {explainDisclosure(article.disclosureType)}
+            </div>
+          )}
           {article.contextDependent && (
             <div className="context-note">목적·방식에 따라 해석이 달라지는 공시입니다 — {CONTEXT_TIP}</div>
           )}

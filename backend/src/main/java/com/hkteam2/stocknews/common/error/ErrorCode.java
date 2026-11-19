@@ -36,6 +36,8 @@ public enum ErrorCode {
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),
     // 10분 안에 5번 틀리면 1분 동안 (LoginAttemptLimiter)
     TOO_MANY_LOGIN_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "로그인을 여러 번 실패했습니다. 1분 뒤에 다시 시도해 주세요."),
+    // 회원탈퇴 비밀번호 확인 (11/18). 401 이 아니라 400: 401 이면 화면이 토큰을 지워 로그아웃돼 버림
+    WRONG_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호가 올바르지 않습니다."),
 
     // 관심 종목
     ALREADY_IN_WATCHLIST(HttpStatus.CONFLICT, "이미 관심 종목에 있습니다."),

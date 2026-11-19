@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { sentimentKeyOf, sourceLabelOf } from './utils';
 import { JudgeBadge, ArticleInfoBadges, articleMetaText, groupSentimentText } from './Badges';
+import { titleConflicts } from './insights';
 
 // [V7] A3, D3: 감성 배지를 메타 맨 앞(출처 옆)으로 배치, 첫 로딩 중 스켈레톤 3개
 // 종목 칩은 주인공 먼저, 함께 언급 종목은 "+N 함께 언급"으로 접어 둠 (관련도 % 대신 역할)
@@ -109,6 +110,15 @@ export function ArticleList({ articles, selectedId, onSelect, onSelectStock, loa
                   {sourceLabelOf(art)}
                 </span>
                 <JudgeBadge article={art} short />
+                {/* 11/18 추가: 긍정·부정이 어느 종목 기준인지, 제목 화살표와 판단이 엇갈리면 그렇다고 */}
+                {(sentKey === 'POSITIVE' || sentKey === 'NEGATIVE') && mainStocks[0] && (
+                  <span
+                    className="judge-target"
+                    title={titleConflicts(art) ? '제목의 화살표(↑↓)와 AI 판단이 반대예요. 둘 다 기사에 있는 내용이니 원문으로 확인해 주세요.' : undefined}
+                  >
+                    {mainStocks[0].name} 기준{titleConflicts(art) ? ' · 제목과 엇갈림' : ''}
+                  </span>
+                )}
                 <ArticleInfoBadges article={art} compact />
               </div>
               {/* 11/18: 출처·시각은 오른쪽으로 떼어 연한 글자로 (한 줄에 이름표 6~7개가 이어져 제목과 뭉쳐 보였음) */}

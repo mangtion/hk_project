@@ -50,6 +50,9 @@ function stationsOf(articles) {
   });
 }
 
+/** 하루 중 분 → 속한 구간 key */
+export const segmentOf = (min) => (min < OPEN ? 'PRE' : min < CLOSE ? 'OPEN' : 'AFTER');
+
 const hhmm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 export function DayLine({ articles, session, onSession, now = new Date() }) {
@@ -82,6 +85,7 @@ export function DayLine({ articles, session, onSession, now = new Date() }) {
             className={`day-station ${st.tone}`}
             style={{ left: `${st.pos * 100}%`, '--r': `${10 + Math.round((st.count / max) * 10)}px` }}
             title={`${hhmm(st.start)}–${hhmm(Math.min(st.start + st.size, 24 * 60))} · 글 ${st.count}건`}
+            onClick={() => onSession(segmentOf(st.start))}
           />
         ))}
         {nowMin !== null && (
@@ -95,7 +99,7 @@ export function DayLine({ articles, session, onSession, now = new Date() }) {
       </div>
       <div className="day-line-caption">
         {today.length > 0
-          ? `오늘 글 ${today.length}건 · 원이 클수록 글이 많은 시간대 · 구간 이름을 누르면 그 시간대 글만 봅니다`
+          ? `오늘 글 ${today.length}건 · 원이 클수록 글이 많은 시간대 · 원에 마우스를 올리면 글 수, 구간이나 원을 누르면 그 시간대 글만 봅니다`
           : '오늘 나온 글이 아직 없습니다'}
         {session && (
           <button type="button" className="day-clear" onClick={() => onSession(null)}>

@@ -13,6 +13,9 @@ export default defineConfig({
       '/api': {
         target: process.env.VITE_API_PROXY_TARGET || 'http://localhost:8080',
         changeOrigin: true,
+        // 브라우저는 같은 주소(Vite)로 부르므로 Origin 을 떼고 넘김. 안 떼면 5173 이 아닌 포트(3400 등)에서
+        // POST(로그인·회원가입·글쓰기)가 백엔드 CORS 명단에 걸려 403 "Invalid CORS request" (11/18)
+        configure: (proxy) => proxy.on('proxyReq', (req) => req.removeHeader('origin')),
       },
     },
   },

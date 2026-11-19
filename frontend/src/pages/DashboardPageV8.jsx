@@ -23,6 +23,7 @@ import { AuthModal } from '../components/dashboard/AuthModal';
 import { ISSUE_LIMIT } from '../components/dashboard/constants';
 import { HomeView } from '../components/dashboard/HomeView';
 import { Methodology } from '../components/dashboard/Methodology';
+import { MyPageView } from '../components/dashboard/MyPageView';
 import { QuickSwitch } from '../components/dashboard/QuickSwitch';
 import { SearchBox } from '../components/dashboard/SearchBox';
 import { SideNav } from '../components/dashboard/SideNav';
@@ -32,6 +33,7 @@ import { WatchModal } from '../components/dashboard/WatchModal';
 import { nowTimeShort } from '../components/dashboard/utils';
 import '../styles/dashboard.css';
 import { Icon } from '../components/dashboard/Icon';
+import { isNetworkError } from '../components/dashboard/insights';
 
 // 서버 요약 → 화면 칸. 받기 전이거나 오늘 요약이 없으면 그대로 알림 (요약을 지어내지 않음). SNS 요약은 1차 화면에서 뺌(#93)
 function summaryView(loaded, failed, name) {
@@ -444,7 +446,16 @@ export default function DashboardPageV8() {
               </button>
               {user ? (
                 <>
-                  <span className="user-name">{user.username}님</span>
+                  {/* 11/18: 이름을 누르면 내 정보 (회원탈퇴도 여기) */}
+                  <button
+                    type="button"
+                    className="user-name user-name-link"
+                    title="내 정보"
+                    aria-current={activeNav === 'me' ? 'page' : undefined}
+                    onClick={() => handleSwitchNav('me')}
+                  >
+                    {user.username}님
+                  </button>
                   <button type="button" className="btn-outline" onClick={handleLogout}>
                     로그아웃
                   </button>
@@ -464,6 +475,12 @@ export default function DashboardPageV8() {
         </header>
 
         <main className="main-content" ref={mainRef}>
+          {/* 11/18 추가: 서버에 닿지 않으면 위에 한 줄 (데이터 상태를 1분마다 묻는 것으로 알아냄) */}
+          {isNetworkError(status.error) && (
+            <div className="collect-stale-banner" role="alert">
+              서버에 연결되지 않습니다. 지금 보이는 내용은 마지막으로 받은 것이고, 연결되면 1분 안에 다시 받아 옵니다.
+            </div>
+          )}
           {staleMin > 0 && (
             <div className="collect-stale-banner" role="alert">
               뉴스·공시 수집이 {staleMin >= 120 ? `${Math.floor(staleMin / 60)}시간` : `${staleMin}분`}째 멈춰 있습니다
@@ -581,6 +598,24 @@ export default function DashboardPageV8() {
               watchSentimentCounts={feeds.watchSentimentCounts}
               watchlistFeedRef={watchlistFeedRef}
               watchlistStocks={watchlistStocks}
+            />
+          )}
+
+          {activeNav === 'me' && (
+            <MyPageView
+              user={user}
+              onLogin={() => openAuth('login')}
+              onLogout={() => {
+                handleLogout();
+                handleSwitchNav('home');
+              }}
+              onGoWatchlist={() => handleSwitchNav('watchlist')}
+              onWithdrawn={() => {
+                localStorage.removeItem('snm_current_user');
+                setUser(null);
+                handleSwitchNav('home');
+                triggerToast('탈퇴했습니다. 그동안 이용해 주셔서 감사합니다.');
+              }}
             />
           )}
 

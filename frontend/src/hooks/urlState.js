@@ -2,6 +2,7 @@
 //   /                        홈            /?article=123          홈 + 글 상세
 //   /?stock=005930&tab=news  종목 상세(탭)  /?view=stocks          종목 탐색 목록
 //   /?view=watchlist         관심 종목
+//   /?view=me                내 정보 (11/18)
 // 주소는 누구나 손으로 고칠 수 있음 → 모양이 맞는 값만 받고 나머지는 버림 (기본 화면으로)
 import { STOCK_TABS } from '../components/dashboard/constants';
 
@@ -30,6 +31,8 @@ export function readUrlState(search) {
     state.selectedArticleId = null;
   } else if (view === 'watchlist') {
     state.activeNav = 'watchlist';
+  } else if (view === 'me') {
+    state.activeNav = 'me';
   }
   return state;
 }
@@ -45,6 +48,8 @@ export function buildSearch({ activeNav, selectedStockCode, stockViewMode, stock
     if (stockTab && stockTab !== 'summary') p.set('tab', stockTab);
   } else if (activeNav === 'watchlist') {
     p.set('view', 'watchlist');
+  } else if (activeNav === 'me') {
+    p.set('view', 'me');
   }
   if (selectedArticleId && !stockList) p.set('article', String(selectedArticleId));
   const s = p.toString();

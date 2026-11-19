@@ -78,7 +78,10 @@ const NARROW_LIMIT = 15; // 폰 폭(판 560px 미만)에서는 상위 15종목�
 
 const signed = (r) => `${r > 0 ? '+' : ''}${Number(r).toFixed(2)}%`;
 
-export function MarketMap({ onSelect, fallback = null }) {
+// 칸 넓이는 값의 제곱근에 비례 (11/18: 그대로 쓰면 삼성전자 한 칸이 판 절반을 먹어 나머지가 글씨도 안 들어감)
+export const tileWeight = (v) => Math.sqrt(Math.max(Number(v) || 0, 0));
+
+export function MarketMap({ onSelect, toggle = null, onQuoteOff }) {
   const ref = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -98,17 +101,18 @@ export function MarketMap({ onSelect, fallback = null }) {
   const all = [...(map.data?.items || [])].sort((a, b) => b.marketCap - a.marketCap);
   const items = size.w > 0 && size.w < 560 ? all.slice(0, NARROW_LIMIT) : all;
   const groups = groupBySector(items);
-  const groupRects = squarify(groups.map((g) => g.total), 0, 0, size.w, size.h);
+  const groupRects = squarify(groups.map((g) => g.items.reduce((s, it) => s + tileWeight(it.marketCap), 0)), 0, 0, size.w, size.h);
 
-  // 시세가 꺼져 있으면(로컬 기본) 빈 상자 대신 DB 로 그리는 이슈 맵 (11/18: 첫 화면 절반이 비어 보였음)
   const quoteOff = map.error?.code === 'QUOTE_DISABLED';
+  // 시세가 꺼져 있으면 부모가 기사 지도로 바꾸게 알림 (11/18: 첫 화면이 빈 상자로 뜨던 문제)
+  useEffect(() => {
+    if (quoteOff) onQuoteOff?.();
+  }, [quoteOff, onQuoteOff]);
   let empty = null;
   if (quoteOff) empty = '실시간 시세 연동 전입니다. 시세가 연결되면 시가총액 상위 종목이 업종별로 표시됩니다.';
   else if (map.error) empty = '시장 지도를 불러오지 못했습니다. 잠시 뒤 다시 시도합니다.';
   else if (map.loading && !map.data) empty = '시장 지도를 불러오는 중입니다.';
   else if (groups.length === 0) empty = '표시할 종목이 없습니다.';
-
-  if (quoteOff && fallback) return fallback;
 
   return (
     <section className="content-card issue-map-card" aria-label="시장 지도">
@@ -116,8 +120,9 @@ export function MarketMap({ onSelect, fallback = null }) {
         <div className="card-title">
           시장 지도 <span className="count-badge num">{items.length}</span>
         </div>
+        {toggle}
         <div className="issue-map-legend" aria-hidden="true">
-          <span>코스피·코스닥 시총 상위 · 업종별 · 넓이 = 시가총액</span>
+          <span>코스피·코스닥 시총 상위 · 업종별 · 넓이 = 시가총액(√)</span>
           <i className="chg-down-3" />
           <i className="chg-down-1" />
           <i className="chg-flat" />
@@ -133,7 +138,7 @@ export function MarketMap({ onSelect, fallback = null }) {
             const gr = groupRects[gi];
             if (!gr || gr.w < 2 || gr.h < 2) return null;
             const labelH = gr.h > 60 && gr.w > 60 ? SECTOR_LABEL_H : 0;
-            const rects = squarify(g.items.map((it) => it.marketCap), gr.x, gr.y + labelH, gr.w, gr.h - labelH);
+            const rects = squarify(g.items.map((it) => tileWeight(it.marketCap)), gr.x, gr.y + labelH, gr.w, gr.h - labelH);
             return (
               <div key={g.sector} className="map-sector-group">
                 {labelH > 0 && (

@@ -47,7 +47,13 @@ export const authApi = {
     if (res?.accessToken) tokenStore.set(res.accessToken);
     return res;
   },
+  /** 내 정보 → { userId, loginId, role, createdAt, watchlistCount, postCount, commentCount } */
   me: (options) => apiGet('/api/auth/me', undefined, options),
+  /** 회원탈퇴 (비밀번호 확인). 틀리면 400 WRONG_PASSWORD. 성공하면 토큰도 지움 */
+  withdraw: async (password) => {
+    await apiDelete('/api/auth/me', { body: { password } });
+    tokenStore.clear();
+  },
   logout: () => tokenStore.clear(),
 };
 

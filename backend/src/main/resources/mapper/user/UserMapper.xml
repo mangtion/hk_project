@@ -18,4 +18,21 @@
         WHERE login_id = #{loginId}
     </select>
 
+    <select id="findById" resultType="com.hkteam2.stocknews.user.User">
+        SELECT user_id, login_id, password_hash, role, created_at
+        FROM users
+        WHERE user_id = #{userId}
+    </select>
+
+    <select id="countWatchlist" resultType="int">SELECT COUNT(*) FROM watchlist WHERE user_id = #{userId}</select>
+    <select id="countPosts" resultType="int">SELECT COUNT(*) FROM board_post WHERE user_id = #{userId}</select>
+    <select id="countComments" resultType="int">SELECT COUNT(*) FROM board_comment WHERE user_id = #{userId}</select>
+
+    <!-- 회원탈퇴: UserService.withdraw 가 한 트랜잭션 안에서 이 순서로 부름 -->
+    <delete id="deleteLikesByUser">DELETE FROM board_like WHERE user_id = #{userId}</delete>
+    <delete id="deleteCommentsByUser">DELETE FROM board_comment WHERE user_id = #{userId}</delete>
+    <delete id="deletePostsByUser">DELETE FROM board_post WHERE user_id = #{userId}</delete>
+    <delete id="deleteWatchlistByUser">DELETE FROM watchlist WHERE user_id = #{userId}</delete>
+    <delete id="deleteById">DELETE FROM users WHERE user_id = #{userId}</delete>
+
 </mapper>

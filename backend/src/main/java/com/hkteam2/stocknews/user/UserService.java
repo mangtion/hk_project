@@ -5,6 +5,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.hkteam2.stocknews.common.TimeUtils;
 import com.hkteam2.stocknews.common.error.BusinessException;
 import com.hkteam2.stocknews.common.error.ErrorCode;
 
@@ -69,5 +70,36 @@ public class UserService {
 
         String token = jwtTokenProvider.createToken(user);
         return LoginResponse.bearer(token, jwtTokenProvider.getExpirationSeconds());
+    }
+
+    /** 내 정보 (가입 시각·활동 수). 토큰은 맞는데 회원이 없으면(탈퇴 뒤 남은 토큰) 401 */
+    @Transactional(readOnly = true)
+    public MeResponse me(Long userId) {
+        User user = userMapper.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        return new MeResponse(user.getUserId(), user.getLoginId(), user.getRole(), TimeUtils.toKst(user.getCreatedAt()),
+                userMapper.countWatchlist(userId), userMapper.countPosts(userId), userMapper.countComments(userId));
+    }
+
+    /**
+     * 회원탈퇴: 비밀번호를 확인한 뒤 내 관심 종목·글·댓글·공감·연결 신고와 회원 정보를 모두 지움 (되돌릴 수 없음)
+     * 틀린 비밀번호도 로그인처럼 셈 (토큰을 가진 사람이 비밀번호를 무작정 맞혀 보지 못하게)
+     * ponytail: 발급한 JWT 는 만료(1시간)까지 남음. 지운 회원의 토큰으로 쓰기를 하면 FK 오류 → 블랙리스트가 필요해지면 그때
+     */
+    @Transactional
+    public void withdraw(Long userId, String password, String clientIp) {
+        User user = userMapper.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        if (!loginLimiter.tryStart(user.getLoginId(), clientIp)) {
+            throw new BusinessException(ErrorCode.TOO_MANY_LOGIN_ATTEMPTS);
+        }
+        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            loginLimiter.onFailure(user.getLoginId(), clientIp);
+            throw new BusinessException(ErrorCode.WRONG_PASSWORD);
+        }
+        loginLimiter.onSuccess(user.getLoginId(), clientIp);
+        userMapper.deleteLikesByUser(userId);
+        userMapper.deleteCommentsByUser(userId);
+        userMapper.deletePostsByUser(userId);
+        userMapper.deleteWatchlistByUser(userId);
+        userMapper.deleteById(userId);
     }
 }

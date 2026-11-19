@@ -3765,7 +3765,7 @@ textarea:focus-visible,
     border-radius: 50%;
     background: var(--card-bg);
     border: 4px solid var(--ink);
-    pointer-events: none;
+    cursor: pointer;
     z-index: 2;
 }
 .day-station.pos { border-color: var(--pos-color); }
@@ -4074,3 +4074,163 @@ textarea:focus-visible,
     text-underline-offset: 3px;
 }
 .big-move-article:hover { color: var(--primary-color); }
+
+/* =========================================================
+   추가 (2026-11-18): 팀원 test/fe-ours 에서 옮긴 보조 정보. 기존 규칙은 건드리지 않고 새 클래스만 씀 (색은 위 변수 그대로)
+   - 홈 '오늘 한눈에' (.today-overview / .ov-*)
+   - 종목 줄 미니 차트 (.mini-spark·.mini-ispark), 보도량 (.buzz-note)
+   - 글 판단 대상 (.judge-target), 공시 쉬운 말 (.disclosure-explain)
+   ========================================================= */
+.today-overview { margin-bottom: 16px; }
+.today-overview .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.ov-muted { font-size: 11.5px; color: var(--text-muted); }
+
+.ov-kpi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    gap: 24px;
+    padding: 4px 0 16px;
+    border-bottom: 1px solid var(--line-light);
+    margin-bottom: 12px;
+}
+.ov-kpi-k { font-size: 12px; font-weight: 600; color: var(--text-sub); }
+.ov-kpi-num { margin: 2px 0 8px; font-size: 34px; font-weight: 800; letter-spacing: -0.5px; color: var(--text-main); line-height: 1.1; }
+.ov-kpi-num small { margin-left: 3px; font-size: 14px; font-weight: 600; color: var(--text-sub); }
+.ov-split { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--surface-muted); }
+.ov-split i.news, .ov-split-legend i.news { background: var(--text-sub); }
+.ov-split i.disc, .ov-split-legend i.disc { background: var(--line-strong); }
+.ov-split-legend { display: flex; gap: 12px; margin-top: 6px; font-size: 11.5px; color: var(--text-sub); }
+.ov-split-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 2px; vertical-align: 0; }
+.ov-figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 8px; }
+.ov-figs b { display: block; font-size: 26px; font-weight: 800; line-height: 1.1; }
+.ov-figs b small { margin-left: 1px; font-size: 13px; font-weight: 600; }
+.ov-figs span { font-size: 11.5px; color: var(--text-sub); }
+.ov-figs .pos b { color: var(--pos-color); }
+.ov-figs .neg b { color: var(--neg-color); }
+.ov-figs .neu b { color: var(--flat-color); }
+.ov-mood-bar { display: flex; gap: 2px; height: 6px; margin-bottom: 6px; border-radius: 3px; overflow: hidden; background: var(--surface-muted); }
+.ov-mood-bar i.pos { background: var(--pos-color); }
+.ov-mood-bar i.neu { background: var(--line-strong); }
+.ov-mood-bar i.neg { background: var(--neg-color); }
+
+.ov-tabs { margin-bottom: 10px; }
+.ov-panel { min-height: 120px; }
+
+/* 주제: 가로 막대 + 고른 주제의 대표 기사 */
+.ov-topics { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.ov-topic-bars { margin: 0; padding: 0; list-style: none; }
+.ov-topic-bars button {
+    display: grid; grid-template-columns: 84px 1fr 44px; align-items: center; gap: 8px;
+    width: 100%; padding: 5px 6px; border: 0; border-radius: 4px; background: none;
+    font: inherit; font-size: 12.5px; color: var(--text-main); text-align: left; cursor: pointer;
+}
+.ov-topic-bars button:hover { background: var(--surface-hover); }
+.ov-topic-bars button.active { background: var(--sel-soft); font-weight: 700; }
+.ov-topic-track { height: 6px; border-radius: 3px; background: var(--surface-muted); overflow: hidden; }
+.ov-topic-track i { display: block; height: 100%; background: var(--text-sub); }
+.ov-topic-n { text-align: right; color: var(--text-sub); }
+.ov-topic-head { margin: 0 0 2px; font-size: 13px; }
+.ov-topic-list { margin: 10px 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.ov-topic-list li { display: grid; gap: 2px; }
+.ov-link {
+    padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600;
+    color: var(--text-main); text-align: left; cursor: pointer;
+}
+.ov-link:hover { text-decoration: underline; }
+
+/* 많이 보도된 소식 */
+.ov-stories { margin: 0; padding: 0; list-style: none; }
+.ov-story { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line-light); }
+.ov-story:first-child { border-top: 0; }
+.ov-story-rank { font-size: 18px; font-weight: 800; color: var(--text-muted); }
+.ov-story-top { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.ov-lean { font-size: 11px; font-weight: 700; }
+.ov-lean.pos { color: var(--pos-color); }
+.ov-lean.neg { color: var(--neg-color); }
+.ov-lean.mixed { color: var(--text-sub); }
+.ov-story-title {
+    display: block; padding: 0; border: 0; background: none; font: inherit; font-size: 14.5px; font-weight: 700;
+    color: var(--text-main); text-align: left; cursor: pointer;
+}
+.ov-story-title:hover { text-decoration: underline; }
+.ov-story-sum {
+    margin: 3px 0 0; font-size: 12.5px; color: var(--text-sub);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.ov-story-foot { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11.5px; color: var(--text-muted); }
+.ov-story-bar { flex: 0 0 80px; height: 4px; border-radius: 2px; background: var(--surface-muted); overflow: hidden; }
+.ov-story-bar i { display: block; height: 100%; background: var(--text-sub); }
+
+@media (max-width: 768px) {
+    .ov-kpi, .ov-topics { grid-template-columns: 1fr; gap: 14px; }
+}
+
+/* 종목 줄 미니 차트 (빨강 오름·파랑 내림, 국내 관례) */
+.mini-spark, .mini-ispark { display: inline-block; vertical-align: middle; }
+.mini-spark { min-width: 72px; }
+.mini-spark svg, .mini-ispark svg { display: block; overflow: visible; }
+.mini-spark-line { fill: none; stroke-width: 1.4; stroke: var(--flat-color); }
+.mini-spark-area { fill: transparent; }
+.mini-spark.up .mini-spark-line { stroke: var(--up-color); }
+.mini-spark.up .mini-spark-area { fill: var(--up-soft); }
+.mini-spark.down .mini-spark-line { stroke: var(--down-color); }
+.mini-spark.down .mini-spark-area { fill: var(--down-soft); }
+.mini-ispark { position: relative; margin-top: 3px; }
+.mini-ispark-base { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 2; }
+.mini-ispark-line { fill: none; stroke-width: 1.4; }
+.mini-ispark-line.up { stroke: var(--up-color); }
+.mini-ispark-line.down { stroke: var(--down-color); }
+.mini-ispark-dot.up { fill: var(--up-color); }
+.mini-ispark-dot.down { fill: var(--down-color); }
+.mini-ispark-date { position: absolute; right: -2px; top: -10px; font-size: 9.5px; color: var(--text-muted); }
+
+.buzz-note { font-weight: 700; color: var(--text-main); }
+
+/* 글의 긍정·부정이 어느 종목 기준인지, 제목과 판단이 엇갈리는지 */
+.judge-target { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+
+/* 공시 종류 쉬운 말 */
+.disclosure-explain {
+    margin-top: 6px; padding: 6px 10px; border-radius: 4px;
+    background: var(--surface-sub); font-size: 12.5px; color: var(--text-sub);
+}
+
+/* 머리의 'OOO님' = 내 정보로 가는 버튼 (모양은 .user-name 그대로) (2026-11-18) */
+.user-name-link { border: 0; background: none; font-family: inherit; cursor: pointer; }
+.user-name-link:hover, .user-name-link[aria-current='page'] { text-decoration: underline; text-underline-offset: 3px; }
+
+/* 내 정보 (2026-11-18) */
+.mypage { max-width: 720px; display: grid; gap: 16px; }
+.mypage .card-title { margin: 0; }
+.mypage-account { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 4px 0 16px; }
+.mypage-account dt { font-size: 12px; color: var(--text-muted); }
+.mypage-account dd { margin: 2px 0 0; font-size: 15px; font-weight: 700; color: var(--text-main); }
+.mypage-stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); margin: 0 0 16px; padding: 12px 0; list-style: none;
+    border-top: 1px solid var(--line-light); border-bottom: 1px solid var(--line-light);
+}
+.mypage-stats li { display: grid; justify-items: center; gap: 2px; }
+.mypage-stats li + li { border-left: 1px solid var(--line-light); }
+.mypage-stat-n { font-size: 22px; font-weight: 800; color: var(--text-main); }
+.mypage-stat-k { font-size: 12px; color: var(--text-sub); }
+.mypage-actions { display: flex; gap: 8px; }
+.mypage-note { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: var(--text-sub); }
+.mypage-withdraw-form { display: grid; gap: 10px; max-width: 360px; }
+.mypage-check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-main); }
+.mypage-withdraw-btn {
+    justify-self: start; padding: 8px 16px; border: 1px solid var(--neg-color); border-radius: 4px;
+    background: var(--card-bg); color: var(--neg-color); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.mypage-withdraw-btn:hover:not(:disabled) { background: var(--neg-soft); }
+.mypage-withdraw-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* 오늘 한눈에: 줄 수를 줄이고 양쪽으로 고르게 (2026-11-18) — 소식은 두 칸으로 */
+.ov-stories { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+.ov-story:nth-child(2) { border-top: 0; }
+@media (max-width: 768px) {
+    .ov-stories { grid-template-columns: 1fr; }
+    .ov-story:nth-child(2) { border-top: 1px solid var(--line-light); }
+}

@@ -3,7 +3,7 @@ import { buildSearch, readUrlState } from './urlState';
 
 describe('주소 ↔ 화면 상태', () => {
   it('읽고 다시 만들면 같은 주소', () => {
-    for (const s of ['', '?article=123', '?stock=005930', '?stock=005930&tab=news&article=9', '?view=stocks', '?view=watchlist']) {
+    for (const s of ['', '?article=123', '?stock=005930', '?stock=005930&tab=news&article=9', '?view=stocks', '?view=watchlist', '?view=me']) {
       expect(buildSearch(readUrlState(s))).toBe(s);
     }
   });
