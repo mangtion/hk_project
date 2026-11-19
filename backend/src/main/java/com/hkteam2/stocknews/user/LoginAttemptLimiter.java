@@ -35,6 +35,8 @@ public class LoginAttemptLimiter {
     private final int maxFailures;
     private final Duration window;
     private final Duration lock;
+    /** 다시 잠길 때마다 잠금을 늘릴지. 모두가 함께 쓰는 제한(주소 무관)은 끔: 늘리면 남이 일부러 틀려 모두를 오래 막을 수 있음 */
+    private final boolean backoff;
     private final ConcurrentHashMap<String, Attempts> attempts = new ConcurrentHashMap<>();
     /** 마지막으로 정리한 시각. 정리는 1분에 한 번만 (11/18: 끝난 기록이 없으면 요청마다 1만 건을 훑었음) */
     private volatile Instant lastCleanup = Instant.EPOCH;
@@ -49,9 +51,14 @@ public class LoginAttemptLimiter {
     }
 
     LoginAttemptLimiter(int maxFailures, Duration window, Duration lock, Clock clock) {
+        this(maxFailures, window, lock, true, clock);
+    }
+
+    LoginAttemptLimiter(int maxFailures, Duration window, Duration lock, boolean backoff, Clock clock) {
         this.maxFailures = maxFailures;
         this.window = window;
         this.lock = lock;
+        this.backoff = backoff;
         this.clock = clock;
     }
 
@@ -119,6 +126,9 @@ public class LoginAttemptLimiter {
 
     /** 5번째 1배, 6번째 2배, 7번째 4배 … 창 길이를 넘지 않음 */
     private Duration lockFor(int failures) {
+        if (!backoff) {
+            return lock;
+        }
         Duration d = lock.multipliedBy(1L << Math.min(failures - maxFailures, 20));
         return d.compareTo(window) > 0 ? window : d;
     }

@@ -33,9 +33,12 @@ public class AccountService {
     /** 비밀번호 찾기: 계정 하나에 하루 10번 틀리면 하루 잠금 */
     private final LoginAttemptLimiter accountLimiter =
             new LoginAttemptLimiter(10, Duration.ofDays(1), Duration.ofDays(1), Clock.systemUTC());
-    /** 아이디 찾기: 서비스 전체에서 하루 20번 틀리면 그 뒤로 틀릴 때마다 1시간 잠금 */
+    /**
+     * 아이디 찾기: 서비스 전체에서 하루 20번 틀리면 그 뒤로 틀릴 때마다 1시간 잠금.
+     * 잠금을 늘리지 않음(backoff=false): 모두가 함께 쓰는 제한이라, 늘리면 남이 하루 몇십 번 틀려 모두를 하루씩 막을 수 있음 (11/19 보안 검토)
+     */
     private final LoginAttemptLimiter findIdLimiter =
-            new LoginAttemptLimiter(20, Duration.ofDays(1), Duration.ofHours(1), Clock.systemUTC());
+            new LoginAttemptLimiter(20, Duration.ofDays(1), Duration.ofHours(1), false, Clock.systemUTC());
     /** 비밀번호 찾기 1단계(질문 보기): 접속 주소별로 10분에 '없음' 20번이면 10분 잠금 (가입자 목록 모으기 막기) */
     private final LoginAttemptLimiter askLimiter =
             new LoginAttemptLimiter(20, Duration.ofMinutes(10), Duration.ofMinutes(10), Clock.systemUTC());

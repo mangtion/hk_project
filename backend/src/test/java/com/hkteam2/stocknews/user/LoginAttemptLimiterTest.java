@@ -89,6 +89,18 @@ class LoginAttemptLimiterTest {
     }
 
     @Test
+    void 늘리기를_끈_제한은_잠금이_늘지_않는다() {
+        // 모두가 함께 쓰는 아이디 찾기 제한 (11/19 보안 검토: 늘리면 남이 모두를 하루씩 막을 수 있음)
+        LoginAttemptLimiter shared = new LoginAttemptLimiter(2, Duration.ofDays(1), Duration.ofHours(1), false, clock);
+        shared.onFailure("find-id", "*");
+        shared.onFailure("find-id", "*");
+        clock.plus(Duration.ofHours(1).plusSeconds(1));
+        shared.onFailure("find-id", "*");
+        clock.plus(Duration.ofHours(1).plusSeconds(1));
+        assertThat(shared.isLocked("find-id", "*")).as("세 번째도 1시간").isFalse();
+    }
+
+    @Test
     void 잠금이_창_끝을_넘어가도_창이_끝났다고_풀리지_않는다() {
         LoginAttemptLimiter strict = new LoginAttemptLimiter(1, Duration.ofMinutes(10), Duration.ofMinutes(10), clock);
         clock.plus(Duration.ofMinutes(9));
