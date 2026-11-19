@@ -24,7 +24,7 @@ from sqlalchemy import bindparam, text
 
 from hk_llm.core.config import KST
 from hk_llm.core.db import get_engine, to_db
-from hk_llm.core.press_policy import title_only_presses
+from hk_llm.core.press_policy import excluded_presses, title_only_presses
 from hk_llm.core.util import get_logger
 
 GAP_MIN = 15
@@ -67,10 +67,13 @@ def weekday_window(now):
     return now.weekday() < 5 and (now - timedelta(days=1)).weekday() < 5
 
 
-def volume_issues(recent, daily_avg):
-    """recent: {언론사: 최근 24시간 수}, daily_avg: {언론사: 지난 7일 하루 평균}"""
+def volume_issues(recent, daily_avg, active=None):
+    """recent: {언론사: 최근 24시간 수}, daily_avg: {언론사: 지난 7일 하루 평균}, active: 지금 받는 언론사 (None 이면 전부)
+    일부러 뺀 언론사(EXCLUDED, 피드 목록에 없음)는 0건이 정상 → 빼지 않으면 뺀 뒤 7일 동안 매번 헛경보 (팀 main 11/18 아주경제)"""
     out = []
     for press, avg in sorted(daily_avg.items()):
+        if active is not None and press not in active:
+            continue
         n = recent.get(press, 0)
         if avg >= DROP_MIN_AVG and n < avg * DROP_RATIO:
             out.append(f"수집량 급감 {press}: 최근 24시간 {n}건 (지난 7일 하루 평균 {avg:.0f}건)")
@@ -115,7 +118,7 @@ def check(engine=None, now=None):
                                     AND published_at >= :a AND published_at < :b AND DAYOFWEEK(published_at) NOT IN (1, 7)"""),
                             {"a": now - timedelta(days=8), "b": now - timedelta(days=1)}).scalar() or 0
         if days and weekday_window(now):
-            issues += volume_issues(recent, {p: n / days for p, n in week.items()})
+            issues += volume_issues(recent, {p: n / days for p, n in week.items()}, set(FEEDS) - set(excluded_presses()))
 
         broken = conn.execute(text("""SELECT COUNT(*) FROM article WHERE status = 'FAILED' AND last_error LIKE :m
                                       AND collected_at >= :t"""), {"m": BROKEN_MARK + "%", "t": now - timedelta(days=1)}).scalar()
