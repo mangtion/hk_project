@@ -11,8 +11,8 @@
   블로그는 42% 가 같은 소식을 뉴스보다 8시간 늦게 다시 쓴 글이라 뉴스에 더하는 정보가 작았음. 댓글·커뮤니티는 robots.txt 가 막음
   → SNS_ENABLED=true 일 때만 1시간마다 따로 돎(오래 걸려도 뉴스 수집을 막지 않음). 이미 모은 SNS 글은 run.py 가 7일 뒤 지움
 """
+import argparse
 import os
-import sys
 import threading
 import time
 from datetime import datetime, timedelta
@@ -89,4 +89,7 @@ def main(limit=BATCH):
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[sys.argv.index("--limit") + 1]) if "--limit" in sys.argv else BATCH)
+    # 11/19 QA: --limit 뒤에 값이 없으면 IndexError 로 죽었음 → argparse 가 사용법을 알려 주고 끝냄
+    parser = argparse.ArgumentParser(description="뉴스·공시 수집·요약 자동 실행")
+    parser.add_argument("--limit", type=int, default=BATCH, help="차례마다 요약할 뉴스·공시 수 (시험용으로 작게)")
+    main(parser.parse_args().limit)

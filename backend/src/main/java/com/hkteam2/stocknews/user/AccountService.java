@@ -1,5 +1,8 @@
 package com.hkteam2.stocknews.user;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -26,6 +29,17 @@ public class AccountService {
     private final PasswordEncoder passwordEncoder;
     private final RecoveryAnswerHasher answerHasher;
     private final LoginAttemptLimiter limiter;
+    // 11/19 계정 찾기 보안 보강: 접속 주소를 바꿔도 피할 수 없는 제한 (주소 자리에 ANY_IP). 메모리에 셈 (서버 한 대)
+    /** 비밀번호 찾기: 계정 하나에 하루 10번 틀리면 하루 잠금 */
+    private final LoginAttemptLimiter accountLimiter =
+            new LoginAttemptLimiter(10, Duration.ofDays(1), Duration.ofDays(1), Clock.systemUTC());
+    /** 아이디 찾기: 서비스 전체에서 하루 20번 틀리면 그 뒤로 틀릴 때마다 1시간 잠금 */
+    private final LoginAttemptLimiter findIdLimiter =
+            new LoginAttemptLimiter(20, Duration.ofDays(1), Duration.ofHours(1), Clock.systemUTC());
+    /** 비밀번호 찾기 1단계(질문 보기): 접속 주소별로 10분에 '없음' 20번이면 10분 잠금 (가입자 목록 모으기 막기) */
+    private final LoginAttemptLimiter askLimiter =
+            new LoginAttemptLimiter(20, Duration.ofMinutes(10), Duration.ofMinutes(10), Clock.systemUTC());
+    private static final String ANY_IP = "*";
 
     public AccountService(UserMapper userMapper, PasswordEncoder passwordEncoder, RecoveryAnswerHasher answerHasher,
                           LoginAttemptLimiter limiter) {
@@ -75,19 +89,41 @@ public class AccountService {
     }
 
     /** 비밀번호 찾기 1단계: 그 아이디의 질문 (없는 아이디·질문 안 정함은 같은 404) */
+    /**
+     * 비밀번호 찾기 1단계: 그 아이디의 질문 (없는 아이디·질문 안 정함은 같은 404)
+     * 11/19 QA: 제한이 없어 아이디를 마구 넣어 가입자 목록을 모을 수 있었음 → 접속 주소별로 404(없음)를 세어 막음.
+     * 질문이 나온 것은 세지 않음 (진짜 사용자는 보통 한두 번에 끝남)
+     */
     @Transactional(readOnly = true)
-    public AccountResponses.Question questionOf(String loginId) {
-        return userMapper.findByLoginId(loginId)
-                .flatMap(u -> RecoveryQuestion.of(u.getRecoveryQuestion()))
-                .map(AccountResponses.Question::of)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RECOVERY_NOT_SET));
+    public AccountResponses.Question questionOf(String loginId, String ip) {
+        Guard g = new Guard().with(askLimiter, "ask", ip).start();
+        AccountResponses.Question q;
+        try {
+            q = userMapper.findByLoginId(loginId)
+                    .flatMap(u -> RecoveryQuestion.of(u.getRecoveryQuestion()))
+                    .map(AccountResponses.Question::of)
+                    .orElse(null);
+        } catch (RuntimeException e) {
+            g.release();
+            throw e;
+        }
+        if (q == null) {
+            g.fail();
+            throw new BusinessException(ErrorCode.RECOVERY_NOT_SET);
+        }
+        g.release();
+        return q;
     }
 
-    /** 비밀번호 찾기 2단계: 답이 맞으면 새 비밀번호로 바꿈. 아이디+접속 주소별로 10분에 5번까지 */
+    /**
+     * 비밀번호 찾기 2단계: 답이 맞으면 새 비밀번호로 바꿈. 아이디+접속 주소별로 10분에 5번까지,
+     * 그리고 접속 주소와 상관없이 계정 하나에 하루 10번까지 (11/19 보안 검토: 주소를 바꿔 가며 답을 맞혀 볼 수 있었음).
+     * 한계: 남이 일부러 틀려 그 계정의 비밀번호 찾기를 하루 막을 수는 있음 (로그인은 막히지 않음)
+     */
     @Transactional
     public void resetPassword(AccountRequests.ResetPassword req, String ip) {
         String key = "reset:" + req.loginId();
-        start(key, ip);
+        Guard g = new Guard().with(limiter, key, ip).with(accountLimiter, key, ANY_IP).start();
         User user;
         boolean matches;
         try {
@@ -96,23 +132,28 @@ public class AccountService {
                     .orElseThrow(() -> new BusinessException(ErrorCode.RECOVERY_NOT_SET));
             matches = answerHasher.matches(question(user.getRecoveryQuestion()), req.answer(), user.getRecoveryAnswerHmac());
         } catch (RuntimeException e) {
-            limiter.release(key, ip);
+            g.release();
             throw e;
         }
         if (!matches) {
-            limiter.onFailure(key, ip);
+            g.fail();
             throw new BusinessException(ErrorCode.RECOVERY_ANSWER_MISMATCH);
         }
-        limiter.onSuccess(key, ip);
+        g.ok();
         userMapper.updatePassword(user.getUserId(), passwordEncoder.encode(req.newPassword()));
     }
 
-    /** 아이디 찾기: 질문·답이 같은 계정 중 비밀번호까지 맞는 것. 접속 주소별로 10분에 5번까지 */
+    /**
+     * 아이디 찾기: 질문·답이 같은 계정 중 비밀번호까지 맞는 것. 접속 주소별로 10분에 5번까지,
+     * 그리고 서비스 전체에서 하루 20번 틀리면 그 뒤로는 틀릴 때마다 1시간 잠금
+     * (11/19 보안 검토: 로그인 제한을 거치지 않고 비밀번호를 맞혀 보는 통로가 될 수 있음 → 주소를 바꿔도 전체 횟수가 묶임).
+     * 한계: 누가 일부러 틀리면 모두의 아이디 찾기가 잠시 막힘 (드물게 쓰는 기능이라 받아들임)
+     */
     @Transactional(readOnly = true)
     public AccountResponses.FoundLoginId findLoginId(AccountRequests.FindLoginId req, String ip) {
         String key = "find-id";
         RecoveryQuestion q = question(req.question());
-        start(key, ip);
+        Guard g = new Guard().with(limiter, key, ip).with(findIdLimiter, key, ANY_IP).start();
         User found;
         try {
             String hmac = answerHasher.hash(q, req.answer());
@@ -121,14 +162,14 @@ public class AccountService {
                     .findFirst()
                     .orElse(null);
         } catch (RuntimeException e) {
-            limiter.release(key, ip);
+            g.release();
             throw e;
         }
         if (found == null) {
-            limiter.onFailure(key, ip);
+            g.fail();
             throw new BusinessException(ErrorCode.ACCOUNT_NOT_FOUND);
         }
-        limiter.onSuccess(key, ip);
+        g.ok();
         return new AccountResponses.FoundLoginId(found.getLoginId());
     }
 
@@ -188,6 +229,45 @@ public class AccountService {
     private static void checkAnswer(String answer) {
         if (RecoveryAnswerHasher.normalize(answer).isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+    }
+
+    /**
+     * 제한기 여러 개를 한 번에: 모두 tryStart 를 통과해야 시작하고(하나라도 막히면 앞서 센 것을 되돌림),
+     * 끝나면 모두에 같은 결과(fail·ok·release)를 알림
+     */
+    private static final class Guard {
+        private record Slot(LoginAttemptLimiter limiter, String key, String ip) {
+        }
+
+        private final List<Slot> slots = new ArrayList<>();
+
+        Guard with(LoginAttemptLimiter limiter, String key, String ip) {
+            slots.add(new Slot(limiter, key, ip));
+            return this;
+        }
+
+        Guard start() {
+            for (int i = 0; i < slots.size(); i++) {
+                Slot s = slots.get(i);
+                if (!s.limiter().tryStart(s.key(), s.ip())) {
+                    slots.subList(0, i).forEach(d -> d.limiter().release(d.key(), d.ip()));
+                    throw new BusinessException(ErrorCode.TOO_MANY_ATTEMPTS);
+                }
+            }
+            return this;
+        }
+
+        void fail() {
+            slots.forEach(s -> s.limiter().onFailure(s.key(), s.ip()));
+        }
+
+        void ok() {
+            slots.forEach(s -> s.limiter().onSuccess(s.key(), s.ip()));
+        }
+
+        void release() {
+            slots.forEach(s -> s.limiter().release(s.key(), s.ip()));
         }
     }
 }

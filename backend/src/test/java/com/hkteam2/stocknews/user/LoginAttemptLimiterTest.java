@@ -62,6 +62,18 @@ class LoginAttemptLimiterTest {
     }
 
     @Test
+    void 잠금이_풀리면_로그인_검사도_다시_받는다() {
+        // 11/19 QA: isLocked 는 풀렸는데 tryStart 는 틀린 수 5 때문에 10분 창 끝까지 막았음
+        fail(5, "user1", "1.1.1.1");
+        assertThat(limiter.tryStart("user1", "1.1.1.1")).isFalse();
+        clock.plus(Duration.ofMinutes(1).plusSeconds(1));
+        assertThat(limiter.tryStart("user1", "1.1.1.1")).as("풀린 뒤 한 번").isTrue();
+        assertThat(limiter.tryStart("user1", "1.1.1.1")).as("검사 중엔 하나만").isFalse();
+        limiter.onFailure("user1", "1.1.1.1");
+        assertThat(limiter.tryStart("user1", "1.1.1.1")).as("또 틀리면 다시 1분").isFalse();
+    }
+
+    @Test
     void 틀린_횟수는_십분이_지나면_처음부터_센다() {
         fail(4, "user1", "1.1.1.1");
         clock.plus(Duration.ofMinutes(11));

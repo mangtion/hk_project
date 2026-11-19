@@ -30,6 +30,10 @@ public class LoginAttemptLimiter {
     private static final Duration CLEANUP_EVERY = Duration.ofMinutes(1);
 
     private final Clock clock;
+    // 몇 번·몇 분 안에 틀리면 몇 분 막을지. 로그인(스프링 빈)은 위 기본값, 계정 찾기는 더 엄격한 값으로 따로 만들어 씀 (2026-11-19)
+    private final int maxFailures;
+    private final Duration window;
+    private final Duration lock;
     private final ConcurrentHashMap<String, Attempts> attempts = new ConcurrentHashMap<>();
     /** 마지막으로 정리한 시각. 정리는 1분에 한 번만 (11/18: 끝난 기록이 없으면 요청마다 1만 건을 훑었음) */
     private volatile Instant lastCleanup = Instant.EPOCH;
@@ -40,6 +44,13 @@ public class LoginAttemptLimiter {
     }
 
     LoginAttemptLimiter(Clock clock) {
+        this(MAX_FAILURES, WINDOW, LOCK, clock);
+    }
+
+    LoginAttemptLimiter(int maxFailures, Duration window, Duration lock, Clock clock) {
+        this.maxFailures = maxFailures;
+        this.window = window;
+        this.lock = lock;
         this.clock = clock;
     }
 
@@ -53,13 +64,16 @@ public class LoginAttemptLimiter {
      * 비밀번호를 검사해도 되면 true 를 주고 "검사 중" 하나를 셈. 끝나면 onFailure·onSuccess·release 중 하나를 꼭 부름.
      * 11/18: 예전엔 isLocked 확인 뒤 검사라, 같은 아이디로 동시에 50번 보내면 50번 모두 BCrypt 를 돌았음 →
      * 이미 틀린 수 + 검사 중인 수가 5번이면 더 받지 않음
+     * 11/19: 5번을 채운 뒤에는 잠금(1분)이 풀리면 한 번에 하나씩만 받음. 예전엔 틀린 수가 5라서 잠금이 풀려도
+     * 10분 창이 끝날 때까지 계속 막혔음 (화면은 '1분 뒤 다시'라고 안내 — QA 지적). 또 틀리면 onFailure 가 다시 1분 잠금
      */
     public boolean tryStart(String loginId, String ip) {
         Instant now = clock.instant();
         AtomicBoolean ok = new AtomicBoolean();
         attempts.compute(key(loginId, ip), (k, old) -> {
-            Attempts a = old == null || old.windowEnded(now) ? new Attempts(now, 0, null, 0) : old;
-            if (a.locked(now) || a.failures() + a.inFlight() >= MAX_FAILURES) {
+            Attempts a = old == null || old.windowEnded(now, window) ? new Attempts(now, 0, null, 0) : old;
+            boolean full = a.failures() < maxFailures ? a.failures() + a.inFlight() >= maxFailures : a.inFlight() > 0;
+            if (a.locked(now) || full) {
                 return a;
             }
             ok.set(true);
@@ -72,14 +86,14 @@ public class LoginAttemptLimiter {
     public void onFailure(String loginId, String ip) {
         Instant now = clock.instant();
         attempts.compute(key(loginId, ip), (k, old) -> {
-            Attempts a = old == null || old.windowEnded(now) ? new Attempts(now, 0, null, 0) : old;
+            Attempts a = old == null || old.windowEnded(now, window) ? new Attempts(now, 0, null, 0) : old;
             int failures = a.failures() + 1;
-            return new Attempts(a.windowStart(), failures, failures >= MAX_FAILURES ? now.plus(LOCK) : a.lockedUntil(),
+            return new Attempts(a.windowStart(), failures, failures >= maxFailures ? now.plus(lock) : a.lockedUntil(),
                     Math.max(0, a.inFlight() - 1));
         });
         if (attempts.size() > CLEANUP_SIZE && now.isAfter(lastCleanup.plus(CLEANUP_EVERY))) {
             lastCleanup = now;
-            attempts.entrySet().removeIf(e -> e.getValue().expired(now));
+            attempts.entrySet().removeIf(e -> e.getValue().expired(now, window));
         }
     }
 
@@ -104,12 +118,12 @@ public class LoginAttemptLimiter {
             return lockedUntil != null && now.isBefore(lockedUntil);
         }
 
-        boolean windowEnded(Instant now) {
-            return now.isAfter(windowStart.plus(WINDOW));
+        boolean windowEnded(Instant now, Duration window) {
+            return now.isAfter(windowStart.plus(window));
         }
 
-        boolean expired(Instant now) {
-            Instant end = windowStart.plus(WINDOW);
+        boolean expired(Instant now, Duration window) {
+            Instant end = windowStart.plus(window);
             if (lockedUntil != null && lockedUntil.isAfter(end)) {
                 end = lockedUntil;
             }

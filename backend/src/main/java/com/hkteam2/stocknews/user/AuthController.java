@@ -96,14 +96,16 @@ public class AuthController {
         return accountService.questions();
     }
 
-    @Operation(summary = "비밀번호 찾기 1단계: 내 질문 보기", description = "없는 아이디이거나 질문을 정하지 않았으면 404 RECOVERY_NOT_SET")
+    @Operation(summary = "비밀번호 찾기 1단계: 내 질문 보기", description = "없는 아이디이거나 질문을 정하지 않았으면 404 RECOVERY_NOT_SET."
+            + " 같은 곳에서 10분 안에 404 가 20번이면 10분 동안 429 TOO_MANY_ATTEMPTS (가입자 목록 모으기 막기)")
     @PostMapping("/recovery/question")
-    public AccountResponses.Question questionOf(@Valid @RequestBody AccountRequests.AskQuestion request) {
-        return accountService.questionOf(request.loginId());
+    public AccountResponses.Question questionOf(@Valid @RequestBody AccountRequests.AskQuestion request,
+                                                HttpServletRequest http) {
+        return accountService.questionOf(request.loginId(), http.getRemoteAddr());
     }
 
     @Operation(summary = "비밀번호 찾기 2단계: 새 비밀번호로", description = "답이 맞으면 새 비밀번호로 바꿉니다 (204)."
-            + " 답이 틀리면 400 RECOVERY_ANSWER_MISMATCH, 10분 안에 5번 틀리면 429 TOO_MANY_ATTEMPTS")
+            + " 답이 틀리면 400 RECOVERY_ANSWER_MISMATCH, 같은 곳에서 10분 안에 5번 또는 어디서든 하루 10번 틀리면 429 TOO_MANY_ATTEMPTS")
     @PostMapping("/recovery/reset")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void resetPassword(@Valid @RequestBody AccountRequests.ResetPassword request, HttpServletRequest http) {
@@ -111,7 +113,8 @@ public class AuthController {
     }
 
     @Operation(summary = "아이디 찾기", description = "확인 질문·답과 비밀번호가 모두 맞는 계정의 아이디."
-            + " 없으면 404 ACCOUNT_NOT_FOUND, 10분 안에 5번 틀리면 429 TOO_MANY_ATTEMPTS")
+            + " 없으면 404 ACCOUNT_NOT_FOUND, 같은 곳에서 10분 안에 5번 틀리면 429 TOO_MANY_ATTEMPTS."
+            + " 서비스 전체에서 하루 20번 틀린 뒤로는 틀릴 때마다 1시간 동안 429")
     @PostMapping("/recovery/find-id")
     public AccountResponses.FoundLoginId findLoginId(@Valid @RequestBody AccountRequests.FindLoginId request,
                                                      HttpServletRequest http) {
