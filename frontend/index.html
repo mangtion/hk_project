@@ -2,13 +2,26 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- 11/18 로고 확정: 아이콘은 흰 둥근 판 위 로고 (밝은·어두운 탭 모두에서 보이게). 원본은 docs 산출물 _assets -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/icon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png" />
+    <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>StockNews · 오늘의 뉴스·공시</title>
     <meta name="description" content="경제 뉴스와 전자공시를 상장사와 연결하고, 기사 내용과 근거 문장을 정리합니다. 주가 예측이나 투자 권유가 아닙니다." />
     <meta property="og:title" content="StockNews · 오늘의 뉴스·공시" />
     <meta property="og:description" content="경제 뉴스와 전자공시를 상장사와 연결하고, 기사 내용과 근거 문장을 정리합니다. 주가 예측이나 투자 권유가 아닙니다." />
     <meta property="og:type" content="website" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f4f4f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#101115" media="(prefers-color-scheme: dark)" />
+    <!-- 글꼴: Pretendard Variable (SIL OFL). 필요한 글자만 나눠 받는 dynamic-subset -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+    />
   </head>
   <body>
     <div id="root"></div>

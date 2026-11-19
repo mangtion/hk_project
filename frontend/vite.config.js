@@ -1,6 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// 백엔드 CORS 가 허용하는 화면 주소 (backend application.yml allowed-origins)
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],

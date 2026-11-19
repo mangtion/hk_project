@@ -60,7 +60,8 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 | | 방식 | 주소 | 설명 |
 |---|---|---|---|
 | 🔓 | GET | `/api/stocks?q=삼성&page=1&size=20` | **종목 검색**. 종목명(포함)·종목코드(시작)·별칭(포함)·**테마(q와 딱 같을 때)**로 찾음. 이름이 딱 맞는 것 → 별칭이 딱 맞는 것(`현대차` → 현대자동차) → 이름이 q로 시작 → 코드 → 나머지(가운데 글자·**테마**) 순. 같은 순위 안에서는 **최근 7일 분석이 끝난 글에 많이 나온 종목 먼저**(`삼성` → 삼성전자가 삼성공조보다 앞), 그다음 이름이 짧은 순. `q`가 없으면 전체 2,655개를 이름순으로 페이지. 항목 `{ stockCode, stockName, market, sector, matchedTheme }` — 아래 참고 |
-| 🔓 | GET | `/api/stocks/issues?source=&limit=10` | **오늘의 이슈 종목 순위**. 아래 참고 |
+| 🔓 | GET | `/api/stocks/issues?source=&limit=10&market=&theme=` | **오늘의 이슈 종목 순위**. 아래 참고. `market`(KOSPI·KOSDAQ)·`theme`(테마 이름)으로 거르면 순위는 1부터 다시 |
+| 🔓 | GET | `/api/stocks/themes?period=today` | **테마 목록 (분류별 보기)** `{ items: [{ theme, stockCount, articleCount }] }`. 기사 많은 순. articleCount = 기간 안 그 테마 종목이 나온 뉴스 기사 수(공시 제외, 같은 기사는 한 번). period `today`(기본)·`7d`·`30d` |
 | 🔓 | GET | `/api/stocks/{stockCode}` | 종목 하나 `{ stockCode, stockName, market, sector }` |
 | 🔓 | GET | `/api/stocks/{stockCode}/summary?source=` | **오늘의 종합 요약·감성 비율**. 아래 참고 |
 | 🔒 | POST | `/api/stocks/{stockCode}/summary` | **종합 요약 다시 생성** (F-08). AI 서버가 오늘 기사로 새로 만들고 다시 읽은 요약을 돌려줌. 아래 참고 |
@@ -137,6 +138,8 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 | `minRelevance` | 0~100 (%). 관련도가 이 값 이상인 종목이 있는 글만. `stockCode`와 같이 쓰면 그 종목 기준 | 관련도 필터 |
 | `q` | 검색어 (50자 이하). 제목·요약·키워드에 들어 있는 글만 | 검색 |
 | `period` | `today` / `7d` / `30d` (없으면 전체). 7d = 오늘 포함 7일 (언급량 그래프와 같은 뜻) | 기간 버튼 |
+| `market` | `KOSPI` / `KOSDAQ` (대소문자 무관, 그 밖의 값은 400). 이 시장 종목이 하나라도 연결된 글만 | 분류별 보기 (2026-11-18) |
+| `theme` | 테마 이름 (`/api/stocks/themes`, 50자 이하). 이 테마 종목이 하나라도 연결된 글만. 없는 테마면 0건 | 분류별 보기 (2026-11-18) |
 | `channel` | `NEWS`(공시 아닌 글) / `DISCLOSURE`(공시) / `MAJOR`(뉴스 + 주요 공시, 2026-11-17) (없으면 둘 다, 2026-11-11) | 뉴스·공시 버튼 |
 | `sentiment` | `POSITIVE` / `NEGATIVE` / `NEUTRAL` / `NONE`(판단 보류, 2026-11-11) (없으면 전체). `stockCode`가 있으면 그 종목에 대한 감성, 없으면 주인공 종목의 감성 (카드에 보이는 감성과 같은 뜻). 관심 종목 글(`/api/watchlist/articles`)도 같음 | 감성 버튼 |
 | `page`, `size` | 1부터, 1~100 (기본 20) | |

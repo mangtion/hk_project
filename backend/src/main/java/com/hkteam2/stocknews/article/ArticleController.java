@@ -47,9 +47,13 @@ public class ArticleController {
             @RequestParam(required = false) String sentiment,
             @Parameter(description = "종류: NEWS(뉴스), DISCLOSURE(공시), MAJOR(뉴스+주요 공시) (없으면 둘 다)", example = "NEWS")
             @RequestParam(required = false) String channel,
+            @Parameter(description = "시장: KOSPI 또는 KOSDAQ. 이 시장 종목이 하나라도 연결된 글만", example = "KOSDAQ")
+            @RequestParam(required = false) String market,
+            @Parameter(description = "테마: GET /api/stocks/themes 의 이름. 이 테마 종목이 하나라도 연결된 글만", example = "반도체")
+            @RequestParam(required = false) String theme,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "" + PageQuery.DEFAULT_SIZE) int size) {
-        return articleService.getArticles(source, sort, minRelevance, stockCode, q, period, sentiment, channel,
+        return articleService.getArticles(source, sort, minRelevance, stockCode, q, period, sentiment, channel, market, theme,
                 new PageQuery(page, size));
     }
 

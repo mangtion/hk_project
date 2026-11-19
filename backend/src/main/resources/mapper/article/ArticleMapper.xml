@@ -64,6 +64,8 @@
         - watchUserId: 이 회원의 관심 종목이 하나라도 연결된 기사만 (관심 종목 글 모아 보기)
         - likeKeyword: 제목·요약·키워드 중 하나에 검색어가 들어 있는 기사만 (통합 검색 F-13). 본문은 조회하지 않음
         - from: 이 시각 이후 작성된 기사만 (기간 today/7d/30d)
+        - market·theme: 이 시장(KOSPI/KOSDAQ)·테마(stock_theme) 종목이 하나라도 연결된 기사만 (2026-11-18 분류별 보기)
+        - sentiment: 이 감성인 기사만. 종목을 골랐으면 그 종목에 대한 감성, 아니면 주인공(is_main) 종목의 감성
         - sentiment: 이 감성인 기사만. 종목을 골랐으면 그 종목에 대한 감성, 아니면 주인공(is_main) 종목의 감성. NONE = 판단 보류(감성 NULL)
         - channel: NEWS = 공시가 아닌 글, DISCLOSURE = 공시(DART) (2026-11-11), MAJOR = 뉴스 + 주요 공시 (2026-11-17)
           (목록 카드에 보이는 감성과 같은 뜻)
@@ -96,6 +98,16 @@
             </if>
             <if test="from != null">
                 AND a.published_at >= #{from}
+            </if>
+            <if test="market != null or theme != null">
+                AND EXISTS (SELECT 1 FROM article_stock x
+                            JOIN stock_info si ON si.stock_code = x.stock_code
+                            WHERE x.article_id = a.article_id
+                              <if test="market != null">AND si.market = #{market}</if>
+                              <if test="theme != null">
+                                  AND EXISTS (SELECT 1 FROM stock_theme t
+                                              WHERE t.stock_code = x.stock_code AND t.theme = #{theme})
+                              </if>)
             </if>
             <if test="sentiment != null">
                 AND EXISTS (SELECT 1 FROM article_stock x

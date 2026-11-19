@@ -2,6 +2,11 @@
 // 화면 조각(글 카드·상세·감성 막대 등)이 처음 만들어질 때 쓰던 칸 이름에 맞춤 → 화면 코드를 덜 고치고 연결
 // 원칙: 백엔드에 없는 값은 지어내지 않음 (가짜 감성 %·가짜 연결 이유 금지) → 비워 두고 화면에서 "준비 중"
 
+/** 원문 주소는 http(s) 만 (11/17 QA: React 는 javascript: 만 막고 data: 같은 것은 통과). 아니면 undefined → 링크에 주소가 안 붙음 */
+export function safeUrl(u) {
+  return typeof u === 'string' && /^https?:\/\//i.test(u) ? u : undefined;
+}
+
 const EMPTY_RATIO = Object.freeze({ positive: 0, neutral: 0, negative: 0 });
 
 /**
@@ -147,6 +152,10 @@ export function toUiArticle(item) {
         groupPositive: Number.isInteger(s.groupPositive) ? s.groupPositive : null,
         groupNegative: Number.isInteger(s.groupNegative) ? s.groupNegative : null,
         groupNeutral: Number.isInteger(s.groupNeutral) ? s.groupNeutral : null,
+        // 같은 소식 묶음의 AI 판단 수 (11/17 백엔드): 제목만 받은 기사도 같은 소식의 판단으로 링을 그리려고. 없으면 null
+        group: Number.isInteger(s.groupPositive)
+          ? { pos: s.groupPositive, neg: s.groupNegative || 0, neu: s.groupNeutral || 0 }
+          : null,
         matchedKeywords: s.matchedKeywords || [],
         // 목록 API에는 없고 상세 API(articleApi.get)에만 있음. 없으면 빈 값 (가짜 문장을 채우지 않음)
         reason: s.reason || '',
@@ -204,7 +213,7 @@ export function toUiArticle(item) {
     publishedAtIso: item.publishedAt || null,
     daysAgo: daysAgoKst(item.publishedAt),
     marketSession: marketSession(item.publishedAt),
-    url: item.url || '',
+    url: safeUrl(item.url) || '', // http(s) 만 (팀 main 11/17 QA)
     analysisStatus: 'COMPLETED',
     summary: disclosurePending ? [] : summaryLines.slice(0, 3),
     // AI 요약이 없는 글 (AI 활용 금지 언론사·원문 요약 전 공시 등) → 화면 "AI 요약 없음 · 원문 보기"
@@ -229,7 +238,7 @@ export function toUiArticle(item) {
       publishedAt: toDisplayTime(s.publishedAt),
       time: toClock(s.publishedAt),
       sentiment: null,
-      url: s.url || '',
+      url: safeUrl(s.url),
     })),
   };
 }

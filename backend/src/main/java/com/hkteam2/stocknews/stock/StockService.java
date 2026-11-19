@@ -61,18 +61,25 @@ public class StockService {
      * 출처가 없으면 뉴스만 셈: AI가 SNS를 "뉴스 많은 종목"만 골라 모으므로 섞으면 같은 종목을 두 번 세게 됨
      */
     public StockIssuesResponse getIssues(String source, int limit) {
+        return getIssues(source, null, null, limit);
+    }
+
+    /** market·theme: 분류별 보기 (팀 main 2026-11-18). 순위는 거른 뒤 1부터 다시 매김 */
+    public StockIssuesResponse getIssues(String source, String market, String theme, int limit) {
         String sourceType = source == null ? "NEWS" : toSourceType(source);
         if (limit < 1 || limit > MAX_ISSUE_LIMIT) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
         // DB의 CURDATE()는 DB 시간대 설정에 따라 달라질 수 있어서 앱에서 한국 시간으로 계산해 넘김
+        String m = StockCategory.market(market);
+        String t = StockCategory.theme(theme);
         LocalDate date = LocalDate.now(TimeUtils.KST);
-        List<StockIssueRow> rows = stockMapper.findIssues(date.atStartOfDay(), null, sourceType, limit);
+        List<StockIssueRow> rows = stockMapper.findIssues(date.atStartOfDay(), null, sourceType, m, t, limit);
         if (rows.isEmpty()) {
-            LocalDate latest = stockMapper.findLatestIssueDate(date.atStartOfDay(), sourceType);
+            LocalDate latest = stockMapper.findLatestIssueDate(date.atStartOfDay(), sourceType, m, t);
             if (latest != null) {
                 date = latest;
-                rows = stockMapper.findIssues(latest.atStartOfDay(), latest.plusDays(1).atStartOfDay(), sourceType, limit);
+                rows = stockMapper.findIssues(latest.atStartOfDay(), latest.plusDays(1).atStartOfDay(), sourceType, m, t, limit);
             }
         }
         // 순위는 1부터 차례로 (글 수가 같아도 SQL 정렬 순서대로 1, 2, 3)
@@ -81,6 +88,12 @@ public class StockService {
                 .mapToObj(i -> StockIssueResponse.of(i + 1, ranked.get(i)))
                 .toList();
         return new StockIssuesResponse(date, items, items.size());
+    }
+
+    /** 테마 목록 + 기간 안 기사 수 (분류별 보기 고르기용). period: today(기본)·7d·30d */
+    public ListResponse<StockThemeResponse> getThemes(String period) {
+        MentionPeriod p = MentionPeriod.from(period == null ? "today" : period);
+        return ListResponse.of(stockMapper.findThemes(p.start(LocalDateTime.now(TimeUtils.KST))));
     }
 
     /**

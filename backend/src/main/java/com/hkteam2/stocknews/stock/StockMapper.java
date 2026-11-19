@@ -31,10 +31,15 @@ public interface StockMapper {
     List<StockIssueRow> findIssues(@Param("from") LocalDateTime from,
                                    @Param("to") LocalDateTime to,
                                    @Param("sourceType") String sourceType,
+                                   @Param("market") String market,
+                                   @Param("theme") String theme,
                                    @Param("limit") int limit);
 
-    /** before 전에 이슈 순위에 들 글이 있는 가장 최근 날. 없으면 null */
-    LocalDate findLatestIssueDate(@Param("before") LocalDateTime before, @Param("sourceType") String sourceType);
+    /** before 전에 이슈 순위에 들 글이 있는 가장 최근 날 (market·theme 로 거른 종목만). 없으면 null */
+    LocalDate findLatestIssueDate(@Param("before") LocalDateTime before, @Param("sourceType") String sourceType,
+                                @Param("market") String market, @Param("theme") String theme);
+    /** 테마마다 종목 수와 from 이후 뉴스 기사 수 (기사 많은 순). 분류별 보기 고르기용 */
+    List<StockThemeResponse> findThemes(@Param("from") LocalDateTime from);
 
     /** 그날 AI 종합 요약. 아직 안 만들었으면 Optional.empty() */
     Optional<StockDailySummaryRow> findDailySummary(@Param("stockCode") String stockCode,

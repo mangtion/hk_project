@@ -465,4 +465,4 @@ TEST_DB_NAME=stocknews_test
 - **신규 신청 키는 3일 동안 초당 3건** (KIS 공지) → 그동안은 생중계 종목 3개, 여러 종목 조회가 느림. 해지 후 재신청하면 다시 3일
 - 실시간 체결은 장중(평일 09:00~15:30)에만 들어옴. 장 밖에는 다시 보기(녹화본)로 확인
 - 테스트(`./gradlew test`)는 `.env`와 상관없이 항상 시세를 끈 채로 돌아감 (KIS를 부르지 않음)
-- 그 밖의 설정: `KIS_FIXED_CODES`(항상 생중계, 기본 `005930`), `KIS_MAX_SUBSCRIPTIONS`(기본 41), `KIS_REST_MIN_INTERVAL_MS`(KIS 호출 간격, 기본 500), `KIS_MODE`(`real`/`paper`)
+- 그 밖의 설정: `KIS_FIXED_CODES`(항상 생중계, 기본 `005930`), `KIS_MAX_SUBSCRIPTIONS`(기본 41), `KIS_REST_MIN_INTERVAL_MS`(KIS 호출 간격, 기본 500 = 초당 2건. **실전 앱키는 100 권장** = 초당 10건: KIS 공식 예제 주석의 'REST 1초당 20건 제한'의 절반(11/18 확인). 종목 화면을 더 빠르게 하려면 60(초당 약 17건)까지. 새로 받은 키는 처음 며칠 초당 3건 제한이 있어 그동안은 500 그대로), `KIS_MODE`(`real`/`paper`)

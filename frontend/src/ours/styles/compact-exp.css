@@ -1,0 +1,181 @@
+/* ===== 11/18 홈 '한눈에'(컨트롤 센터) · 종목 '작게' (실험 브랜치 test/fe-dashboard-compact 에서 만들어 main 반영) =====
+   색은 tokens.css 이름만
+   컨트롤 센터 원칙 (사용자: "큼직한 숫자·글자 없이, 동글동글 말고 전문적인 느낌, 낭비 없이 그러나 과하지 않게")
+   - 글자 11~13px, 굵기로만 위계 · 칸 모서리 2px · 칸 사이 1px 선 · 숫자는 고정폭(tabular) */
+
+/* 머리의 보기 단추 */
+.home-view { margin-left: auto; }
+/* 컨트롤 센터일 때는 화면 제목도 작게 (큰 글자 없이) */
+.home-head.is-cc { padding-bottom: 6px; }
+.home-head.is-cc .page-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.home-head.is-cc .title-date { font-size: 12px; }
+.page-head .view-toggle { margin-left: auto; }
+
+/* --- 컨트롤 센터 --- */
+.cc {
+  --cc-line: color-mix(in srgb, var(--text) 10%, transparent);
+  --cc-fs: 12.5px;
+  display: grid;
+  gap: 8px;
+  font-size: var(--cc-fs);
+  font-variant-numeric: tabular-nums;
+}
+.cc .num { font-variant-numeric: tabular-nums; }
+
+/* 지표 줄: 칸마다 얇은 세로선, 이름은 흐리게 · 값은 진하게 */
+.cc-stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  border: 1px solid var(--cc-line);
+  border-radius: 2px;
+  background: var(--surface);
+}
+.cc-s {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-right: 1px solid var(--cc-line);
+  white-space: nowrap;
+}
+.cc-s i { font-style: normal; color: var(--text-3); font-size: 11.5px; }
+.cc-s b { font-weight: 700; color: var(--text); }
+.cc-s b.good { color: var(--good); }
+.cc-s b.bad { color: var(--bad); }
+.cc-s b.up, .cc .up { color: var(--up); }
+.cc-s b.down, .cc .down { color: var(--down); }
+.cc-s-end { margin-left: auto; border-right: 0; border-left: 1px solid var(--cc-line); }
+.cc-tonebar { display: inline-flex; width: 72px; height: 6px; overflow: hidden; background: var(--surface-3); }
+.cc-tonebar em { display: block; height: 100%; }
+.cc-tonebar .pos { background: var(--good); }
+.cc-tonebar .neu { background: color-mix(in srgb, var(--text) 25%, transparent); }
+.cc-tonebar .neg { background: var(--bad); }
+
+/* 칸 배치 */
+.cc-grid { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) {
+  .cc-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: stretch; }
+  .cc-map { grid-column: span 6; }
+  .cc-rank { grid-column: span 3; }
+  .cc-movers { grid-column: span 3; }
+  .cc-news { grid-column: span 6; }
+  .cc-topics { grid-column: span 3; }
+  .cc-disc { grid-column: span 3; }
+}
+
+/* 칸: 각진 상자 + 얇은 선 + 작은 머리줄 */
+.cc-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--cc-line);
+  border-radius: 2px;
+  background: var(--surface);
+}
+.cc-ph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--cc-line);
+}
+.cc-pt { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+.cc-ph-right { display: inline-flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.cc-more { color: var(--text-3); font-size: 11.5px; font-weight: 600; text-decoration: none; }
+.cc-more:hover { color: var(--accent-text); }
+.cc-pb { flex: 1; min-height: 0; padding: 4px 10px 8px; }
+.cc-map .cc-pb { padding: 0; }
+.cc-dim { color: var(--text-3); font-size: 11.5px; }
+.cc-empty { margin: 8px 0; color: var(--text-3); }
+.cc-sub { margin: 6px 0 2px; color: var(--text-3); font-size: 11px; font-weight: 600; }
+
+/* 표처럼 한 줄씩 (줄마다 아주 옅은 선) */
+.cc-row {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  min-height: 27px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text);
+  text-decoration: none;
+}
+.cc-row:last-child { border-bottom: 0; }
+a.cc-row:hover { background: var(--surface-hover); }
+.cc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cc-rate { text-align: right; font-weight: 700; }
+.cc-rk { grid-template-columns: 18px minmax(0, 1fr) 40px 24px 56px; }
+.cc-rk > :first-child { text-align: right; }
+.cc-rk > :nth-child(4) { text-align: right; color: var(--text-2); }
+.cc-mv { grid-template-columns: minmax(0, 1fr) auto 64px; }
+.cc-tp { grid-template-columns: 72px minmax(0, 1fr) 22px; }
+.cc-tp > :last-child { text-align: right; color: var(--text-2); }
+.cc-bar { height: 4px; background: var(--surface-3); overflow: hidden; }
+.cc-bar i { display: block; height: 100%; background: var(--accent); opacity: 0.7; }
+.cc-limit { margin-left: 3px; padding: 0 3px; border: 1px solid currentColor; font-size: 10px; line-height: 1.3; }
+
+/* 소식·공시: 작게 보기 줄을 더 얇게, 칸 높이에 맞춰 스크롤 */
+.cc-feed { max-height: 352px; overflow: auto; scrollbar-width: thin; }
+.cc .dense-row { min-height: 27px; padding: 3px 0; gap: 8px; font-size: var(--cc-fs); border-bottom-color: color-mix(in srgb, var(--text) 5%, transparent); }
+.cc .dense-title { font-weight: 500; }
+.cc .dense-stock, .cc .dense-meta { font-size: 11px; }
+.cc .dense-kind { border-radius: 2px; font-size: 10.5px; }
+.cc-disc .dense-stock, .cc-disc .dense-src, .cc-disc .dense-kind { display: none; }
+
+/* --- 시장 지도 전문가 모드 (CapMap pro): FINVIZ 처럼 업종 상자를 빈틈없이, 칸 사이 1px --- */
+.cap-map.cap-map-pro { border-radius: 0; background: var(--cc-line, #000); overflow: hidden; }
+.cap-map-pro .cm-sector { background: var(--surface); }
+.cap-map-pro .cm-head {
+  height: 15px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 15px;
+  border: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.cap-map-pro .cm-head-name { overflow: hidden; text-overflow: ellipsis; }
+.cap-map-pro .cm-head-rate { font-size: 10.5px; }
+.cap-map-pro .cm-tile { border-radius: 0; box-shadow: none; padding: 2px; }
+.cap-map-pro .cm-tile:hover,
+.cap-map-pro .cm-tile:focus-visible { outline: 1px solid var(--text); outline-offset: -1px; filter: none; }
+.cap-map-pro .cm-name { font-weight: 700; letter-spacing: -0.02em; }
+.cap-map-pro .cm-rate { font-weight: 600; white-space: nowrap; }
+.cap-map-pro .cm-news-corner { top: 2px; right: 2px; padding: 0 3px; border-radius: 0; font-size: 10px; }
+
+/* --- 종목 작게: 순위표 줄 높이를 줄이고 30줄 모두 --- */
+.sl-dense .table td,
+.sl-dense .table th { padding-top: 5px; padding-bottom: 5px; }
+.sl-dense .table td .muted { display: none; } /* 코드·최근 시각 둘째 줄을 숨겨 한 줄로 */
+.sl-dense .table { font-size: var(--fs-sm); }
+
+/* --- 시장 지도 '한눈에' (components/MapPro.jsx): 큰 FINVIZ 지도 + 색 막대 + 오른·내린·업종 표 --- */
+.mp-map .cc-pb { padding: 0; }
+.mp-scale { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; height: 18px; overflow: hidden; border-top: 1px solid var(--cc-line); }
+.mp-scale .cm-tile { position: static; height: 18px; padding: 0; }
+.mp-scale .cm-rate { font-size: 10.5px; }
+.mp-bottom { margin-top: 0; }
+@media (min-width: 1100px) {
+  .mp-g, .mp-l { grid-column: span 4; }
+  .mp-s { grid-column: span 4; }
+}
+.mp-mv { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) auto 64px; }
+.mp-sec { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-sr { grid-template-columns: minmax(0, 1fr) 90px 58px 22px; }
+.mp-sr > :last-child { text-align: right; }
+.mp-sbar { position: relative; height: 6px; background: var(--surface-3); }
+.mp-sbar::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--cc-line); }
+.mp-sbar i { position: absolute; top: 0; bottom: 0; }
+.mp-sbar i.up { background: var(--up); }
+.mp-sbar i.down { background: var(--down); }
+.map-cc .cap-map-pro .cm-head { font-size: 11px; }
+
