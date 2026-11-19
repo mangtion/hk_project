@@ -2,24 +2,28 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hkteam2.stocknews.user.UserMapper">
 
+    <sql id="userColumns">
+        user_id, login_id, password_hash, role, recovery_question, recovery_answer_hmac, created_at
+    </sql>
+
     <select id="existsByLoginId" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM users WHERE login_id = #{loginId})
     </select>
 
-    <!-- useGeneratedKeys: DB가 만든 user_id를 User.userId에 넣어 줌 -->
+    <!-- useGeneratedKeys: DB가 만든 user_id를 User.userId에 넣어 줌. 확인 질문은 가입 때 안 정하면 NULL -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="userId">
-        INSERT INTO users (login_id, password_hash, role)
-        VALUES (#{loginId}, #{passwordHash}, #{role})
+        INSERT INTO users (login_id, password_hash, role, recovery_question, recovery_answer_hmac)
+        VALUES (#{loginId}, #{passwordHash}, #{role}, #{recoveryQuestion}, #{recoveryAnswerHmac})
     </insert>
 
     <select id="findByLoginId" resultType="com.hkteam2.stocknews.user.User">
-        SELECT user_id, login_id, password_hash, role, created_at
+        SELECT <include refid="userColumns"/>
         FROM users
         WHERE login_id = #{loginId}
     </select>
 
     <select id="findById" resultType="com.hkteam2.stocknews.user.User">
-        SELECT user_id, login_id, password_hash, role, created_at
+        SELECT <include refid="userColumns"/>
         FROM users
         WHERE user_id = #{userId}
     </select>
@@ -28,11 +32,44 @@
     <select id="countPosts" resultType="int">SELECT COUNT(*) FROM board_post WHERE user_id = #{userId}</select>
     <select id="countComments" resultType="int">SELECT COUNT(*) FROM board_comment WHERE user_id = #{userId}</select>
 
-    <!-- 회원탈퇴: UserService.withdraw 가 한 트랜잭션 안에서 이 순서로 부름 -->
-    <delete id="deleteLikesByUser">DELETE FROM board_like WHERE user_id = #{userId}</delete>
-    <delete id="deleteCommentsByUser">DELETE FROM board_comment WHERE user_id = #{userId}</delete>
-    <delete id="deletePostsByUser">DELETE FROM board_post WHERE user_id = #{userId}</delete>
-    <delete id="deleteWatchlistByUser">DELETE FROM watchlist WHERE user_id = #{userId}</delete>
-    <delete id="deleteById">DELETE FROM users WHERE user_id = #{userId}</delete>
+    <update id="updatePassword">
+        UPDATE users SET password_hash = #{passwordHash} WHERE user_id = #{userId}
+    </update>
+
+    <update id="updateRecovery">
+        UPDATE users
+        SET recovery_question = #{question}, recovery_answer_hmac = #{answerHmac}
+        WHERE user_id = #{userId}
+    </update>
+
+    <!-- idx_users_recovery (V18) 로 찾음 -->
+    <select id="findByRecovery" resultType="com.hkteam2.stocknews.user.User">
+        SELECT <include refid="userColumns"/>
+        FROM users
+        WHERE recovery_question = #{question} AND recovery_answer_hmac = #{answerHmac}
+        ORDER BY user_id
+        LIMIT #{limit}
+    </select>
+
+    <delete id="deleteLikesByUser">
+        DELETE FROM board_like WHERE user_id = #{userId}
+    </delete>
+
+    <delete id="deleteCommentsByUser">
+        DELETE FROM board_comment WHERE user_id = #{userId}
+    </delete>
+
+    <!-- 내 글에 남이 단 댓글·공감은 fk ON DELETE CASCADE 로 같이 지워짐 (V4) -->
+    <delete id="deletePostsByUser">
+        DELETE FROM board_post WHERE user_id = #{userId}
+    </delete>
+
+    <delete id="deleteWatchlistByUser">
+        DELETE FROM watchlist WHERE user_id = #{userId}
+    </delete>
+
+    <delete id="deleteById">
+        DELETE FROM users WHERE user_id = #{userId}
+    </delete>
 
 </mapper>

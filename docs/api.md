@@ -40,10 +40,19 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 
 | | 방식 | 주소 | 설명 |
 |---|---|---|---|
-| 🔓 | POST | `/api/auth/signup` | 회원가입 `{ loginId, password }` · 아이디 영문 소문자·숫자 4~20자, 비밀번호 8~64자 |
+| 🔓 | POST | `/api/auth/signup` | 회원가입 `{ loginId, password, recoveryQuestion?, recoveryAnswer? }` · 아이디 영문 소문자·숫자 4~20자, 비밀번호 8~64자. 확인 질문은 선택(둘 다 주거나 둘 다 비움) |
 | 🔓 | POST | `/api/auth/login` | 로그인 → `{ accessToken, tokenType, expiresIn }`. 같은 아이디·같은 곳(IP)에서 10분 안에 5번 틀리면 1분 동안 `429 TOO_MANY_LOGIN_ATTEMPTS` |
-| 🔒 | GET | `/api/auth/me` | 내 정보 `{ userId, loginId, role, createdAt, watchlistCount, postCount, commentCount }` (가입 시각·활동 수는 11/18 추가) |
-| 🔒 | DELETE | `/api/auth/me` | **회원탈퇴** `{ password }` → 204. 회원·관심 종목·글·댓글·공감·연결 신고를 모두 지움(되돌릴 수 없음). 비밀번호가 틀리면 `400 WRONG_PASSWORD`(401 아님: 화면이 로그아웃되지 않게), 로그인처럼 여러 번 틀리면 `429` |
+| 🔒 | GET | `/api/auth/me` | 내 정보 `{ userId, loginId, role, recoveryQuestion: {code,text}\|null, createdAt, watchlistCount, postCount, commentCount }`. DB 에서 읽음 → 탈퇴한 계정의 토큰이면 401 |
+| 🔒 | PUT | `/api/auth/me/password` | 비밀번호 바꾸기 `{ currentPassword, newPassword }` → 204. 틀리면 400 `WRONG_PASSWORD`, 같으면 400 `SAME_PASSWORD` (2026-11-19 팀 main 에서 가져옴) |
+| 🔒 | PUT | `/api/auth/me/recovery` | 확인 질문 정하기·바꾸기 `{ password, question, answer }` → 내 정보. 답은 원문 저장 안 함(HMAC) |
+| 🔒 | DELETE | `/api/auth/me` | **회원탈퇴** `{ password }` → 204. 회원·관심 종목·글·댓글·공감·연결 신고를 모두 지움(되돌릴 수 없음). 비밀번호가 틀리면 `400 WRONG_PASSWORD`(401 아님: 화면이 로그아웃되지 않게), 여러 번 틀리면 `429 TOO_MANY_ATTEMPTS` |
+| 🔓 | GET | `/api/auth/recovery/questions` | 확인 질문 목록 `[{ code, text }]` |
+| 🔓 | POST | `/api/auth/recovery/question` | 비밀번호 찾기 ① `{ loginId }` → 그 아이디의 질문 `{ code, text }`. 없는 아이디·질문 안 정함은 같은 404 `RECOVERY_NOT_SET` |
+| 🔓 | POST | `/api/auth/recovery/reset` | 비밀번호 찾기 ② `{ loginId, answer, newPassword }` → 204. 답이 틀리면 400 `RECOVERY_ANSWER_MISMATCH` |
+| 🔓 | POST | `/api/auth/recovery/find-id` | 아이디 찾기 `{ question, answer, password }` → `{ loginId }`. 셋 다 맞아야 함, 없으면 404 `ACCOUNT_NOT_FOUND` |
+
+- 비밀번호·답을 맞혀 보는 곳(비밀번호 바꾸기·질문·탈퇴·찾기)은 **10분에 5번**까지, 넘으면 1분 동안 429 `TOO_MANY_ATTEMPTS` (로그인 제한과 같은 방식, 이름표만 다름. 동시에 보낸 시도도 미리 셈)
+- 답은 띄어쓰기를 지우고 영문을 소문자로 바꿔 비교 (`서울 마포` = `서울마포`, `Mimi` = `mimi`)
 
 ### 종목
 
@@ -337,6 +346,10 @@ Swagger에서는 오른쪽 위 **Authorize**에 토큰을 넣으면 로그인이
 | 401 | `UNAUTHORIZED` | 로그인 필요한 API에 토큰 없음·만료·위조 |
 | 401 | `INVALID_CREDENTIALS` | 로그인 실패 (아이디 또는 비밀번호 틀림) |
 | 429 | `TOO_MANY_LOGIN_ATTEMPTS` | 로그인을 10분 안에 5번 틀림 → 1분 동안 맞는 비밀번호도 막힘 (화면: "1분 뒤에 다시" 안내). 10분이 지나기 전에 또 틀리면 다시 1분 |
+| 400 | `WRONG_PASSWORD` / `SAME_PASSWORD` | 내 계정: 지금 비밀번호가 틀림 / 새 비밀번호가 지금과 같음 (로그인한 채라 401 이 아니라 400) |
+| 400 | `RECOVERY_ANSWER_MISMATCH` | 비밀번호 찾기: 확인 질문 답이 틀림 |
+| 404 | `RECOVERY_NOT_SET` / `ACCOUNT_NOT_FOUND` | 질문을 안 정했거나 없는 아이디 / 아이디 찾기에서 맞는 계정 없음 |
+| 429 | `TOO_MANY_ATTEMPTS` | 비밀번호 확인·확인 질문 답을 10분 안에 5번 틀림 → 1분 동안 막힘 |
 | 403 | `FORBIDDEN` | 권한 없음 |
 | 403 | `NOT_POST_OWNER` / `NOT_COMMENT_OWNER` | 남의 글·댓글 삭제 |
 | 404 | `LINK_NOT_FOUND` | 연결 의견: 이 글에 연결되지 않은 종목 |

@@ -104,4 +104,5 @@ async function request(method, path, { params, body, signal, timeoutMs = TIMEOUT
 
 export const apiGet = (path, params, options = {}) => request('GET', path, { ...options, params });
 export const apiPost = (path, body, options = {}) => request('POST', path, { ...options, body });
+export const apiPut = (path, body, options = {}) => request('PUT', path, { ...options, body });
 export const apiDelete = (path, options = {}) => request('DELETE', path, options);

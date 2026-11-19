@@ -2,7 +2,7 @@
 // 응답은 백엔드 모양 그대로 돌려줌. 화면 모양으로 바꾸는 일은 adapters.js
 // 모든 함수의 마지막 인자 options 에 { signal } 을 넣으면 요청을 취소할 수 있음 (검색어가 바뀔 때 등)
 
-import { ApiError, apiDelete, apiGet, apiPost, apiUrl, tokenStore } from './client';
+import { ApiError, apiDelete, apiGet, apiPost, apiPut, apiUrl, tokenStore } from './client';
 
 export { ApiError, tokenStore, AUTH_EXPIRED_EVENT } from './client';
 
@@ -40,15 +40,30 @@ export const searchApi = {
 
 /** 회원 */
 export const authApi = {
-  signup: (loginId, password) => apiPost('/api/auth/signup', { loginId, password }),
+  /** 확인 질문(recoveryQuestion 코드·recoveryAnswer)은 선택. 둘 중 하나만 주면 400 */
+  signup: (loginId, password, recoveryQuestion, recoveryAnswer) =>
+    apiPost('/api/auth/signup', { loginId, password, recoveryQuestion, recoveryAnswer }),
   /** 로그인하면 토큰을 저장해 두므로 이후 요청에 자동으로 붙음 */
   login: async (loginId, password) => {
     const res = await apiPost('/api/auth/login', { loginId, password });
     if (res?.accessToken) tokenStore.set(res.accessToken);
     return res;
   },
-  /** 내 정보 → { userId, loginId, role, createdAt, watchlistCount, postCount, commentCount } */
+  /** 내 정보 → { userId, loginId, role, recoveryQuestion: {code, text} | null, createdAt, watchlistCount, postCount, commentCount } */
   me: (options) => apiGet('/api/auth/me', undefined, options),
+  // 계정 관리 (2026-11-19 팀 main 에서 가져옴). 비밀번호·답이 틀리면 400, 여러 번 틀리면 429 TOO_MANY_ATTEMPTS
+  /** 비밀번호 바꾸기. 지금 비밀번호가 틀리면 WRONG_PASSWORD, 같으면 SAME_PASSWORD */
+  changePassword: (currentPassword, newPassword) => apiPut('/api/auth/me/password', { currentPassword, newPassword }),
+  /** 확인 질문 정하기·바꾸기 → 바뀐 내 정보 */
+  setRecovery: (password, question, answer) => apiPut('/api/auth/me/recovery', { password, question, answer }),
+  /** 고를 수 있는 확인 질문 → [{ code, text }] */
+  recoveryQuestions: (options) => apiGet('/api/auth/recovery/questions', undefined, options),
+  /** 비밀번호 찾기 1단계: 그 아이디의 질문 → { code, text }. 없거나 안 정했으면 404 RECOVERY_NOT_SET */
+  questionOf: (loginId) => apiPost('/api/auth/recovery/question', { loginId }),
+  /** 비밀번호 찾기 2단계: 답이 맞으면 새 비밀번호로 (답이 틀리면 RECOVERY_ANSWER_MISMATCH) */
+  resetPassword: (loginId, answer, newPassword) => apiPost('/api/auth/recovery/reset', { loginId, answer, newPassword }),
+  /** 아이디 찾기: 질문·답·비밀번호가 모두 맞는 계정 → { loginId }. 없으면 404 ACCOUNT_NOT_FOUND */
+  findLoginId: (question, answer, password) => apiPost('/api/auth/recovery/find-id', { question, answer, password }),
   /** 회원탈퇴 (비밀번호 확인). 틀리면 400 WRONG_PASSWORD. 성공하면 토큰도 지움 */
   withdraw: async (password) => {
     await apiDelete('/api/auth/me', { body: { password } });

@@ -1,10 +1,12 @@
 package com.hkteam2.stocknews.user;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
-/** users 테이블. SQL은 resources/mapper/user/UserMapper.xml */
+/** users 테이블 (+ 탈퇴할 때 그 회원의 관심 종목·게시판 기록). SQL은 resources/mapper/user/UserMapper.xml */
 @Mapper
 public interface UserMapper {
 
@@ -24,14 +26,23 @@ public interface UserMapper {
 
     int countComments(Long userId);
 
-    // 회원탈퇴 (11/18). 순서대로 지움: 내 공감·댓글 → 내 글(남이 단 댓글·공감은 CASCADE) → 관심 종목 → 회원(연결 신고는 CASCADE)
-    void deleteLikesByUser(Long userId);
+    void updatePassword(@Param("userId") Long userId, @Param("passwordHash") String passwordHash);
 
-    void deleteCommentsByUser(Long userId);
+    void updateRecovery(@Param("userId") Long userId, @Param("question") String question,
+                        @Param("answerHmac") String answerHmac);
 
-    void deletePostsByUser(Long userId);
+    /** 아이디 찾기: 질문·답이 같은 계정 (보통 1개. 비밀번호를 하나씩 맞춰 봐야 해서 limit 개까지만) */
+    List<User> findByRecovery(@Param("question") String question, @Param("answerHmac") String answerHmac,
+                              @Param("limit") int limit);
 
-    void deleteWatchlistByUser(Long userId);
+    // 탈퇴: 외래 키 때문에 이 순서로 지움 (공감 → 댓글 → 글(남의 댓글·공감은 ON DELETE CASCADE) → 관심 종목 → 회원)
+    int deleteLikesByUser(Long userId);
 
-    void deleteById(Long userId);
+    int deleteCommentsByUser(Long userId);
+
+    int deletePostsByUser(Long userId);
+
+    int deleteWatchlistByUser(Long userId);
+
+    int deleteById(Long userId);
 }
